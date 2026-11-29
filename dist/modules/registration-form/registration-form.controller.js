@@ -43,7 +43,8 @@ let RegistrationFormController = class RegistrationFormController {
         return this.registrationFormService.resetToDefault(req.tenant);
     }
     completeProfile(req, body) {
-        return this.registrationFormService.completeCitizenProfile(req.tenant, req.user.sub, body);
+        const userId = req.user?.sub || body.userId;
+        return this.registrationFormService.completeCitizenProfile(req.tenant, userId, body);
     }
 };
 exports.RegistrationFormController = RegistrationFormController;
@@ -109,7 +110,6 @@ __decorate([
 ], RegistrationFormController.prototype, "resetToDefault", null);
 __decorate([
     (0, common_1.Post)('complete-profile'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),

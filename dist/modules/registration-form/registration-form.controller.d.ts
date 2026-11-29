@@ -80,18 +80,38 @@ export declare class RegistrationFormController {
         fields: import("./registration-form.types").IRegistrationField[];
     }>;
     completeProfile(req: TenantRequest & {
-        user: any;
+        user?: any;
     }, body: CompleteCitizenProfileDto & Record<string, any>): Promise<{
         message: string;
+        token: string;
         user: {
             id: import("mongoose").Types.ObjectId;
+            _id: import("mongoose").Types.ObjectId;
             name: string | undefined;
             mobile: string;
-            gender: string | undefined;
-            dob: Date | undefined;
-            areaId: import("mongoose").Types.ObjectId | undefined;
+            email: string | null;
+            gender: string | null;
+            dob: Date | null;
+            address: string | null;
+            areaId: import("mongoose").Types.ObjectId | null;
             customFields: Record<string, any>;
             isProfileComplete: boolean;
+            isRegistered: boolean;
         };
+        profile: {
+            id: import("mongoose").Types.ObjectId;
+            _id: import("mongoose").Types.ObjectId;
+            name: string | undefined;
+            mobile: string;
+            email: string | null;
+            gender: string | null;
+            dob: Date | null;
+            address: string | null;
+            areaId: import("mongoose").Types.ObjectId | null;
+            customFields: Record<string, any>;
+            isProfileComplete: boolean;
+            isRegistered: boolean;
+        };
+        area: any;
     }>;
 }

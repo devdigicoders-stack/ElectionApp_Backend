@@ -20,11 +20,14 @@ const tenant_schema_1 = require("../tenants/tenant.schema");
 const user_schema_1 = require("../users/user.schema");
 const area_schema_1 = require("../areas/area.schema");
 const registration_form_types_1 = require("./registration-form.types");
+const jwt_1 = require("@nestjs/jwt");
 let RegistrationFormService = class RegistrationFormService {
-    constructor(tenantModel, userModel, areaLevelModel) {
+    constructor(tenantModel, userModel, areaLevelModel, areaModel, jwtService) {
         this.tenantModel = tenantModel;
         this.userModel = userModel;
         this.areaLevelModel = areaLevelModel;
+        this.areaModel = areaModel;
+        this.jwtService = jwtService;
     }
     getTenantFields(tenant) {
         const fields = tenant.settings?.registrationFields;
@@ -209,10 +212,13 @@ let RegistrationFormService = class RegistrationFormService {
     }
     async completeCitizenProfile(tenant, userId, submissionData) {
         const targetUserId = submissionData.userId || userId;
-        let user = await this.userModel.findOne({
-            _id: mongoose_2.Types.ObjectId.isValid(targetUserId) ? new mongoose_2.Types.ObjectId(targetUserId) : targetUserId,
-            tenantId: tenant._id,
-        });
+        let user = null;
+        if (targetUserId && mongoose_2.Types.ObjectId.isValid(targetUserId)) {
+            user = await this.userModel.findOne({
+                _id: new mongoose_2.Types.ObjectId(targetUserId),
+                tenantId: tenant._id,
+            });
+        }
         if (!user && submissionData.mobile) {
             user = await this.userModel.findOne({
                 mobile: submissionData.mobile,
@@ -220,7 +226,16 @@ let RegistrationFormService = class RegistrationFormService {
             });
         }
         if (!user) {
-            throw new common_1.NotFoundException('Citizen account not found. Please login via /auth/verify-otp using mobile & OTP to obtain a valid citizen token, or provide a valid citizen userId/mobile.');
+            if (submissionData.mobile) {
+                user = await this.userModel.create({
+                    tenantId: tenant._id,
+                    mobile: submissionData.mobile,
+                    name: submissionData.name?.trim() || '',
+                });
+            }
+            else {
+                throw new common_1.BadRequestException('Mobile number is required to register citizen profile.');
+            }
         }
         const fields = this.getTenantFields(tenant).filter((f) => f.isActive !== false);
         const missingRequired = [];
@@ -232,9 +247,22 @@ let RegistrationFormService = class RegistrationFormService {
         for (const field of fields) {
             if (field.key === 'mobile')
                 continue;
-            const val = inputPayload[field.key];
+            let val = inputPayload[field.key] ?? inputPayload[field.key?.toLowerCase()];
+            if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
+                if (!val || val === '') {
+                    val = inputPayload.areaId || inputPayload.area;
+                }
+            }
             if (field.required && (val === undefined || val === null || val === '')) {
-                missingRequired.push(`${field.label} (${field.key})`);
+                if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
+                    const areaVal = inputPayload.areaId || inputPayload.area;
+                    if (!areaVal) {
+                        missingRequired.push(`${field.label} (${field.key})`);
+                    }
+                }
+                else {
+                    missingRequired.push(`${field.label} (${field.key})`);
+                }
             }
             if (val !== undefined && val !== null && val !== '') {
                 if (field.key === 'name') {
@@ -246,7 +274,13 @@ let RegistrationFormService = class RegistrationFormService {
                 else if (field.key === 'dob') {
                     user.dob = new Date(val);
                 }
-                else if (field.key === 'areaId' || field.key === 'area') {
+                else if (field.key === 'address') {
+                    user.address = String(val).trim();
+                }
+                else if (field.key === 'email') {
+                    user.email = String(val).trim();
+                }
+                else if (field.key === 'areaId' || field.key === 'area' || field.type === 'area_selector') {
                     if (mongoose_2.Types.ObjectId.isValid(val)) {
                         user.areaId = new mongoose_2.Types.ObjectId(val);
                     }
@@ -256,24 +290,103 @@ let RegistrationFormService = class RegistrationFormService {
                 }
             }
         }
+        if (submissionData.name && !user.name) {
+            user.name = String(submissionData.name).trim();
+        }
+        if (submissionData.gender && !user.gender) {
+            user.gender = String(submissionData.gender).trim();
+        }
+        if (submissionData.dob && !user.dob) {
+            user.dob = new Date(submissionData.dob);
+        }
+        if (submissionData.address) {
+            user.address = String(submissionData.address).trim();
+        }
+        if (submissionData.email) {
+            user.email = String(submissionData.email).trim();
+        }
+        if (submissionData.areaId || submissionData.area) {
+            const aVal = submissionData.areaId || submissionData.area;
+            if (mongoose_2.Types.ObjectId.isValid(aVal)) {
+                user.areaId = new mongoose_2.Types.ObjectId(aVal);
+            }
+        }
         if (missingRequired.length > 0) {
             throw new common_1.BadRequestException(missingRequired.map((f) => `Missing required field: ${f}`));
         }
         user.customFields = customFields;
         user.isProfileComplete = true;
         await user.save();
+        let areaInfo = {
+            hasArea: false,
+            primaryArea: null,
+            breadcrumbs: [],
+            breadcrumbText: 'No area registered yet',
+        };
+        if (user.areaId) {
+            const primaryArea = await this.areaModel
+                .findOne({ _id: user.areaId, tenantId: tenant._id })
+                .populate('levelId', 'name levelOrder')
+                .lean();
+            if (primaryArea) {
+                const chain = [primaryArea];
+                let curr = primaryArea;
+                while (curr.parentId) {
+                    const parent = await this.areaModel
+                        .findOne({ _id: curr.parentId, tenantId: tenant._id })
+                        .populate('levelId', 'name levelOrder')
+                        .lean();
+                    if (!parent)
+                        break;
+                    chain.push(parent);
+                    curr = parent;
+                }
+                const breadcrumbs = chain.reverse().map((a) => ({
+                    _id: a._id,
+                    name: a.name,
+                    code: a.code || null,
+                    levelOrder: a.levelId?.levelOrder || null,
+                    levelName: a.levelId?.name || (a.type || 'Area'),
+                }));
+                areaInfo = {
+                    hasArea: true,
+                    primaryArea: {
+                        _id: primaryArea._id,
+                        name: primaryArea.name,
+                        code: primaryArea.code || null,
+                        levelName: primaryArea.levelId?.name || 'Area',
+                    },
+                    breadcrumbs,
+                    breadcrumbText: breadcrumbs.map((b) => b.name).join(' ➔ '),
+                };
+            }
+        }
+        const token = this.jwtService.sign({
+            sub: user._id,
+            tenantId: tenant._id,
+            role: 'citizen',
+            mobile: user.mobile,
+        });
+        const userProfile = {
+            id: user._id,
+            _id: user._id,
+            name: user.name,
+            mobile: user.mobile,
+            email: user.email || null,
+            gender: user.gender || null,
+            dob: user.dob || null,
+            address: user.address || null,
+            areaId: user.areaId || null,
+            customFields: user.customFields,
+            isProfileComplete: user.isProfileComplete,
+            isRegistered: true,
+        };
         return {
             message: 'Citizen profile completed successfully',
-            user: {
-                id: user._id,
-                name: user.name,
-                mobile: user.mobile,
-                gender: user.gender,
-                dob: user.dob,
-                areaId: user.areaId,
-                customFields: user.customFields,
-                isProfileComplete: user.isProfileComplete,
-            },
+            token,
+            user: userProfile,
+            profile: userProfile,
+            area: areaInfo,
         };
     }
 };
@@ -283,8 +396,11 @@ exports.RegistrationFormService = RegistrationFormService = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
+    __param(3, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
-        mongoose_2.Model])
+        mongoose_2.Model,
+        mongoose_2.Model,
+        jwt_1.JwtService])
 ], RegistrationFormService);
 //# sourceMappingURL=registration-form.service.js.map

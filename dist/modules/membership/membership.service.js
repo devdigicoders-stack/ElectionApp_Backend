@@ -98,6 +98,40 @@ let MembershipService = class MembershipService {
         ctx.quadraticCurveTo(x, y, x + r, y);
         ctx.closePath();
     }
+    getDomain(tenant) {
+        if (tenant?.customDomain) {
+            return tenant.customDomain;
+        }
+        const envUrl = process.env.APP_URL || process.env.API_BASE_URL || process.env.BASE_URL || process.env.FRONTEND_URL;
+        if (envUrl) {
+            try {
+                const parsed = new URL(envUrl.startsWith('http') ? envUrl : `https://${envUrl}`);
+                return parsed.host;
+            }
+            catch {
+                return envUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+            }
+        }
+        const port = process.env.PORT || 3001;
+        const slug = tenant?.slug || 'demo';
+        return `${slug}.localhost:${port}`;
+    }
+    getVerificationUrl(tenant, membershipNumber) {
+        const num = membershipNumber || '';
+        if (tenant?.customDomain) {
+            const proto = tenant.customDomain.includes('localhost') ? 'http' : 'https';
+            return `${proto}://${tenant.customDomain}/membership/verify/${num}`;
+        }
+        const envUrl = process.env.APP_URL || process.env.API_BASE_URL || process.env.BASE_URL || process.env.FRONTEND_URL;
+        if (envUrl) {
+            const cleanBase = envUrl.replace(/\/+$/, '');
+            const protoBase = cleanBase.startsWith('http') ? cleanBase : `https://${cleanBase}`;
+            return `${protoBase}/membership/verify/${num}`;
+        }
+        const port = process.env.PORT || 3001;
+        const slug = tenant?.slug || 'demo';
+        return `http://${slug}.localhost:${port}/membership/verify/${num}`;
+    }
     async seedDefaultPlansIfEmpty(tenant) {
         const count = await this.planModel.countDocuments({ tenantId: tenant._id });
         if (count > 0)
@@ -498,8 +532,8 @@ let MembershipService = class MembershipService {
         ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
         ctx.shadowBlur = 12;
         ctx.restore();
-        const domain = tenant.customDomain || `${tenant.slug}.localhost:3001`;
-        const verifyUrl = `http://${domain}/membership/verify/${membershipNumber}`;
+        const domain = this.getDomain(tenant);
+        const verifyUrl = this.getVerificationUrl(tenant, membershipNumber);
         const qrBuffer = await QRCode.toBuffer(verifyUrl, {
             width: 175,
             margin: 1,
@@ -596,7 +630,7 @@ let MembershipService = class MembershipService {
             try {
                 const { cardUrl } = await this.generateDigitalCard(tenant, membership);
                 membership.cardUrl = cardUrl;
-                membership.verificationUrl = `http://${tenant.customDomain || tenant.slug + '.localhost:3001'}/membership/verify/${membershipNumber}`;
+                membership.verificationUrl = this.getVerificationUrl(tenant, membershipNumber);
                 await membership.save();
             }
             catch (err) {
@@ -680,11 +714,15 @@ let MembershipService = class MembershipService {
             const { cardUrl } = await this.generateDigitalCard(tenant, membership, membership.userId);
             membership.cardUrl = cardUrl;
             membership.cardIssuedAt = new Date();
-            membership.verificationUrl = `http://${tenant.customDomain || tenant.slug + '.localhost:3001'}/membership/verify/${membership.membershipNumber}`;
+            membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
             await membership.save();
         }
-        const domain = tenant.customDomain || `${tenant.slug}.localhost:3001`;
-        const verifyUrl = membership.verificationUrl || `http://${domain}/membership/verify/${membership.membershipNumber}`;
+        const domain = this.getDomain(tenant);
+        const verifyUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
+        if (!membership.verificationUrl || membership.verificationUrl !== verifyUrl || membership.verificationUrl.includes('localhost')) {
+            membership.verificationUrl = verifyUrl;
+            await membership.save().catch(() => null);
+        }
         const shareText = `Proud Member of ${tenant.name}! Here is my official verified digital membership card (ID: ${membership.membershipNumber}). Verify online: ${verifyUrl}`;
         const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
         return {
@@ -790,7 +828,7 @@ let MembershipService = class MembershipService {
         membership.cardUrl = cardUrl;
         membership.cardIssuedAt = new Date();
         membership.cardVersion = (membership.cardVersion || 1) + 1;
-        membership.verificationUrl = `http://${tenant.customDomain || tenant.slug + '.localhost:3001'}/membership/verify/${membership.membershipNumber}`;
+        membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber);
         await membership.save();
         return this.membershipModel
             .findById(membership._id)
@@ -834,7 +872,7 @@ let MembershipService = class MembershipService {
         membership.cardUrl = cardUrl;
         membership.cardIssuedAt = new Date();
         membership.cardVersion = (membership.cardVersion || 1) + 1;
-        membership.verificationUrl = `http://${tenant.customDomain || tenant.slug + '.localhost:3001'}/membership/verify/${membership.membershipNumber}`;
+        membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
         await membership.save();
         return membership;
     }
@@ -1019,7 +1057,7 @@ let MembershipService = class MembershipService {
         const areas = await this.areaModel.find({ tenantId: tenant._id }).select('name').lean();
         const areaMap = new Map();
         areas.forEach((a) => areaMap.set(a._id.toString(), a.name));
-        const domain = tenant.customDomain || `${tenant.slug}.localhost:3001`;
+        const domain = this.getDomain(tenant);
         const csvHeaders = [
             'Membership ID',
             'Member Name',
@@ -1053,7 +1091,7 @@ let MembershipService = class MembershipService {
                     ? 'Approved / Free'
                     : 'Unpaid';
             const verifyUrl = m.membershipNumber
-                ? `http://${domain}/membership/verify/${m.membershipNumber}`
+                ? this.getVerificationUrl(tenant, m.membershipNumber)
                 : '';
             return [
                 escapeCsv(m.membershipNumber || 'N/A'),

@@ -1,14 +1,17 @@
 import { Model, Types } from 'mongoose';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { UserDocument } from '../users/user.schema';
-import { AreaLevel, AreaLevelDocument } from '../areas/area.schema';
+import { AreaLevel, AreaLevelDocument, AreaDocument } from '../areas/area.schema';
 import { IRegistrationField, RegistrationFieldType } from './registration-form.types';
 import { BulkUpdateRegistrationFieldsDto, CreateRegistrationFieldDto, UpdateRegistrationFieldDto } from './registration-form.dto';
+import { JwtService } from '@nestjs/jwt';
 export declare class RegistrationFormService {
     private tenantModel;
     private userModel;
     private areaLevelModel;
-    constructor(tenantModel: Model<TenantDocument>, userModel: Model<UserDocument>, areaLevelModel: Model<AreaLevelDocument>);
+    private areaModel;
+    private jwtService;
+    constructor(tenantModel: Model<TenantDocument>, userModel: Model<UserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, jwtService: JwtService);
     private getTenantFields;
     getPublicForm(tenant: TenantDocument): Promise<{
         tenant: {
@@ -87,15 +90,35 @@ export declare class RegistrationFormService {
     }>;
     completeCitizenProfile(tenant: TenantDocument, userId: string, submissionData: any): Promise<{
         message: string;
+        token: string;
         user: {
             id: Types.ObjectId;
+            _id: Types.ObjectId;
             name: string | undefined;
             mobile: string;
-            gender: string | undefined;
-            dob: Date | undefined;
-            areaId: Types.ObjectId | undefined;
+            email: string | null;
+            gender: string | null;
+            dob: Date | null;
+            address: string | null;
+            areaId: Types.ObjectId | null;
             customFields: Record<string, any>;
             isProfileComplete: boolean;
+            isRegistered: boolean;
         };
+        profile: {
+            id: Types.ObjectId;
+            _id: Types.ObjectId;
+            name: string | undefined;
+            mobile: string;
+            email: string | null;
+            gender: string | null;
+            dob: Date | null;
+            address: string | null;
+            areaId: Types.ObjectId | null;
+            customFields: Record<string, any>;
+            isProfileComplete: boolean;
+            isRegistered: boolean;
+        };
+        area: any;
     }>;
 }

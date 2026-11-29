@@ -18,6 +18,8 @@ export declare class MembershipService {
     private generateMemberNumber;
     private formatDate;
     private drawRoundedRect;
+    getDomain(tenant: TenantDocument | any): string;
+    getVerificationUrl(tenant: TenantDocument | any, membershipNumber?: string): string;
     seedDefaultPlansIfEmpty(tenant: TenantDocument): Promise<void>;
     createPlan(tenant: TenantDocument, dto: CreateMembershipPlanDto): Promise<import("mongoose").Document<unknown, {}, MembershipPlanDocument, {}, import("mongoose").DefaultSchemaOptions> & MembershipPlan & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;

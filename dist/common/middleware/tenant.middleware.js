@@ -90,7 +90,8 @@ let TenantMiddleware = class TenantMiddleware {
             tenant = await this.tenantModel.findOne({ customDomain: host });
         }
         if (!tenant && (isLocalhost || isCloudHosting || isBaseApiDomain)) {
-            tenant = (await this.tenantModel.findOne({ slug: 'demo' })) || (await this.tenantModel.findOne({ status: types_1.TenantStatus.ACTIVE }));
+            const defaultSlug = (process.env.DEFAULT_TENANT_SLUG || 'demo').toLowerCase().trim();
+            tenant = (await this.tenantModel.findOne({ slug: defaultSlug })) || (await this.tenantModel.findOne({ status: types_1.TenantStatus.ACTIVE }));
         }
         if (!tenant) {
             throw new common_1.NotFoundException('Tenant not found. Please provide a valid "x-tenant-slug" or "x-tenant-id" header, or access via a valid subdomain/custom domain.');
