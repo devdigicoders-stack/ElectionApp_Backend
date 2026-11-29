@@ -24,6 +24,10 @@ export class CreateInquiryDto {
 
   @IsOptional()
   @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
   state?: string;
 
   @IsOptional()

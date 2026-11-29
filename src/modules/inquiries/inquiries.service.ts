@@ -1,11 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import * as nodemailer from 'nodemailer';
 import { WebsiteInquiry, WebsiteInquiryDocument, InquiryStatus } from './inquiry.schema';
 import { CreateInquiryDto, UpdateInquiryStatusDto, QueryInquiriesDto } from './inquiries.dto';
 
 @Injectable()
 export class InquiriesService {
+  private readonly logger = new Logger(InquiriesService.name);
+
   constructor(
     @InjectModel(WebsiteInquiry.name)
     private readonly inquiryModel: Model<WebsiteInquiryDocument>,
@@ -16,7 +19,122 @@ export class InquiriesService {
       ...dto,
       status: InquiryStatus.PENDING,
     });
-    return inquiry.save();
+    const savedInquiry = await inquiry.save();
+
+    // Trigger asynchronous email dispatch from backend
+    this.sendNotificationEmail(dto).catch((err) => {
+      this.logger.error(`Failed to send inquiry notification email: ${err.message}`);
+    });
+
+    return savedInquiry;
+  }
+
+  private async sendNotificationEmail(dto: CreateInquiryDto): Promise<void> {
+    const smtpHost = process.env.SMTP_HOST || 'mail.vikasdarpan.com';
+    const smtpPort = Number(process.env.SMTP_PORT) || 465;
+    const smtpSecure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : smtpPort === 465;
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+
+    if (!smtpUser || !smtpPass) {
+      this.logger.warn('SMTP credentials not configured in backend .env. Skipping email notification.');
+      return;
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+      tls: {
+        rejectUnauthorized: false,
+      },
+    });
+
+    const envReceivers = process.env.INQUIRY_RECEIVER_EMAIL
+      ? process.env.INQUIRY_RECEIVER_EMAIL.split(',').map((e) => e.trim()).filter(Boolean)
+      : ['digicoderstech@gmail.com', 'mail@vikasdarpan.com'];
+
+    const fromAddress = process.env.SMTP_FROM || `"Vikas Darpan Inquiries" <${smtpUser}>`;
+    const mailSubject = `🔔 New Inquiry: ${dto.name} (${dto.phone}) - Vikas Darpan (विकास दर्पण)`;
+
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
+        <div style="background: linear-gradient(135deg, #f26522, #0c2340); padding: 24px; text-align: center; color: #ffffff;">
+          <h1 style="margin: 0; font-size: 22px; font-weight: 800;">विकास दर्पण (Vikas Darpan)</h1>
+          <p style="margin: 4px 0 0; font-size: 13px; font-weight: 600; opacity: 0.95;">आपकी आवाज़ | बेहतर कल की ओर — जनता से जनहित तक</p>
+          <p style="margin: 6px 0 0; font-size: 12px; opacity: 0.85;">नई वेबसाइट पूछताछ (New Website Inquiry / Demo Request)</p>
+        </div>
+        
+        <div style="padding: 24px; color: #334155;">
+          <h3 style="color: #0c2340; margin-top: 0; border-bottom: 2px solid #f26522; padding-bottom: 8px;">
+            📋 डेमो अनुरोध विवरण (Inquiry Details)
+          </h3>
+          
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b; width: 140px;">नाम (Name):</td>
+              <td style="padding: 8px 0; font-weight: bold; color: #0f172a;">${dto.name}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">मोबाइल नंबर:</td>
+              <td style="padding: 8px 0; font-weight: bold; color: #f26522; font-size: 16px;">
+                <a href="tel:${dto.phone}" style="color: #f26522; text-decoration: none;">📞 ${dto.phone}</a>
+              </td>
+            </tr>
+            ${dto.email ? `
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">ईमेल (Email):</td>
+              <td style="padding: 8px 0; color: #0f172a;">${dto.email}</td>
+            </tr>` : ''}
+            ${dto.role ? `
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">पद / प्रोफ़ाइल (Role):</td>
+              <td style="padding: 8px 0; color: #0f172a;">${dto.role}</td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">क्षेत्र / शहर:</td>
+              <td style="padding: 8px 0; color: #0f172a;">${dto.city || dto.constituency || 'लागू नहीं'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">राज्य (State):</td>
+              <td style="padding: 8px 0; color: #0f172a;">${dto.state || 'उत्तर प्रदेश'}</td>
+            </tr>
+            ${dto.message ? `
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">संदेश (Message):</td>
+              <td style="padding: 8px 0; color: #0f172a;">${dto.message}</td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">स्रोत (Source):</td>
+              <td style="padding: 8px 0; color: #64748b; font-size: 13px;">${dto.source || 'Website Demo Form'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">तारीख व समय:</td>
+              <td style="padding: 8px 0; color: #64748b; font-size: 13px;">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
+            </tr>
+          </table>
+        </div>
+        
+        <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+          यह ईमेल विकास दर्पण (Vikas Darpan / DigiCoders) बैकएंड इन्क्वायरी सिस्टम द्वारा स्वचालित भेजा गया है।
+        </div>
+      </div>
+    `;
+
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to: envReceivers.join(', '),
+      replyTo: dto.email || smtpUser,
+      subject: mailSubject,
+      text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
+      html: htmlContent,
+    });
+
+    this.logger.log(`Inquiry notification email sent successfully: ${info.messageId}`);
   }
 
   async findAll(query: QueryInquiriesDto) {
