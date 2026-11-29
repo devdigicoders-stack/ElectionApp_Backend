@@ -98,20 +98,21 @@ export class MembershipService {
     return `${slug}.localhost:${port}`;
   }
 
-  public getVerificationUrl(tenant: TenantDocument | any, membershipNumber: string): string {
+  public getVerificationUrl(tenant: TenantDocument | any, membershipNumber?: string): string {
+    const num = membershipNumber || '';
     if (tenant?.customDomain) {
       const proto = tenant.customDomain.includes('localhost') ? 'http' : 'https';
-      return `${proto}://${tenant.customDomain}/membership/verify/${membershipNumber}`;
+      return `${proto}://${tenant.customDomain}/membership/verify/${num}`;
     }
     const envUrl = process.env.APP_URL || process.env.API_BASE_URL || process.env.BASE_URL || process.env.FRONTEND_URL;
     if (envUrl) {
       const cleanBase = envUrl.replace(/\/+$/, '');
       const protoBase = cleanBase.startsWith('http') ? cleanBase : `https://${cleanBase}`;
-      return `${protoBase}/membership/verify/${membershipNumber}`;
+      return `${protoBase}/membership/verify/${num}`;
     }
     const port = process.env.PORT || 3001;
     const slug = tenant?.slug || 'demo';
-    return `http://${slug}.localhost:${port}/membership/verify/${membershipNumber}`;
+    return `http://${slug}.localhost:${port}/membership/verify/${num}`;
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -844,12 +845,12 @@ export class MembershipService {
       const { cardUrl } = await this.generateDigitalCard(tenant, membership, membership.userId);
       membership.cardUrl = cardUrl;
       membership.cardIssuedAt = new Date();
-      membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber);
+      membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
       await membership.save();
     }
 
     const domain = this.getDomain(tenant);
-    const verifyUrl = this.getVerificationUrl(tenant, membership.membershipNumber);
+    const verifyUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
     if (!membership.verificationUrl || membership.verificationUrl !== verifyUrl || membership.verificationUrl.includes('localhost')) {
       membership.verificationUrl = verifyUrl;
       await membership.save().catch(() => null);
@@ -1047,7 +1048,7 @@ export class MembershipService {
     membership.cardUrl = cardUrl;
     membership.cardIssuedAt = new Date();
     membership.cardVersion = (membership.cardVersion || 1) + 1;
-    membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber);
+    membership.verificationUrl = this.getVerificationUrl(tenant, membership.membershipNumber || '');
 
     await membership.save();
     return membership;

@@ -4,7 +4,9 @@ import { RegistrationFormController } from './registration-form.controller';
 import { RegistrationFormService } from './registration-form.service';
 import { Tenant, TenantSchema } from '../tenants/tenant.schema';
 import { User, UserSchema } from '../users/user.schema';
-import { AreaLevel, AreaLevelSchema } from '../areas/area.schema';
+import { AreaLevel, AreaLevelSchema, Area, AreaSchema } from '../areas/area.schema';
+
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -12,7 +14,9 @@ import { AreaLevel, AreaLevelSchema } from '../areas/area.schema';
       { name: Tenant.name, schema: TenantSchema },
       { name: User.name, schema: UserSchema },
       { name: AreaLevel.name, schema: AreaLevelSchema },
+      { name: Area.name, schema: AreaSchema },
     ]),
+    AuthModule,
   ],
   controllers: [RegistrationFormController],
   providers: [RegistrationFormService],

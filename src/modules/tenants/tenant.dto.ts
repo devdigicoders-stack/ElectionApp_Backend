@@ -15,6 +15,10 @@ export class CreateTenantDto {
 
   @IsOptional()
   @IsString()
+  appName?: string;
+
+  @IsOptional()
+  @IsString()
   logo?: string;
 
   @IsOptional()

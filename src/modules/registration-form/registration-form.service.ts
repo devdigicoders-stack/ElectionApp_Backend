@@ -8,7 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Tenant, TenantDocument } from '../tenants/tenant.schema';
 import { User, UserDocument } from '../users/user.schema';
-import { AreaLevel, AreaLevelDocument } from '../areas/area.schema';
+import { AreaLevel, AreaLevelDocument, Area, AreaDocument } from '../areas/area.schema';
 import {
   DEFAULT_REGISTRATION_FIELDS,
   IRegistrationField,
@@ -20,12 +20,16 @@ import {
   UpdateRegistrationFieldDto,
 } from './registration-form.dto';
 
+import { JwtService } from '@nestjs/jwt';
+
 @Injectable()
 export class RegistrationFormService {
   constructor(
     @InjectModel(Tenant.name) private tenantModel: Model<TenantDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(AreaLevel.name) private areaLevelModel: Model<AreaLevelDocument>,
+    @InjectModel(Area.name) private areaModel: Model<AreaDocument>,
+    private jwtService: JwtService,
   ) {}
 
   /**
@@ -287,10 +291,14 @@ export class RegistrationFormService {
    */
   async completeCitizenProfile(tenant: TenantDocument, userId: string, submissionData: any) {
     const targetUserId = submissionData.userId || userId;
-    let user = await this.userModel.findOne({
-      _id: Types.ObjectId.isValid(targetUserId) ? new Types.ObjectId(targetUserId) : targetUserId,
-      tenantId: tenant._id,
-    });
+    let user: UserDocument | null = null;
+
+    if (targetUserId && Types.ObjectId.isValid(targetUserId)) {
+      user = await this.userModel.findOne({
+        _id: new Types.ObjectId(targetUserId),
+        tenantId: tenant._id,
+      });
+    }
 
     if (!user && submissionData.mobile) {
       user = await this.userModel.findOne({
@@ -300,9 +308,16 @@ export class RegistrationFormService {
     }
 
     if (!user) {
-      throw new NotFoundException(
-        'Citizen account not found. Please login via /auth/verify-otp using mobile & OTP to obtain a valid citizen token, or provide a valid citizen userId/mobile.',
-      );
+      if (submissionData.mobile) {
+        // Create new citizen user directly
+        user = await this.userModel.create({
+          tenantId: tenant._id,
+          mobile: submissionData.mobile,
+          name: submissionData.name?.trim() || '',
+        });
+      } else {
+        throw new BadRequestException('Mobile number is required to register citizen profile.');
+      }
     }
 
     const fields = this.getTenantFields(tenant).filter((f) => f.isActive !== false);
@@ -318,13 +333,28 @@ export class RegistrationFormService {
     };
 
     for (const field of fields) {
-      // Mobile is already verified via OTP and stored on user document
+      // Mobile is already verified or supplied
       if (field.key === 'mobile') continue;
 
-      const val = inputPayload[field.key];
+      let val = inputPayload[field.key] ?? inputPayload[field.key?.toLowerCase()];
+
+      // Special handling for area field if passed as areaId or area
+      if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
+        if (!val || val === '') {
+          val = inputPayload.areaId || inputPayload.area;
+        }
+      }
 
       if (field.required && (val === undefined || val === null || val === '')) {
-        missingRequired.push(`${field.label} (${field.key})`);
+        // Fallback for area fields
+        if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
+          const areaVal = inputPayload.areaId || inputPayload.area;
+          if (!areaVal) {
+            missingRequired.push(`${field.label} (${field.key})`);
+          }
+        } else {
+          missingRequired.push(`${field.label} (${field.key})`);
+        }
       }
 
       // Map core fields directly to user document
@@ -335,7 +365,11 @@ export class RegistrationFormService {
           user.gender = String(val).trim();
         } else if (field.key === 'dob') {
           user.dob = new Date(val);
-        } else if (field.key === 'areaId' || field.key === 'area') {
+        } else if (field.key === 'address') {
+          user.address = String(val).trim();
+        } else if (field.key === 'email') {
+          user.email = String(val).trim();
+        } else if (field.key === 'areaId' || field.key === 'area' || field.type === 'area_selector') {
           if (Types.ObjectId.isValid(val)) {
             user.areaId = new Types.ObjectId(val);
           }
@@ -343,6 +377,29 @@ export class RegistrationFormService {
           // Dynamic custom field
           customFields[field.key] = val;
         }
+      }
+    }
+
+    // Direct fallback check for address, email & areaId from top-level submissionData
+    if (submissionData.name && !user.name) {
+      user.name = String(submissionData.name).trim();
+    }
+    if (submissionData.gender && !user.gender) {
+      user.gender = String(submissionData.gender).trim();
+    }
+    if (submissionData.dob && !user.dob) {
+      user.dob = new Date(submissionData.dob);
+    }
+    if (submissionData.address) {
+      user.address = String(submissionData.address).trim();
+    }
+    if (submissionData.email) {
+      user.email = String(submissionData.email).trim();
+    }
+    if (submissionData.areaId || submissionData.area) {
+      const aVal = submissionData.areaId || submissionData.area;
+      if (Types.ObjectId.isValid(aVal)) {
+        user.areaId = new Types.ObjectId(aVal);
       }
     }
 
@@ -356,18 +413,85 @@ export class RegistrationFormService {
     user.isProfileComplete = true;
     await user.save();
 
+    // Resolve area breadcrumbs
+    let areaInfo: any = {
+      hasArea: false,
+      primaryArea: null,
+      breadcrumbs: [],
+      breadcrumbText: 'No area registered yet',
+    };
+
+    if (user.areaId) {
+      const primaryArea = await this.areaModel
+        .findOne({ _id: user.areaId, tenantId: tenant._id })
+        .populate('levelId', 'name levelOrder')
+        .lean();
+
+      if (primaryArea) {
+        const chain: any[] = [primaryArea];
+        let curr: any = primaryArea;
+
+        while (curr.parentId) {
+          const parent: any = await this.areaModel
+            .findOne({ _id: curr.parentId, tenantId: tenant._id })
+            .populate('levelId', 'name levelOrder')
+            .lean();
+          if (!parent) break;
+          chain.push(parent);
+          curr = parent;
+        }
+
+        const breadcrumbs = chain.reverse().map((a) => ({
+          _id: a._id,
+          name: a.name,
+          code: a.code || null,
+          levelOrder: a.levelId?.levelOrder || null,
+          levelName: a.levelId?.name || (a.type || 'Area'),
+        }));
+
+        areaInfo = {
+          hasArea: true,
+          primaryArea: {
+            _id: primaryArea._id,
+            name: primaryArea.name,
+            code: primaryArea.code || null,
+            levelName: (primaryArea.levelId as any)?.name || 'Area',
+          },
+          breadcrumbs,
+          breadcrumbText: breadcrumbs.map((b) => b.name).join(' ➔ '),
+        };
+      }
+    }
+
+    // Generate JWT token for seamless citizen session
+    const token = this.jwtService.sign({
+      sub: user._id,
+      tenantId: tenant._id,
+      role: 'citizen',
+      mobile: user.mobile,
+    });
+
+    const userProfile = {
+      id: user._id,
+      _id: user._id,
+      name: user.name,
+      mobile: user.mobile,
+      email: user.email || null,
+      gender: user.gender || null,
+      dob: user.dob || null,
+      address: user.address || null,
+      areaId: user.areaId || null,
+      customFields: user.customFields,
+      isProfileComplete: user.isProfileComplete,
+      isRegistered: true,
+    };
+
     return {
       message: 'Citizen profile completed successfully',
-      user: {
-        id: user._id,
-        name: user.name,
-        mobile: user.mobile,
-        gender: user.gender,
-        dob: user.dob,
-        areaId: user.areaId,
-        customFields: user.customFields,
-        isProfileComplete: user.isProfileComplete,
-      },
+      token,
+      user: userProfile,
+      profile: userProfile,
+      area: areaInfo,
     };
   }
 }

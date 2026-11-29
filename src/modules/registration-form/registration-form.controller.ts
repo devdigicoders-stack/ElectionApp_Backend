@@ -107,18 +107,18 @@ export class RegistrationFormController {
   }
 
   /**
-   * 8. [Citizen] Complete Profile with Dynamic Form Fields
+   * 8. [Citizen] Complete Profile / Register with Dynamic Form Fields
    * POST /registration-form/complete-profile
    */
   @Post('complete-profile')
-  @UseGuards(JwtAuthGuard)
   completeProfile(
-    @Req() req: TenantRequest & { user: any },
+    @Req() req: TenantRequest & { user?: any },
     @Body() body: CompleteCitizenProfileDto & Record<string, any>,
   ) {
+    const userId = req.user?.sub || body.userId;
     return this.registrationFormService.completeCitizenProfile(
       req.tenant,
-      req.user.sub,
+      userId,
       body,
     );
   }

@@ -41,6 +41,7 @@ import { CitizenDashboardModule } from './modules/citizen-dashboard/citizen-dash
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ExportsModule } from './modules/exports/exports.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
+import { InquiriesModule } from './modules/inquiries/inquiries.module';
 
 @Module({
   imports: [
@@ -98,6 +99,7 @@ import { SystemSettingsModule } from './modules/system-settings/system-settings.
     PaymentsModule,
     ExportsModule,
     SystemSettingsModule,
+    InquiriesModule,
   ],
 })
 export class AppModule {
@@ -120,6 +122,7 @@ export class AppModule {
         { path: 'master-areas', method: RequestMethod.ALL },
         { path: 'master-areas/(.*)', method: RequestMethod.ALL },
         { path: 'payments/webhook', method: RequestMethod.ALL },
+        { path: 'public/inquiries', method: RequestMethod.ALL },
       )
       .forRoutes('*');
   }
