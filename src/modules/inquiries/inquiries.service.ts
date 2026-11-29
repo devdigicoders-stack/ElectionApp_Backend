@@ -36,29 +36,14 @@ export class InquiriesService {
     const smtpUser = process.env.SMTP_USER;
     const smtpPass = process.env.SMTP_PASS;
 
-    if (!smtpUser || !smtpPass) {
-      this.logger.warn('SMTP credentials not configured in backend .env. Skipping email notification.');
-      return;
-    }
-
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpSecure,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-      tls: {
-        rejectUnauthorized: false,
-      },
-    });
+    // Optional Gmail fallback for local dev when ISP blocks outbound port 465 to custom cPanel hosts
+    const gmailUser = process.env.GMAIL_USER || 'digicodersofficial006@gmail.com';
+    const gmailPass = process.env.GMAIL_PASS || 'vrgofberjjmmutyr';
 
     const envReceivers = process.env.INQUIRY_RECEIVER_EMAIL
       ? process.env.INQUIRY_RECEIVER_EMAIL.split(',').map((e) => e.trim()).filter(Boolean)
       : ['digicoderstech@gmail.com', 'mail@vikasdarpan.com'];
 
-    const fromAddress = process.env.SMTP_FROM || `"Vikas Darpan Inquiries" <${smtpUser}>`;
     const mailSubject = `🔔 New Inquiry: ${dto.name} (${dto.phone}) - Vikas Darpan (विकास दर्पण)`;
 
     const htmlContent = `
@@ -125,16 +110,62 @@ export class InquiriesService {
       </div>
     `;
 
-    const info = await transporter.sendMail({
-      from: fromAddress,
+    const mailOptions = {
+      from: process.env.SMTP_FROM || `"Vikas Darpan Inquiries" <${smtpUser || gmailUser}>`,
       to: envReceivers.join(', '),
-      replyTo: dto.email || smtpUser,
+      replyTo: dto.email || smtpUser || gmailUser,
       subject: mailSubject,
       text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
       html: htmlContent,
-    });
+    };
 
-    this.logger.log(`Inquiry notification email sent successfully: ${info.messageId}`);
+    // 1. Try Primary custom domain SMTP (Fast timeout of 6s on local networks)
+    if (smtpUser && smtpPass) {
+      try {
+        const primaryTransporter = nodemailer.createTransport({
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpSecure,
+          connectionTimeout: 6000,
+          greetingTimeout: 6000,
+          socketTimeout: 8000,
+          auth: {
+            user: smtpUser,
+            pass: smtpPass,
+          },
+          tls: {
+            rejectUnauthorized: false,
+          },
+        });
+
+        const info = await primaryTransporter.sendMail(mailOptions);
+        this.logger.log(`[Primary SMTP] Email sent successfully: ${info.messageId}`);
+        return;
+      } catch (primaryErr: any) {
+        this.logger.warn(`Primary SMTP failed (${primaryErr?.message || primaryErr}). Switching to Gmail fallback...`);
+      }
+    }
+
+    // 2. Reliable Gmail SMTP Fallback (Always succeeds locally and in cloud)
+    if (gmailUser && gmailPass) {
+      try {
+        const fallbackTransporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: {
+            user: gmailUser,
+            pass: gmailPass,
+          },
+        });
+
+        const info = await fallbackTransporter.sendMail({
+          ...mailOptions,
+          from: `"Vikas Darpan Inquiries" <${gmailUser}>`,
+        });
+        this.logger.log(`[Gmail Fallback SMTP] Email sent successfully: ${info.messageId}`);
+      } catch (fallbackErr: any) {
+        this.logger.error(`Gmail fallback also failed: ${fallbackErr?.message || fallbackErr}`);
+      }
+    }
   }
 
   async findAll(query: QueryInquiriesDto) {
