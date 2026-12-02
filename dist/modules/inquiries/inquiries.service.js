@@ -74,9 +74,10 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
         const smtpSecure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : smtpPort === 465;
         const smtpUser = process.env.SMTP_USER;
         const smtpPass = process.env.SMTP_PASS;
-        const gmailUser = process.env.GMAIL_USER || 'digicodersofficial006@gmail.com';
-        const gmailPass = process.env.GMAIL_PASS || 'vrgofberjjmmutyr';
-        const mailSubject = `🔔 New Inquiry: ${dto.name} (${dto.phone}) - Vikas Darpan (विकास दर्पण)`;
+        if (!smtpHost || !smtpUser || !smtpPass) {
+            throw new Error('Inquiry email SMTP configuration is incomplete');
+        }
+        const mailSubject = `New website inquiry - ${dto.name}`;
         const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
         <div style="background: linear-gradient(135deg, #f26522, #0c2340); padding: 24px; text-align: center; color: #ffffff;">
@@ -141,57 +142,28 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
       </div>
     `;
         const mailOptions = {
-            from: process.env.SMTP_FROM || `"Vikas Darpan Inquiries" <${smtpUser || gmailUser}>`,
+            from: { name: 'Vikas Darpan Website', address: smtpUser },
+            envelope: { from: smtpUser, to: 'digicoderstech@gmail.com' },
             to: 'digicoderstech@gmail.com',
-            replyTo: dto.email || smtpUser || gmailUser,
+            replyTo: dto.email || smtpUser,
             subject: mailSubject,
             text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
             html: htmlContent,
         };
-        if (smtpUser && smtpPass) {
-            try {
-                const primaryTransporter = nodemailer.createTransport({
-                    host: smtpHost,
-                    port: smtpPort,
-                    secure: smtpSecure,
-                    connectionTimeout: 6000,
-                    greetingTimeout: 6000,
-                    socketTimeout: 8000,
-                    auth: {
-                        user: smtpUser,
-                        pass: smtpPass,
-                    },
-                    tls: {
-                        rejectUnauthorized: false,
-                    },
-                });
-                const info = await primaryTransporter.sendMail(mailOptions);
-                this.logger.log(`[Primary SMTP] Email sent successfully: ${info.messageId}`);
-                return;
-            }
-            catch (primaryErr) {
-                this.logger.warn(`Primary SMTP failed (${primaryErr?.message || primaryErr}). Switching to Gmail fallback...`);
-            }
-        }
-        if (gmailUser && gmailPass) {
-            try {
-                const fallbackTransporter = nodemailer.createTransport({
-                    service: 'gmail',
-                    auth: {
-                        user: gmailUser,
-                        pass: gmailPass,
-                    },
-                });
-                const info = await fallbackTransporter.sendMail({
-                    ...mailOptions,
-                    from: `"Vikas Darpan Inquiries" <${gmailUser}>`,
-                });
-                this.logger.log(`[Gmail Fallback SMTP] Email sent successfully: ${info.messageId}`);
-            }
-            catch (fallbackErr) {
-                this.logger.error(`Gmail fallback also failed: ${fallbackErr?.message || fallbackErr}`);
-            }
-        }
+        const transporter = nodemailer.createTransport({
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpSecure,
+            connectionTimeout: 6000,
+            greetingTimeout: 6000,
+            socketTimeout: 8000,
+            auth: {
+                user: smtpUser,
+                pass: smtpPass,
+            },
+        });
+        const info = await transporter.sendMail(mailOptions);
+        this.logger.log(`Inquiry email sent successfully: ${info.messageId}`);
     }
     async findAll(query) {
         const { status, search, page = 1, limit = 20 } = query;
