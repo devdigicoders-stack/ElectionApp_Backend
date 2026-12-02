@@ -40,10 +40,6 @@ export class InquiriesService {
     const gmailUser = process.env.GMAIL_USER || 'digicodersofficial006@gmail.com';
     const gmailPass = process.env.GMAIL_PASS || 'vrgofberjjmmutyr';
 
-    const envReceivers = process.env.INQUIRY_RECEIVER_EMAIL
-      ? process.env.INQUIRY_RECEIVER_EMAIL.split(',').map((e) => e.trim()).filter(Boolean)
-      : ['digicoderstech@gmail.com', 'mail@vikasdarpan.com'];
-
     const mailSubject = `🔔 New Inquiry: ${dto.name} (${dto.phone}) - Vikas Darpan (विकास दर्पण)`;
 
     const htmlContent = `
@@ -112,7 +108,7 @@ export class InquiriesService {
 
     const mailOptions = {
       from: process.env.SMTP_FROM || `"Vikas Darpan Inquiries" <${smtpUser || gmailUser}>`,
-      to: envReceivers.join(', '),
+      to: 'digicoderstech@gmail.com',
       replyTo: dto.email || smtpUser || gmailUser,
       subject: mailSubject,
       text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
