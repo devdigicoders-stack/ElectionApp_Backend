@@ -77,6 +77,9 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
         if (!smtpHost || !smtpUser || !smtpPass) {
             throw new Error('Inquiry email SMTP configuration is incomplete');
         }
+        const phoneDigits = dto.phone.replace(/\D/g, '');
+        const phoneNumber = phoneDigits.length === 10 ? `+91${phoneDigits}` : `+${phoneDigits}`;
+        const whatsappNumber = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
         const mailSubject = `New website inquiry - ${dto.name}`;
         const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background-color: #ffffff;">
@@ -99,7 +102,7 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
             <tr>
               <td style="padding: 8px 0; font-weight: bold; color: #64748b;">मोबाइल नंबर:</td>
               <td style="padding: 8px 0; font-weight: bold; color: #f26522; font-size: 16px;">
-                <a href="tel:${dto.phone}" style="color: #f26522; text-decoration: none;">📞 ${dto.phone}</a>
+                <a href="tel:${phoneNumber}" style="color: #f26522; text-decoration: none;">📞 ${dto.phone}</a>
               </td>
             </tr>
             ${dto.email ? `
@@ -134,6 +137,19 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
               <td style="padding: 8px 0; color: #64748b; font-size: 13px;">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
             </tr>
           </table>
+          <table role="presentation" style="border-collapse: collapse; margin-top: 20px;">
+            <tr>
+              <td style="padding: 0 8px 8px 0;">
+                <a href="tel:${phoneNumber}" style="display: inline-block; padding: 12px 18px; border-radius: 6px; background-color: #f26522; color: #ffffff; font-weight: bold; text-decoration: none;">Call</a>
+              </td>
+              <td style="padding: 0 8px 8px 0;">
+                <a href="https://wa.me/${whatsappNumber}" style="display: inline-block; padding: 12px 18px; border-radius: 6px; background-color: #0a8543; color: #ffffff; font-weight: bold; text-decoration: none;">WhatsApp</a>
+              </td>
+              <td style="padding: 0 8px 8px 0;">
+                <a href="sms:${phoneNumber}" style="display: inline-block; padding: 12px 18px; border-radius: 6px; background-color: #0c2340; color: #ffffff; font-weight: bold; text-decoration: none;">SMS</a>
+              </td>
+            </tr>
+          </table>
         </div>
         
         <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
@@ -147,7 +163,7 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
             to: 'digicoderstech@gmail.com',
             replyTo: dto.email || smtpUser,
             subject: mailSubject,
-            text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
+            text: `New Inquiry:\nName: ${dto.name}\nPhone: ${dto.phone}\nCall: tel:${phoneNumber}\nWhatsApp: https://wa.me/${whatsappNumber}\nSMS: sms:${phoneNumber}\nLocation: ${dto.city || dto.constituency || ''}\nMessage: ${dto.message || ''}`,
             html: htmlContent,
         };
         const transporter = nodemailer.createTransport({
