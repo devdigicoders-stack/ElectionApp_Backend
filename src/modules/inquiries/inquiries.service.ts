@@ -21,11 +21,6 @@ export class InquiriesService {
     });
     const savedInquiry = await inquiry.save();
 
-    // Trigger asynchronous email dispatch from backend
-    this.sendNotificationEmail(dto).catch((err) => {
-      this.logger.error(`Failed to send inquiry notification email: ${err.message}`);
-    });
-
     return savedInquiry;
   }
 

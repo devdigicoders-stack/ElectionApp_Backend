@@ -63,9 +63,6 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
             status: inquiry_schema_1.InquiryStatus.PENDING,
         });
         const savedInquiry = await inquiry.save();
-        this.sendNotificationEmail(dto).catch((err) => {
-            this.logger.error(`Failed to send inquiry notification email: ${err.message}`);
-        });
         return savedInquiry;
     }
     async sendNotificationEmail(dto) {
