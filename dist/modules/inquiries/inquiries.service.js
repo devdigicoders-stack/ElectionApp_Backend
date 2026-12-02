@@ -63,10 +63,16 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
             status: inquiry_schema_1.InquiryStatus.PENDING,
         });
         const savedInquiry = await inquiry.save();
+        this.sendNotificationEmail(dto).catch((err) => {
+            this.logger.error(`Failed to send inquiry notification email: ${err.message}`);
+        });
         return savedInquiry;
     }
     async sendNotificationEmail(dto) {
-        const smtpHost = process.env.SMTP_HOST || 'mail.vikasdarpan.com';
+        const configuredSmtpHost = process.env.SMTP_HOST?.trim();
+        const smtpHost = !configuredSmtpHost || configuredSmtpHost.toLowerCase() === 'mail.vikasdarpan.com'
+            ? '103.120.179.212'
+            : configuredSmtpHost;
         const smtpPort = Number(process.env.SMTP_PORT) || 465;
         const smtpSecure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : smtpPort === 465;
         const smtpUser = process.env.SMTP_USER;
@@ -173,6 +179,9 @@ let InquiriesService = InquiriesService_1 = class InquiriesService {
             auth: {
                 user: smtpUser,
                 pass: smtpPass,
+            },
+            tls: {
+                servername: process.env.SMTP_TLS_SERVERNAME || 'mail.vikasdarpan.com',
             },
         });
         const info = await transporter.sendMail(mailOptions);
