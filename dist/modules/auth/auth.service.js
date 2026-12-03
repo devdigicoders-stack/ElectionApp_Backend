@@ -64,18 +64,26 @@ let AuthService = AuthService_1 = class AuthService {
         this.jwtService = jwtService;
         this.logger = new common_1.Logger(AuthService_1.name);
     }
+    getSmsConfig() {
+        const authKey = process.env.SMS_API_AUTHKEY?.trim();
+        const smsApiUrl = process.env.SMS_API_URL?.trim();
+        const senderId = process.env.SENDER_ID?.trim();
+        const route = process.env.SMS_ROUTE?.trim();
+        const dltTeId = process.env.DLT_TE_ID?.trim();
+        const template = process.env.SMS_OTP_TEMPLATE?.trim();
+        const apiKey = process.env.SMS_API_KEY?.trim();
+        if (!authKey || !smsApiUrl || !senderId || !route || !dltTeId || !template) {
+            return null;
+        }
+        return { authKey, smsApiUrl, senderId, route, dltTeId, template, apiKey };
+    }
     async sendOtpSms(mobile, code) {
-        const authKey = process.env.SMS_API_AUTHKEY;
-        if (!authKey) {
-            this.logger.warn('SMS_API_AUTHKEY is not configured. Skipping SMS dispatch.');
+        const smsConfig = this.getSmsConfig();
+        if (!smsConfig) {
+            this.logger.warn('SMS configuration incomplete in .env (requires SMS_API_URL, SMS_API_AUTHKEY, SENDER_ID, SMS_ROUTE, DLT_TE_ID, SMS_OTP_TEMPLATE). Skipping SMS dispatch.');
             return false;
         }
-        const smsApiUrl = process.env.SMS_API_URL || 'https://api.msg91.com/api/sendhttp.php';
-        const senderId = process.env.SENDER_ID || 'DIGICO';
-        const route = process.env.SMS_ROUTE || '4';
-        const dltTeId = process.env.DLT_TE_ID || '';
-        const template = process.env.SMS_OTP_TEMPLATE ||
-            'Your OTP Code is {#var#}. Do not share it with anyone. From DigiCoders. #TeamDigiCoders';
+        const { authKey, smsApiUrl, senderId, route, dltTeId, template, apiKey } = smsConfig;
         const digits = mobile.replace(/\D/g, '').slice(-10);
         const mobileWithCountry = `91${digits}`;
         const message = template.replace(/\{#var#\}|\{\{otp\}\}|\{otp\}/gi, code);
@@ -86,16 +94,14 @@ let AuthService = AuthService_1 = class AuthService {
             sender: senderId,
             route,
             country: '91',
+            DLT_TE_ID: dltTeId,
         });
-        if (dltTeId) {
-            params.set('DLT_TE_ID', dltTeId);
-        }
         try {
             const response = await fetch(smsApiUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
-                    ...(process.env.SMS_API_KEY ? { 'x-api-key': process.env.SMS_API_KEY } : {}),
+                    ...(apiKey ? { 'x-api-key': apiKey } : {}),
                 },
                 body: params.toString(),
                 signal: AbortSignal.timeout(10000),
@@ -115,7 +121,7 @@ let AuthService = AuthService_1 = class AuthService {
         }
     }
     async sendOtp(dto, tenant) {
-        const hasSmsConfig = Boolean(process.env.SMS_API_AUTHKEY);
+        const hasSmsConfig = Boolean(this.getSmsConfig());
         const code = hasSmsConfig
             ? Math.floor(100000 + Math.random() * 900000).toString()
             : '123456';
