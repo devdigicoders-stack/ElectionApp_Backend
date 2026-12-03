@@ -44,6 +44,8 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var AuthService_1;
+var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthService = void 0;
 const common_1 = require("@nestjs/common");
@@ -54,22 +56,79 @@ const bcrypt = __importStar(require("bcryptjs"));
 const otp_schema_1 = require("./otp.schema");
 const user_schema_1 = require("../users/user.schema");
 const admin_user_schema_1 = require("../admin-users/admin-user.schema");
-let AuthService = class AuthService {
+let AuthService = AuthService_1 = class AuthService {
     constructor(otpModel, userModel, adminUserModel, jwtService) {
         this.otpModel = otpModel;
         this.userModel = userModel;
         this.adminUserModel = adminUserModel;
         this.jwtService = jwtService;
+        this.logger = new common_1.Logger(AuthService_1.name);
+    }
+    async sendOtpSms(mobile, code) {
+        const authKey = process.env.SMS_API_AUTHKEY;
+        if (!authKey) {
+            this.logger.warn('SMS_API_AUTHKEY is not configured. Skipping SMS dispatch.');
+            return false;
+        }
+        const smsApiUrl = process.env.SMS_API_URL || 'https://api.msg91.com/api/sendhttp.php';
+        const senderId = process.env.SENDER_ID || 'DIGICO';
+        const route = process.env.SMS_ROUTE || '4';
+        const dltTeId = process.env.DLT_TE_ID || '';
+        const template = process.env.SMS_OTP_TEMPLATE ||
+            'Your OTP Code is {#var#}. Do not share it with anyone. From DigiCoders. #TeamDigiCoders';
+        const digits = mobile.replace(/\D/g, '').slice(-10);
+        const mobileWithCountry = `91${digits}`;
+        const message = template.replace(/\{#var#\}|\{\{otp\}\}|\{otp\}/gi, code);
+        const params = new URLSearchParams({
+            authkey: authKey,
+            mobiles: mobileWithCountry,
+            message,
+            sender: senderId,
+            route,
+            country: '91',
+        });
+        if (dltTeId) {
+            params.set('DLT_TE_ID', dltTeId);
+        }
+        try {
+            const response = await fetch(smsApiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    ...(process.env.SMS_API_KEY ? { 'x-api-key': process.env.SMS_API_KEY } : {}),
+                },
+                body: params.toString(),
+                signal: AbortSignal.timeout(10000),
+            });
+            const responseText = (await response.text()).trim();
+            if (!response.ok || responseText.toLowerCase().startsWith('err')) {
+                this.logger.error(`SMS gateway error (${response.status}): ${responseText}`);
+                return false;
+            }
+            this.logger.log(`OTP SMS dispatched to ${mobileWithCountry}. Gateway response: ${responseText}`);
+            return true;
+        }
+        catch (error) {
+            const errMsg = error instanceof Error ? error.message : String(error);
+            this.logger.error(`Failed to dispatch OTP SMS to ${mobileWithCountry}: ${errMsg}`);
+            return false;
+        }
     }
     async sendOtp(dto, tenant) {
-        const code = '123456';
+        const hasSmsConfig = Boolean(process.env.SMS_API_AUTHKEY);
+        const code = hasSmsConfig
+            ? Math.floor(100000 + Math.random() * 900000).toString()
+            : '123456';
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
         await this.otpModel.deleteMany({ tenantId: tenant._id, mobile: dto.mobile });
         await this.otpModel.create({ tenantId: tenant._id, mobile: dto.mobile, code, expiresAt });
-        console.log(`OTP for ${dto.mobile}: ${code}`);
+        const smsSent = await this.sendOtpSms(dto.mobile, code);
+        if (!smsSent && process.env.NODE_ENV !== 'production') {
+            this.logger.log(`OTP for ${dto.mobile}: ${code}`);
+        }
         return {
             message: 'OTP sent successfully',
-            devOtp: code,
+            ...(smsSent ? {} : { devOtp: code }),
         };
     }
     async verifyOtp(dto, tenant) {
@@ -167,14 +226,11 @@ let AuthService = class AuthService {
     }
 };
 exports.AuthService = AuthService;
-exports.AuthService = AuthService = __decorate([
+exports.AuthService = AuthService = AuthService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(otp_schema_1.Otp.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(admin_user_schema_1.AdminUser.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        jwt_1.JwtService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof jwt_1.JwtService !== "undefined" && jwt_1.JwtService) === "function" ? _d : Object])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

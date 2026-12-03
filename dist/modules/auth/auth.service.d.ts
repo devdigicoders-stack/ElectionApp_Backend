@@ -10,10 +10,12 @@ export declare class AuthService {
     private userModel;
     private adminUserModel;
     private jwtService;
+    private readonly logger;
     constructor(otpModel: Model<OtpDocument>, userModel: Model<UserDocument>, adminUserModel: Model<AdminUserDocument>, jwtService: JwtService);
+    private sendOtpSms;
     sendOtp(dto: SendOtpDto, tenant: TenantDocument): Promise<{
+        devOtp?: string | undefined;
         message: string;
-        devOtp: string;
     }>;
     verifyOtp(dto: VerifyOtpDto, tenant: TenantDocument): Promise<{
         token: string;

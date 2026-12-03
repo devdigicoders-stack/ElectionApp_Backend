@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtService } from '@nestjs/jwt';
@@ -11,6 +11,8 @@ import { SendOtpDto, VerifyOtpDto, AdminLoginDto } from './auth.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectModel(Otp.name) private otpModel: Model<OtpDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
@@ -18,19 +20,84 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
+  private async sendOtpSms(mobile: string, code: string): Promise<boolean> {
+    const authKey = process.env.SMS_API_AUTHKEY;
+    if (!authKey) {
+      this.logger.warn('SMS_API_AUTHKEY is not configured. Skipping SMS dispatch.');
+      return false;
+    }
+
+    const smsApiUrl = process.env.SMS_API_URL || 'https://api.msg91.com/api/sendhttp.php';
+    const senderId = process.env.SENDER_ID || 'DIGICO';
+    const route = process.env.SMS_ROUTE || '4';
+    const dltTeId = process.env.DLT_TE_ID || '';
+    const template =
+      process.env.SMS_OTP_TEMPLATE ||
+      'Your OTP Code is {#var#}. Do not share it with anyone. From DigiCoders. #TeamDigiCoders';
+
+    const digits = mobile.replace(/\D/g, '').slice(-10);
+    const mobileWithCountry = `91${digits}`;
+    const message = template.replace(/\{#var#\}|\{\{otp\}\}|\{otp\}/gi, code);
+
+    const params = new URLSearchParams({
+      authkey: authKey,
+      mobiles: mobileWithCountry,
+      message,
+      sender: senderId,
+      route,
+      country: '91',
+    });
+
+    if (dltTeId) {
+      params.set('DLT_TE_ID', dltTeId);
+    }
+
+    try {
+      const response = await fetch(smsApiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          ...(process.env.SMS_API_KEY ? { 'x-api-key': process.env.SMS_API_KEY } : {}),
+        },
+        body: params.toString(),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      const responseText = (await response.text()).trim();
+
+      if (!response.ok || responseText.toLowerCase().startsWith('err')) {
+        this.logger.error(`SMS gateway error (${response.status}): ${responseText}`);
+        return false;
+      }
+
+      this.logger.log(`OTP SMS dispatched to ${mobileWithCountry}. Gateway response: ${responseText}`);
+      return true;
+    } catch (error) {
+      const errMsg = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Failed to dispatch OTP SMS to ${mobileWithCountry}: ${errMsg}`);
+      return false;
+    }
+  }
+
   async sendOtp(dto: SendOtpDto, tenant: TenantDocument) {
-    const code = '123456';
+    const hasSmsConfig = Boolean(process.env.SMS_API_AUTHKEY);
+    const code = hasSmsConfig
+      ? Math.floor(100000 + Math.random() * 900000).toString()
+      : '123456';
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
 
     await this.otpModel.deleteMany({ tenantId: tenant._id, mobile: dto.mobile });
     await this.otpModel.create({ tenantId: tenant._id, mobile: dto.mobile, code, expiresAt });
 
-    // TODO: Integrate SMS gateway (Twilio/MSG91)
-    console.log(`OTP for ${dto.mobile}: ${code}`); // dev only
+    const smsSent = await this.sendOtpSms(dto.mobile, code);
+
+    if (!smsSent && process.env.NODE_ENV !== 'production') {
+      this.logger.log(`OTP for ${dto.mobile}: ${code}`);
+    }
 
     return {
       message: 'OTP sent successfully',
-      devOtp: code,
+      ...(smsSent ? {} : { devOtp: code }),
     };
   }
 
