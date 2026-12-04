@@ -38,14 +38,24 @@ let ComplaintsService = class ComplaintsService {
      */
     async generateNumber(tenantId) {
         const year = new Date().getFullYear();
-        const count = await this.complaintModel.countDocuments({
-            tenantId,
-            createdAt: {
-                $gte: new Date(year, 0, 1),
-                $lte: new Date(year, 11, 31, 23, 59, 59),
-            },
-        });
-        return `CMP-${year}-${String(count + 1).padStart(6, '0')}`;
+        const prefix = `CMP-${year}-`;
+        const latest = await this.complaintModel
+            .findOne({ complaintNumber: { $regex: `^${prefix}` } })
+            .sort({ complaintNumber: -1 })
+            .select('complaintNumber')
+            .lean();
+        let seq = 1;
+        if (latest?.complaintNumber) {
+            const numPart = parseInt(latest.complaintNumber.replace(prefix, ''), 10);
+            if (!isNaN(numPart))
+                seq = numPart + 1;
+        }
+        let candidate = `${prefix}${String(seq).padStart(6, '0')}`;
+        while (await this.complaintModel.exists({ complaintNumber: candidate })) {
+            seq += 1;
+            candidate = `${prefix}${String(seq).padStart(6, '0')}`;
+        }
+        return candidate;
     }
     // ── FCM PUSH HELPERS ────────────────────────────────────────────────────────
     /**
