@@ -55,8 +55,7 @@ export class SuperAdminVotersController {
 }
 
 @Controller('admin/voters')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN, UserRole.STAFF)
+@UseGuards(JwtAuthGuard)
 export class AdminVotersController {
   constructor(private readonly votersService: VotersService) {}
 

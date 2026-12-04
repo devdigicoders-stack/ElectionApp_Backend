@@ -129,8 +129,7 @@ __decorate([
 ], AdminVotersController.prototype, "logWork", null);
 exports.AdminVotersController = AdminVotersController = __decorate([
     (0, common_1.Controller)('admin/voters'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
-    (0, roles_guard_1.Roles)(types_1.UserRole.ADMIN, types_1.UserRole.STAFF),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     __metadata("design:paramtypes", [typeof (_c = typeof voters_service_1.VotersService !== "undefined" && voters_service_1.VotersService) === "function" ? _c : Object])
 ], AdminVotersController);
 let CitizenVotersController = class CitizenVotersController {
