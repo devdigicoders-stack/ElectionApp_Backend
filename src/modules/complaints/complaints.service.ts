@@ -118,6 +118,36 @@ export class ComplaintsService {
     const mediaUrls = dto.mediaUrls || dto.attachments || [];
     const attachments = dto.attachments || dto.mediaUrls || [];
 
+    // Auto-assign to department staff if an active staff member matches the complaint category
+    const categoryTrimmed = dto.category.trim();
+    const matchedStaff = categoryTrimmed
+      ? await this.adminUserModel
+          .findOne({
+            $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+            isActive: true,
+            department: new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+          })
+          .lean()
+      : null;
+
+    const initialTimeline: any[] = [
+      {
+        status: ComplaintStatus.SUBMITTED,
+        action: 'SUBMITTED',
+        note: 'Complaint submitted by citizen',
+        updatedAt: new Date(),
+      },
+    ];
+
+    if (matchedStaff) {
+      initialTimeline.push({
+        status: ComplaintStatus.ASSIGNED,
+        action: 'ASSIGNED',
+        note: `Auto-assigned to ${matchedStaff.name} (${matchedStaff.department})`,
+        updatedAt: new Date(),
+      });
+    }
+
     const complaint = await this.complaintModel.create({
       tenantId: tenant._id,
       userId: new Types.ObjectId(userId),
@@ -125,20 +155,15 @@ export class ComplaintsService {
       complaintNumber,
       title: dto.title.trim(),
       description: dto.description.trim(),
-      category: dto.category.trim(),
+      category: categoryTrimmed,
       attachments,
       mediaUrls,
       videoUrl: dto.videoUrl || undefined,
       priority: dto.priority || ComplaintPriority.MEDIUM,
-      status: ComplaintStatus.SUBMITTED,
-      timeline: [
-        {
-          status: ComplaintStatus.SUBMITTED,
-          action: 'SUBMITTED',
-          note: 'Complaint submitted by citizen',
-          updatedAt: new Date(),
-        },
-      ],
+      status: matchedStaff ? ComplaintStatus.ASSIGNED : ComplaintStatus.SUBMITTED,
+      assignedTo: matchedStaff ? matchedStaff._id : undefined,
+      assignedAt: matchedStaff ? new Date() : undefined,
+      timeline: initialTimeline,
     });
 
     const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
@@ -164,7 +189,7 @@ export class ComplaintsService {
     return this.complaintModel
       .find({ tenantId: tenant._id, userId: new Types.ObjectId(userId) })
       .populate('areaId', 'name')
-      .populate('assignedTo', 'name')
+      .populate('assignedTo', 'name phone department role')
       .sort({ createdAt: -1 })
       .lean();
   }

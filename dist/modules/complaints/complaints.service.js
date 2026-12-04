@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a, _b, _c, _d, _e, _f;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ComplaintsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -89,6 +90,32 @@ let ComplaintsService = class ComplaintsService {
         const complaintNumber = await this.generateNumber(tenant._id);
         const mediaUrls = dto.mediaUrls || dto.attachments || [];
         const attachments = dto.attachments || dto.mediaUrls || [];
+        const categoryTrimmed = dto.category.trim();
+        const matchedStaff = categoryTrimmed
+            ? await this.adminUserModel
+                .findOne({
+                $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+                isActive: true,
+                department: new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+            })
+                .lean()
+            : null;
+        const initialTimeline = [
+            {
+                status: types_1.ComplaintStatus.SUBMITTED,
+                action: 'SUBMITTED',
+                note: 'Complaint submitted by citizen',
+                updatedAt: new Date(),
+            },
+        ];
+        if (matchedStaff) {
+            initialTimeline.push({
+                status: types_1.ComplaintStatus.ASSIGNED,
+                action: 'ASSIGNED',
+                note: `Auto-assigned to ${matchedStaff.name} (${matchedStaff.department})`,
+                updatedAt: new Date(),
+            });
+        }
         const complaint = await this.complaintModel.create({
             tenantId: tenant._id,
             userId: new mongoose_2.Types.ObjectId(userId),
@@ -96,20 +123,15 @@ let ComplaintsService = class ComplaintsService {
             complaintNumber,
             title: dto.title.trim(),
             description: dto.description.trim(),
-            category: dto.category.trim(),
+            category: categoryTrimmed,
             attachments,
             mediaUrls,
             videoUrl: dto.videoUrl || undefined,
             priority: dto.priority || types_1.ComplaintPriority.MEDIUM,
-            status: types_1.ComplaintStatus.SUBMITTED,
-            timeline: [
-                {
-                    status: types_1.ComplaintStatus.SUBMITTED,
-                    action: 'SUBMITTED',
-                    note: 'Complaint submitted by citizen',
-                    updatedAt: new Date(),
-                },
-            ],
+            status: matchedStaff ? types_1.ComplaintStatus.ASSIGNED : types_1.ComplaintStatus.SUBMITTED,
+            assignedTo: matchedStaff ? matchedStaff._id : undefined,
+            assignedAt: matchedStaff ? new Date() : undefined,
+            timeline: initialTimeline,
         });
         const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
         this.pushToAdmins(tenant._id, {
@@ -126,7 +148,7 @@ let ComplaintsService = class ComplaintsService {
         return this.complaintModel
             .find({ tenantId: tenant._id, userId: new mongoose_2.Types.ObjectId(userId) })
             .populate('areaId', 'name')
-            .populate('assignedTo', 'name')
+            .populate('assignedTo', 'name phone department role')
             .sort({ createdAt: -1 })
             .lean();
     }
@@ -930,11 +952,6 @@ exports.ComplaintsService = ComplaintsService = __decorate([
     __param(3, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(4, (0, common_1.Optional)()),
     __param(5, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        audit_logs_service_1.AuditLogsService,
-        firebase_service_1.FirebaseService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, typeof (_e = typeof audit_logs_service_1.AuditLogsService !== "undefined" && audit_logs_service_1.AuditLogsService) === "function" ? _e : Object, typeof (_f = typeof firebase_service_1.FirebaseService !== "undefined" && firebase_service_1.FirebaseService) === "function" ? _f : Object])
 ], ComplaintsService);
 //# sourceMappingURL=complaints.service.js.map

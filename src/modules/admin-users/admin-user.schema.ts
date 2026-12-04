@@ -24,6 +24,9 @@ export class AdminUser {
   @Prop({ default: null })
   phone?: string;
 
+  @Prop({ default: '', trim: true })
+  department?: string;
+
   @Prop({ type: [String], default: [] })
   permissions: string[];
 
