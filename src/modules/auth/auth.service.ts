@@ -169,12 +169,18 @@ export class AuthService {
       sub: admin._id,
       tenantId: tenant._id,
       role: admin.role,
+      department: admin.department || '',
       isSuperAdmin: admin.isSuperAdmin,
     });
 
     return {
       token,
-      admin: { id: admin._id, name: admin.name, role: admin.role },
+      admin: {
+        id: admin._id,
+        name: admin.name,
+        role: admin.role,
+        department: admin.department || '',
+      },
       tenant: tenant
         ? {
             id: tenant._id,
