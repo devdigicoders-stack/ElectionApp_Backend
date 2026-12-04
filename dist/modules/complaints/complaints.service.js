@@ -91,12 +91,20 @@ let ComplaintsService = class ComplaintsService {
         const mediaUrls = dto.mediaUrls || dto.attachments || [];
         const attachments = dto.attachments || dto.mediaUrls || [];
         const categoryTrimmed = dto.category.trim();
-        const matchedStaff = categoryTrimmed
+        const catRegex = categoryTrimmed
+            ? new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+            : null;
+        const matchedStaff = catRegex
             ? await this.adminUserModel
                 .findOne({
                 $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
                 isActive: true,
-                department: new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+                $or_ignored: undefined,
+                $and: [
+                    {
+                        $or: [{ departments: { $in: [catRegex] } }, { department: catRegex }],
+                    },
+                ],
             })
                 .lean()
             : null;

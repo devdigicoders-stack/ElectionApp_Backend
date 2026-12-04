@@ -44,6 +44,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AdminUsersService = void 0;
 const common_1 = require("@nestjs/common");
@@ -55,13 +56,72 @@ let AdminUsersService = class AdminUsersService {
     constructor(adminUserModel) {
         this.adminUserModel = adminUserModel;
     }
+    async resolveDepartmentsAndReassign(tenantId, targetStaffId, departments, reassign = false) {
+        const cleanDepts = Array.from(new Set(departments.map((d) => String(d).trim()).filter(Boolean)));
+        if (cleanDepts.length === 0)
+            return cleanDepts;
+        const otherStaff = await this.adminUserModel
+            .find({
+            tenantId,
+            ...(targetStaffId ? { _id: { $ne: targetStaffId } } : {}),
+            $or: [{ departments: { $in: cleanDepts } }, { department: { $in: cleanDepts } }],
+        })
+            .select('_id name department departments')
+            .lean();
+        const conflicts = [];
+        for (const st of otherStaff) {
+            const stDepts = new Set([
+                ...(Array.isArray(st.departments) ? st.departments : []),
+                ...(st.department ? [st.department] : []),
+            ]);
+            for (const cat of cleanDepts) {
+                if (stDepts.has(cat)) {
+                    conflicts.push({ category: cat, staffId: String(st._id), staffName: st.name });
+                }
+            }
+        }
+        if (conflicts.length > 0 && !reassign) {
+            throw new common_1.ConflictException({
+                message: `Categories already assigned: ${conflicts.map((c) => `${c.category} (${c.staffName})`).join(', ')}`,
+                conflicts,
+            });
+        }
+        if (conflicts.length > 0 && reassign) {
+            for (const st of otherStaff) {
+                await this.adminUserModel.updateOne({ _id: st._id }, {
+                    $pull: { departments: { $in: cleanDepts } },
+                    ...(cleanDepts.includes(st.department) ? { $set: { department: '' } } : {}),
+                });
+            }
+            if (targetStaffId) {
+                await this.adminUserModel.db.collection('complaints').updateMany({ tenantId, category: { $in: cleanDepts } }, { $set: { assignedTo: targetStaffId, assignedAt: new Date() } });
+            }
+        }
+        return cleanDepts;
+    }
     async create(tenant, data) {
         const exists = await this.adminUserModel.findOne({ tenantId: tenant._id, email: data.email });
         if (exists)
             throw new common_1.ConflictException('Email already in use');
+        const incomingDepts = Array.isArray(data.departments)
+            ? data.departments
+            : data.department
+                ? [data.department]
+                : [];
+        const cleanDepts = await this.resolveDepartmentsAndReassign(tenant._id, null, incomingDepts, Boolean(data.reassign));
         const passwordHash = await bcrypt.hash(data.password, 10);
-        const { password, ...rest } = data;
-        return this.adminUserModel.create({ tenantId: tenant._id, ...rest, passwordHash });
+        const { password, reassign, ...rest } = data;
+        const created = await this.adminUserModel.create({
+            tenantId: tenant._id,
+            ...rest,
+            departments: cleanDepts,
+            department: cleanDepts[0] || '',
+            passwordHash,
+        });
+        if (cleanDepts.length > 0 && Boolean(reassign)) {
+            await this.adminUserModel.db.collection('complaints').updateMany({ tenantId: tenant._id, category: { $in: cleanDepts } }, { $set: { assignedTo: created._id, assignedAt: new Date() } });
+        }
+        return created;
     }
     async findAll(tenant) {
         return this.adminUserModel
@@ -84,6 +144,17 @@ let AdminUsersService = class AdminUsersService {
             data.passwordHash = await bcrypt.hash(data.password, 10);
             delete data.password;
         }
+        if (data.departments !== undefined || data.department !== undefined) {
+            const incomingDepts = Array.isArray(data.departments)
+                ? data.departments
+                : data.department
+                    ? [data.department]
+                    : [];
+            const cleanDepts = await this.resolveDepartmentsAndReassign(tenant._id, id, incomingDepts, Boolean(data.reassign));
+            data.departments = cleanDepts;
+            data.department = cleanDepts[0] || '';
+        }
+        delete data.reassign;
         const admin = await this.adminUserModel.findOneAndUpdate({ _id: id, tenantId: tenant._id }, { $set: data }, { new: true }).select('-passwordHash');
         if (!admin)
             throw new common_1.NotFoundException('Admin user not found');
@@ -230,6 +301,6 @@ exports.AdminUsersService = AdminUsersService;
 exports.AdminUsersService = AdminUsersService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(admin_user_schema_1.AdminUser.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
 ], AdminUsersService);
 //# sourceMappingURL=admin-users.service.js.map

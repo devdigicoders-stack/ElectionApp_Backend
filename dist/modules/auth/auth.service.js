@@ -182,11 +182,15 @@ let AuthService = AuthService_1 = class AuthService {
         const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
         if (!isValid)
             throw new common_1.UnauthorizedException('Invalid credentials');
+        const staffDepts = Array.isArray(admin.departments) && admin.departments.length
+            ? admin.departments
+            : (admin.department ? [admin.department] : []);
         const token = this.jwtService.sign({
             sub: admin._id,
             tenantId: tenant._id,
             role: admin.role,
-            department: admin.department || '',
+            department: admin.department || staffDepts[0] || '',
+            departments: staffDepts,
             isSuperAdmin: admin.isSuperAdmin,
         });
         return {
@@ -195,7 +199,8 @@ let AuthService = AuthService_1 = class AuthService {
                 id: admin._id,
                 name: admin.name,
                 role: admin.role,
-                department: admin.department || '',
+                department: admin.department || staffDepts[0] || '',
+                departments: staffDepts,
             },
             tenant: tenant
                 ? {

@@ -165,11 +165,16 @@ export class AuthService {
     const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
     if (!isValid) throw new UnauthorizedException('Invalid credentials');
 
+    const staffDepts = Array.isArray((admin as any).departments) && (admin as any).departments.length
+      ? (admin as any).departments
+      : (admin.department ? [admin.department] : []);
+
     const token = this.jwtService.sign({
       sub: admin._id,
       tenantId: tenant._id,
       role: admin.role,
-      department: admin.department || '',
+      department: admin.department || staffDepts[0] || '',
+      departments: staffDepts,
       isSuperAdmin: admin.isSuperAdmin,
     });
 
@@ -179,7 +184,8 @@ export class AuthService {
         id: admin._id,
         name: admin.name,
         role: admin.role,
-        department: admin.department || '',
+        department: admin.department || staffDepts[0] || '',
+        departments: staffDepts,
       },
       tenant: tenant
         ? {

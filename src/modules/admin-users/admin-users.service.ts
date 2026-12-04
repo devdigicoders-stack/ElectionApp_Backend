@@ -10,12 +10,102 @@ import { UserRole } from '../../shared/types';
 export class AdminUsersService {
   constructor(@InjectModel(AdminUser.name) private adminUserModel: Model<AdminUserDocument>) {}
 
-  async create(tenant: TenantDocument, data: { name: string; email: string; password: string; role: UserRole; assignedAreaId?: string }) {
+  private async resolveDepartmentsAndReassign(
+    tenantId: any,
+    targetStaffId: any,
+    departments: string[],
+    reassign = false,
+  ) {
+    const cleanDepts = Array.from(new Set(departments.map((d) => String(d).trim()).filter(Boolean)));
+    if (cleanDepts.length === 0) return cleanDepts;
+
+    const otherStaff = await this.adminUserModel
+      .find({
+        tenantId,
+        ...(targetStaffId ? { _id: { $ne: targetStaffId } } : {}),
+        $or: [{ departments: { $in: cleanDepts } }, { department: { $in: cleanDepts } }],
+      })
+      .select('_id name department departments')
+      .lean();
+
+    const conflicts: Array<{ category: string; staffId: string; staffName: string }> = [];
+    for (const st of otherStaff) {
+      const stDepts = new Set<string>([
+        ...(Array.isArray((st as any).departments) ? (st as any).departments : []),
+        ...((st as any).department ? [(st as any).department] : []),
+      ]);
+      for (const cat of cleanDepts) {
+        if (stDepts.has(cat)) {
+          conflicts.push({ category: cat, staffId: String(st._id), staffName: st.name });
+        }
+      }
+    }
+
+    if (conflicts.length > 0 && !reassign) {
+      throw new ConflictException({
+        message: `Categories already assigned: ${conflicts.map((c) => `${c.category} (${c.staffName})`).join(', ')}`,
+        conflicts,
+      });
+    }
+
+    if (conflicts.length > 0 && reassign) {
+      // Remove conflicting categories from previous staff members
+      for (const st of otherStaff) {
+        await this.adminUserModel.updateOne(
+          { _id: st._id },
+          {
+            $pull: { departments: { $in: cleanDepts } },
+            ...(cleanDepts.includes((st as any).department) ? { $set: { department: '' } } : {}),
+          },
+        );
+      }
+
+      // Transfer all complaints in those categories to the new/target staff member
+      if (targetStaffId) {
+        await this.adminUserModel.db.collection('complaints').updateMany(
+          { tenantId, category: { $in: cleanDepts } },
+          { $set: { assignedTo: targetStaffId, assignedAt: new Date() } },
+        );
+      }
+    }
+
+    return cleanDepts;
+  }
+
+  async create(tenant: TenantDocument, data: any) {
     const exists = await this.adminUserModel.findOne({ tenantId: tenant._id, email: data.email });
     if (exists) throw new ConflictException('Email already in use');
+
+    const incomingDepts = Array.isArray(data.departments)
+      ? data.departments
+      : data.department
+      ? [data.department]
+      : [];
+    const cleanDepts = await this.resolveDepartmentsAndReassign(
+      tenant._id,
+      null,
+      incomingDepts,
+      Boolean(data.reassign),
+    );
+
     const passwordHash = await bcrypt.hash(data.password, 10);
-    const { password, ...rest } = data;
-    return this.adminUserModel.create({ tenantId: tenant._id, ...rest, passwordHash });
+    const { password, reassign, ...rest } = data;
+    const created = await this.adminUserModel.create({
+      tenantId: tenant._id,
+      ...rest,
+      departments: cleanDepts,
+      department: cleanDepts[0] || '',
+      passwordHash,
+    });
+
+    if (cleanDepts.length > 0 && Boolean(reassign)) {
+      await this.adminUserModel.db.collection('complaints').updateMany(
+        { tenantId: tenant._id, category: { $in: cleanDepts } },
+        { $set: { assignedTo: created._id, assignedAt: new Date() } },
+      );
+    }
+
+    return created;
   }
 
   async findAll(tenant: TenantDocument) {
@@ -40,6 +130,24 @@ export class AdminUsersService {
       data.passwordHash = await bcrypt.hash(data.password, 10);
       delete data.password;
     }
+
+    if (data.departments !== undefined || data.department !== undefined) {
+      const incomingDepts = Array.isArray(data.departments)
+        ? data.departments
+        : data.department
+        ? [data.department]
+        : [];
+      const cleanDepts = await this.resolveDepartmentsAndReassign(
+        tenant._id,
+        id,
+        incomingDepts,
+        Boolean(data.reassign),
+      );
+      data.departments = cleanDepts;
+      data.department = cleanDepts[0] || '';
+    }
+    delete data.reassign;
+
     const admin = await this.adminUserModel.findOneAndUpdate(
       { _id: id, tenantId: tenant._id },
       { $set: data },

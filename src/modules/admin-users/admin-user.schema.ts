@@ -28,6 +28,9 @@ export class AdminUser {
   department?: string;
 
   @Prop({ type: [String], default: [] })
+  departments?: string[];
+
+  @Prop({ type: [String], default: [] })
   permissions: string[];
 
   @Prop({ type: Types.ObjectId, ref: 'Area', default: null })
