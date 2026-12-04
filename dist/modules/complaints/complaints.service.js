@@ -62,12 +62,15 @@ let ComplaintsService = class ComplaintsService {
      * Send FCM push to all active admins of a tenant.
      * Used when a citizen submits a new complaint.
      */
-    async pushToAdmins(tenantId, payload) {
+    async pushToAdmins(tenantId, payload, assignedStaffId) {
         if (!this.firebaseService?.isReady())
             return;
         try {
+            const query = assignedStaffId
+                ? { _id: assignedStaffId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } }
+                : { tenantId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } };
             const admins = await this.adminUserModel
-                .find({ tenantId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } })
+                .find(query)
                 .select('fcmTokens')
                 .lean();
             const tokens = [];
@@ -171,12 +174,12 @@ let ComplaintsService = class ComplaintsService {
             timeline: initialTimeline,
         });
         const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
-        // 🔔 Notify all tenant admins about new complaint via FCM push
+        // 🔔 Notify matched category staff (or all tenant admins if unassigned) via FCM push
         this.pushToAdmins(tenant._id, {
             title: '🆕 New Complaint Filed',
             body: `${complaint.title} — ${complaint.complaintNumber}`,
             data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
-        });
+        }, matchedStaff?._id);
         return saved;
     }
     /**

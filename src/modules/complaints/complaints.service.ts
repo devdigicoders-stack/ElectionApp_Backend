@@ -69,11 +69,15 @@ export class ComplaintsService {
   private async pushToAdmins(
     tenantId: any,
     payload: { title: string; body: string; data?: Record<string, string> },
+    assignedStaffId?: any,
   ): Promise<void> {
     if (!this.firebaseService?.isReady()) return;
     try {
+      const query: any = assignedStaffId
+        ? { _id: assignedStaffId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } }
+        : { tenantId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } };
       const admins = await this.adminUserModel
-        .find({ tenantId, isActive: true, fcmTokens: { $exists: true, $not: { $size: 0 } } })
+        .find(query)
         .select('fcmTokens')
         .lean();
       const tokens: string[] = [];
@@ -184,12 +188,16 @@ export class ComplaintsService {
 
     const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
 
-    // 🔔 Notify all tenant admins about new complaint via FCM push
-    this.pushToAdmins(tenant._id, {
-      title: '🆕 New Complaint Filed',
-      body: `${complaint.title} — ${complaint.complaintNumber}`,
-      data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
-    });
+    // 🔔 Notify matched category staff (or all tenant admins if unassigned) via FCM push
+    this.pushToAdmins(
+      tenant._id,
+      {
+        title: '🆕 New Complaint Filed',
+        body: `${complaint.title} — ${complaint.complaintNumber}`,
+        data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
+      },
+      matchedStaff?._id,
+    );
 
     return saved;
   }
