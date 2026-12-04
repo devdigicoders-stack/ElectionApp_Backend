@@ -33,6 +33,9 @@ let ComplaintsService = class ComplaintsService {
         this.auditLogsService = auditLogsService;
         this.firebaseService = firebaseService;
     }
+    /**
+     * Generates formatted Complaint ID: CMP-YYYY-000001 (SRS Sec 15)
+     */
     async generateNumber(tenantId) {
         const year = new Date().getFullYear();
         const count = await this.complaintModel.countDocuments({
@@ -44,6 +47,11 @@ let ComplaintsService = class ComplaintsService {
         });
         return `CMP-${year}-${String(count + 1).padStart(6, '0')}`;
     }
+    // ── FCM PUSH HELPERS ────────────────────────────────────────────────────────
+    /**
+     * Send FCM push to all active admins of a tenant.
+     * Used when a citizen submits a new complaint.
+     */
     async pushToAdmins(tenantId, payload) {
         if (!this.firebaseService?.isReady())
             return;
@@ -63,8 +71,12 @@ let ComplaintsService = class ComplaintsService {
                 await this.firebaseService.sendMulticastPush(tokens, payload).catch(() => { });
             }
         }
-        catch { }
+        catch { /* silent fail — don't block complaint creation */ }
     }
+    /**
+     * Send FCM push to the citizen who filed a complaint.
+     * Used when admin responds / resolves / closes / rejects.
+     */
     async pushToCitizen(userId, payload) {
         if (!this.firebaseService?.isReady())
             return;
@@ -76,10 +88,17 @@ let ComplaintsService = class ComplaintsService {
             const tokens = user?.fcmTokens || [];
             if (tokens.length === 0)
                 return;
+            // Send to first available token (citizen typically has one device)
             await this.firebaseService.sendToSingleToken(tokens[0], payload).catch(() => { });
         }
-        catch { }
+        catch { /* silent fail */ }
     }
+    // ══════════════════════════════════════════════════════════════
+    // CITIZEN FLOW (SRS Section 15)
+    // ══════════════════════════════════════════════════════════════
+    /**
+     * Citizen Complaint Submission (SRS Sec 15)
+     */
     async create(tenant, userId, dto) {
         if (!mongoose_2.Types.ObjectId.isValid(userId)) {
             throw new common_1.BadRequestException('Invalid user ID in auth token');
@@ -90,6 +109,7 @@ let ComplaintsService = class ComplaintsService {
         const complaintNumber = await this.generateNumber(tenant._id);
         const mediaUrls = dto.mediaUrls || dto.attachments || [];
         const attachments = dto.attachments || dto.mediaUrls || [];
+        // Auto-assign to department staff if an active staff member matches the complaint category
         const categoryTrimmed = dto.category.trim();
         const catRegex = categoryTrimmed
             ? new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
@@ -142,6 +162,7 @@ let ComplaintsService = class ComplaintsService {
             timeline: initialTimeline,
         });
         const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
+        // 🔔 Notify all tenant admins about new complaint via FCM push
         this.pushToAdmins(tenant._id, {
             title: '🆕 New Complaint Filed',
             body: `${complaint.title} — ${complaint.complaintNumber}`,
@@ -149,6 +170,9 @@ let ComplaintsService = class ComplaintsService {
         });
         return saved;
     }
+    /**
+     * List citizen's own submitted complaints (SRS Sec 15)
+     */
     async findByUser(tenant, userId) {
         if (!mongoose_2.Types.ObjectId.isValid(userId)) {
             throw new common_1.BadRequestException('Invalid user ID');
@@ -160,6 +184,9 @@ let ComplaintsService = class ComplaintsService {
             .sort({ createdAt: -1 })
             .lean();
     }
+    /**
+     * Get single complaint with privacy protection for internal admin notes
+     */
     async findOne(tenant, id, requester) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
             throw new common_1.NotFoundException(`Complaint not found (invalid ID format: "${id}")`);
@@ -177,14 +204,18 @@ let ComplaintsService = class ComplaintsService {
             throw new common_1.NotFoundException('Complaint not found');
         const isCitizenViewer = requester?.role === 'citizen' || (requester?.sub && complaint.userId?._id?.toString() === requester.sub && requester.role !== 'admin' && requester.role !== 'super_admin');
         if (isCitizenViewer) {
+            // Sanitize internal remarks and internal timeline notes from citizen view
             return {
                 ...complaint,
-                internalRemarks: [],
+                internalRemarks: [], // Hide internal admin remarks
                 timeline: (complaint.timeline || []).filter((t) => !t.isInternal),
             };
         }
         return complaint;
     }
+    /**
+     * Citizen Complaints Counter Stats (SRS Sec 15: Citizen Dashboard)
+     */
     async getCitizenDashboardCounters(tenant, userId) {
         const userObjId = new mongoose_2.Types.ObjectId(userId);
         const [total, pending, inProgress, resolved, closed, rejected] = await Promise.all([
@@ -224,6 +255,12 @@ let ComplaintsService = class ComplaintsService {
             rejected,
         };
     }
+    // ══════════════════════════════════════════════════════════════
+    // ADMIN MANAGEMENT FLOW (SRS Section 16)
+    // ══════════════════════════════════════════════════════════════
+    /**
+     * View all complaints with multi-parameter filtering & search (SRS Sec 16)
+     */
     async findAll(tenant, queryDto) {
         const page = Math.max(Number(queryDto.page) || 1, 1);
         const limit = Math.min(Math.max(Number(queryDto.limit) || 20, 1), 100);
@@ -242,7 +279,11 @@ let ComplaintsService = class ComplaintsService {
             filter.areaId = new mongoose_2.Types.ObjectId(queryDto.areaId);
         }
         if (queryDto.category) {
-            filter.category = queryDto.category;
+            const cats = queryDto.category.split(',').map((c) => c.trim()).filter(Boolean);
+            if (cats.length > 1)
+                filter.category = { $in: cats };
+            else if (cats.length === 1)
+                filter.category = cats[0];
         }
         if (queryDto.assignedTo) {
             filter.assignedTo = new mongoose_2.Types.ObjectId(queryDto.assignedTo);
@@ -284,6 +325,9 @@ let ComplaintsService = class ComplaintsService {
             },
         };
     }
+    /**
+     * Assign complaint to a staff/worker (SRS Sec 16)
+     */
     async assignComplaint(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -314,6 +358,9 @@ let ComplaintsService = class ComplaintsService {
         await complaint.save();
         return this.findOne(tenant, id, adminUser);
     }
+    /**
+     * Update complaint priority (SRS Sec 16: Low, Medium, High, Urgent)
+     */
     async updatePriority(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -334,6 +381,9 @@ let ComplaintsService = class ComplaintsService {
         await complaint.save();
         return this.findOne(tenant, id, adminUser);
     }
+    /**
+     * Add internal or public remarks (SRS Sec 16)
+     */
     async addRemark(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -341,7 +391,7 @@ let ComplaintsService = class ComplaintsService {
         if (!complaint)
             throw new common_1.NotFoundException('Complaint not found');
         const adminObjId = adminUser?.sub || adminUser?.id ? new mongoose_2.Types.ObjectId(adminUser.sub || adminUser.id) : undefined;
-        const isInternal = dto.isInternal !== false;
+        const isInternal = dto.isInternal !== false; // Default true for staff internal remarks
         const remarkEntry = {
             remark: dto.remark.trim(),
             addedBy: adminObjId,
@@ -367,6 +417,9 @@ let ComplaintsService = class ComplaintsService {
         await complaint.save();
         return this.findOne(tenant, id, adminUser);
     }
+    /**
+     * Mark complaint as Resolved with proof and resolution details (SRS Sec 16)
+     */
     async resolveComplaint(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -392,6 +445,7 @@ let ComplaintsService = class ComplaintsService {
         });
         await complaint.save();
         const result = await this.findOne(tenant, id, adminUser);
+        // 🔔 Notify citizen that complaint is resolved
         this.pushToCitizen(complaint.userId, {
             title: '✅ Complaint Resolved',
             body: `Your complaint "${complaint.title}" has been resolved.`,
@@ -399,6 +453,9 @@ let ComplaintsService = class ComplaintsService {
         });
         return result;
     }
+    /**
+     * Close complaint (SRS Sec 16)
+     */
     async closeComplaint(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -422,6 +479,7 @@ let ComplaintsService = class ComplaintsService {
         });
         await complaint.save();
         const closedResult = await this.findOne(tenant, id, adminUser);
+        // 🔔 Notify citizen that complaint is closed
         this.pushToCitizen(complaint.userId, {
             title: '🔒 Complaint Closed',
             body: `Your complaint "${complaint.title}" has been officially closed.`,
@@ -429,6 +487,9 @@ let ComplaintsService = class ComplaintsService {
         });
         return closedResult;
     }
+    /**
+     * Reject complaint with reason (SRS Sec 15 & 16)
+     */
     async rejectComplaint(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -450,6 +511,7 @@ let ComplaintsService = class ComplaintsService {
         });
         await complaint.save();
         const rejectedResult = await this.findOne(tenant, id, adminUser);
+        // 🔔 Notify citizen that complaint was rejected
         this.pushToCitizen(complaint.userId, {
             title: '❌ Complaint Rejected',
             body: `Your complaint "${complaint.title}" was rejected: ${dto.reason.trim()}`,
@@ -457,6 +519,9 @@ let ComplaintsService = class ComplaintsService {
         });
         return rejectedResult;
     }
+    /**
+     * Generic Status Transition (Backward Compatible)
+     */
     async updateStatus(tenant, id, status, note, updatedBy) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -482,6 +547,7 @@ let ComplaintsService = class ComplaintsService {
         });
         await complaint.save();
         const updatedResult = await this.findOne(tenant, id);
+        // 🔔 Notify citizen of status update (resolved or closed)
         if (status === types_1.ComplaintStatus.RESOLVED || status === types_1.ComplaintStatus.CLOSED) {
             const statusLabel = status === types_1.ComplaintStatus.RESOLVED ? '✅ Resolved' : '🔒 Closed';
             this.pushToCitizen(complaint.userId, {
@@ -492,6 +558,10 @@ let ComplaintsService = class ComplaintsService {
         }
         return updatedResult;
     }
+    /**
+     * Toggle Public Status for Citizen PWA (SRS Community Showcase)
+     * Admin can publish/unpublish complaints to public PWA
+     */
     async togglePublic(tenant, id, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id))
             throw new common_1.NotFoundException('Complaint not found');
@@ -521,6 +591,9 @@ let ComplaintsService = class ComplaintsService {
         await complaint.save();
         return this.findOne(tenant, id, adminUser);
     }
+    /**
+     * Delete complaint permanently (Admin / Super Admin)
+     */
     async remove(tenant, id, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
             throw new common_1.NotFoundException(`Complaint not found (invalid ID: "${id}")`);
@@ -536,6 +609,7 @@ let ComplaintsService = class ComplaintsService {
             _id: new mongoose_2.Types.ObjectId(id),
             tenantId: tenant._id,
         });
+        // Audit log if audit logs service is available
         if (this.auditLogsService && adminUser) {
             await this.auditLogsService
                 .log({
@@ -562,6 +636,10 @@ let ComplaintsService = class ComplaintsService {
             message: `Complaint ${complaint.complaintNumber || id} deleted successfully`,
         };
     }
+    /**
+     * List public complaints for Citizen PWA Community Board
+     * Privacy Protection: Strips citizen mobile, email, voterId, and internal remarks
+     */
     async findPublic(tenant, queryDto) {
         const page = Math.max(Number(queryDto.page) || 1, 1);
         const limit = Math.min(Math.max(Number(queryDto.limit) || 20, 1), 50);
@@ -574,7 +652,11 @@ let ComplaintsService = class ComplaintsService {
             filter.areaId = new mongoose_2.Types.ObjectId(queryDto.areaId);
         }
         if (queryDto.category) {
-            filter.category = queryDto.category;
+            const cats = queryDto.category.split(',').map((c) => c.trim()).filter(Boolean);
+            if (cats.length > 1)
+                filter.category = { $in: cats };
+            else if (cats.length === 1)
+                filter.category = cats[0];
         }
         if (queryDto.status) {
             filter.status = queryDto.status;
@@ -598,6 +680,7 @@ let ComplaintsService = class ComplaintsService {
                 .lean(),
             this.complaintModel.countDocuments(filter),
         ]);
+        // Privacy Sanitization: NEVER leak mobile number, voterId, email, or internal remarks
         const items = rawItems.map((c) => {
             const citizenName = c.userId?.name ? `${c.userId.name.slice(0, 1)}. (Citizen)` : 'Verified Citizen';
             return {
@@ -641,17 +724,26 @@ let ComplaintsService = class ComplaintsService {
             },
         };
     }
+    // ══════════════════════════════════════════════════════════════
+    // COMPLAINT ANALYTICS (SRS Section 17)
+    // ══════════════════════════════════════════════════════════════
+    /**
+     * Comprehensive Complaint Analytics (SRS Sec 17)
+     */
     async getAnalytics(tenant) {
         const tenantObjId = new mongoose_2.Types.ObjectId(tenant._id.toString());
         const [statusStats, priorityStats, areaStats, categoryStats, resolutionStats, monthlyTrend,] = await Promise.all([
+            // 1. Status breakdown
             this.complaintModel.aggregate([
                 { $match: { tenantId: tenantObjId } },
                 { $group: { _id: '$status', count: { $sum: 1 } } },
             ]),
+            // 2. Priority breakdown
             this.complaintModel.aggregate([
                 { $match: { tenantId: tenantObjId } },
                 { $group: { _id: '$priority', count: { $sum: 1 } } },
             ]),
+            // 3. Complaints by Area (Top 10)
             this.complaintModel.aggregate([
                 { $match: { tenantId: tenantObjId } },
                 { $group: { _id: '$areaId', total: { $sum: 1 }, open: { $sum: { $cond: [{ $in: ['$status', [types_1.ComplaintStatus.SUBMITTED, types_1.ComplaintStatus.UNDER_REVIEW, types_1.ComplaintStatus.ASSIGNED, types_1.ComplaintStatus.IN_PROGRESS]] }, 1, 0] } } } },
@@ -661,11 +753,13 @@ let ComplaintsService = class ComplaintsService {
                 { $sort: { total: -1 } },
                 { $limit: 10 },
             ]),
+            // 4. Complaints by Category
             this.complaintModel.aggregate([
                 { $match: { tenantId: tenantObjId } },
                 { $group: { _id: '$category', count: { $sum: 1 } } },
                 { $sort: { count: -1 } },
             ]),
+            // 5. Resolution Performance & Average Resolution Time
             this.complaintModel.aggregate([
                 {
                     $match: {
@@ -690,6 +784,7 @@ let ComplaintsService = class ComplaintsService {
                     },
                 },
             ]),
+            // 6. Monthly Trend (Past 12 Months)
             this.complaintModel.aggregate([
                 {
                     $match: {
@@ -712,6 +807,7 @@ let ComplaintsService = class ComplaintsService {
                 { $sort: { '_id.year': 1, '_id.month': 1 } },
             ]),
         ]);
+        // Format Status map
         const byStatus = {
             [types_1.ComplaintStatus.SUBMITTED]: 0,
             [types_1.ComplaintStatus.UNDER_REVIEW]: 0,
@@ -729,6 +825,7 @@ let ComplaintsService = class ComplaintsService {
         const pending = (byStatus[types_1.ComplaintStatus.SUBMITTED] || 0) + (byStatus[types_1.ComplaintStatus.UNDER_REVIEW] || 0);
         const inProgress = (byStatus[types_1.ComplaintStatus.ASSIGNED] || 0) + (byStatus[types_1.ComplaintStatus.IN_PROGRESS] || 0);
         const resolvedTotal = (byStatus[types_1.ComplaintStatus.RESOLVED] || 0) + (byStatus[types_1.ComplaintStatus.CLOSED] || 0);
+        // Format Priority map
         const byPriority = {
             [types_1.ComplaintPriority.LOW]: 0,
             [types_1.ComplaintPriority.MEDIUM]: 0,
@@ -738,10 +835,12 @@ let ComplaintsService = class ComplaintsService {
         priorityStats.forEach((p) => {
             byPriority[p._id] = p.count;
         });
+        // Average Resolution Time (in Hours and Days)
         const avgResData = resolutionStats[0] || {};
         const averageResolutionTimeHours = avgResData.averageHours ? Math.round(avgResData.averageHours * 10) / 10 : 0;
         const averageResolutionTimeDays = Math.round((averageResolutionTimeHours / 24) * 10) / 10;
         const resolutionRatePercentage = totalComplaints > 0 ? Math.round((resolvedTotal / totalComplaints) * 1000) / 10 : 0;
+        // Monthly Trend Formatted
         const formattedMonthlyTrend = monthlyTrend.map((m) => {
             const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
             return {
@@ -784,13 +883,30 @@ let ComplaintsService = class ComplaintsService {
             monthlyTrend: formattedMonthlyTrend,
         };
     }
-    async getDashboardStats(tenant) {
+    /**
+     * Simple Dashboard Stats (Backward Compatible)
+     */
+    async getDashboardStats(tenant, category) {
+        const match = { tenantId: tenant._id };
+        if (category) {
+            const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
+            if (cats.length > 1)
+                match.category = { $in: cats };
+            else if (cats.length === 1)
+                match.category = cats[0];
+        }
         const stats = await this.complaintModel.aggregate([
-            { $match: { tenantId: tenant._id } },
+            { $match: match },
             { $group: { _id: '$status', count: { $sum: 1 } } },
         ]);
-        return stats.reduce((acc, s) => ({ ...acc, [s._id]: s.count }), { total: 0 });
+        return stats.reduce((acc, s) => ({ ...acc, [s._id]: s.count, total: acc.total + s.count }), { total: 0 });
     }
+    // ══════════════════════════════════════════════════════════════
+    // CATEGORIES MANAGEMENT (SRS 53 complaint_categories)
+    // ══════════════════════════════════════════════════════════════
+    /**
+     * Get all active complaint categories.
+     */
     async getCategories(tenant) {
         return this.categoryModel
             .find({ tenantId: tenant._id, isActive: true })
@@ -830,6 +946,12 @@ let ComplaintsService = class ComplaintsService {
             throw new common_1.NotFoundException('Category not found');
         return { message: 'Category deleted successfully' };
     }
+    // ══════════════════════════════════════════════════════════════
+    // DATA EXPORT SYSTEM (SRS Sec 58 & 59)
+    // ══════════════════════════════════════════════════════════════
+    /**
+     * Export Filtered Complaints to CSV or Excel (SRS Sec 58)
+     */
     async exportComplaints(tenant, query, res, format = 'csv', adminUser, ipAddress, userAgent) {
         const filter = { tenantId: tenant._id };
         if (query.status)
@@ -915,6 +1037,7 @@ let ComplaintsService = class ComplaintsService {
             ].join(',');
         });
         const isExcel = (format || '').toLowerCase() === 'excel' || (format || '').toLowerCase() === 'xlsx';
+        // Prefix UTF-8 BOM (\uFEFF) for Excel compatibility so Unicode/Hindi renders without corruption
         const bom = '\uFEFF';
         const csvContent = bom + [headers.join(','), ...rows].join('\r\n');
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -925,6 +1048,7 @@ let ComplaintsService = class ComplaintsService {
         res.setHeader('Content-Type', contentType);
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+        // Audit log (SRS Sec 58 & 59)
         if (this.auditLogsService && adminUser) {
             await this.auditLogsService
                 .log({
@@ -962,4 +1086,3 @@ exports.ComplaintsService = ComplaintsService = __decorate([
     __param(5, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, typeof (_e = typeof audit_logs_service_1.AuditLogsService !== "undefined" && audit_logs_service_1.AuditLogsService) === "function" ? _e : Object, typeof (_f = typeof firebase_service_1.FirebaseService !== "undefined" && firebase_service_1.FirebaseService) === "function" ? _f : Object])
 ], ComplaintsService);
-//# sourceMappingURL=complaints.service.js.map

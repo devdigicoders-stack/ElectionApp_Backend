@@ -137,8 +137,8 @@ export class ComplaintsController {
    * GET /complaints/stats
    */
   @Get('stats')
-  getStats(@Req() req: TenantRequest) {
-    return this.complaintsService.getDashboardStats(req.tenant);
+  getStats(@Req() req: TenantRequest, @Query('category') category?: string) {
+    return this.complaintsService.getDashboardStats(req.tenant, category);
   }
 
   // ══════════════════════════════════════════════════════════════

@@ -32,8 +32,8 @@ export class WorksController {
 
   @Get('stats')
   @UseGuards(JwtAuthGuard)
-  getStats(@Req() req: TenantRequest) {
-    return this.worksService.getStatsByStatus(req.tenant);
+  getStats(@Req() req: TenantRequest, @Query('category') category?: string) {
+    return this.worksService.getStatsByStatus(req.tenant, category);
   }
 
   @Get(':id')

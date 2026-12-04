@@ -22,7 +22,11 @@ export class WorksService {
     const query: any = { tenantId: tenant._id, isPublished: true };
     if (status) query.status = status;
     if (areaId) query.areaId = areaId;
-    if (category) query.category = category;
+    if (category) {
+      const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 1) query.category = { $in: cats };
+      else if (cats.length === 1) query.category = cats[0];
+    }
 
     const [data, total] = await Promise.all([
       this.workModel.find(query).populate('areaId', 'name').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
@@ -47,9 +51,15 @@ export class WorksService {
     return this.workModel.findOneAndDelete({ _id: this.toObjectId(id), tenantId: tenant._id });
   }
 
-  async getStatsByStatus(tenant: TenantDocument) {
+  async getStatsByStatus(tenant: TenantDocument, category?: string) {
+    const match: any = { tenantId: tenant._id };
+    if (category) {
+      const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 1) match.category = { $in: cats };
+      else if (cats.length === 1) match.category = cats[0];
+    }
     return this.workModel.aggregate([
-      { $match: { tenantId: tenant._id } },
+      { $match: match },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
   }

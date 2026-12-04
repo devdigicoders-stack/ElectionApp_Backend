@@ -311,7 +311,9 @@ export class ComplaintsService {
     }
 
     if (queryDto.category) {
-      filter.category = queryDto.category;
+      const cats = queryDto.category.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 1) filter.category = { $in: cats };
+      else if (cats.length === 1) filter.category = cats[0];
     }
 
     if (queryDto.assignedTo) {
@@ -724,7 +726,9 @@ export class ComplaintsService {
     }
 
     if (queryDto.category) {
-      filter.category = queryDto.category;
+      const cats = queryDto.category.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 1) filter.category = { $in: cats };
+      else if (cats.length === 1) filter.category = cats[0];
     }
 
     if (queryDto.status) {
@@ -981,12 +985,18 @@ export class ComplaintsService {
   /**
    * Simple Dashboard Stats (Backward Compatible)
    */
-  async getDashboardStats(tenant: TenantDocument) {
+  async getDashboardStats(tenant: TenantDocument, category?: string) {
+    const match: any = { tenantId: tenant._id };
+    if (category) {
+      const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
+      if (cats.length > 1) match.category = { $in: cats };
+      else if (cats.length === 1) match.category = cats[0];
+    }
     const stats = await this.complaintModel.aggregate([
-      { $match: { tenantId: tenant._id } },
+      { $match: match },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
-    return stats.reduce((acc, s) => ({ ...acc, [s._id]: s.count }), { total: 0 });
+    return stats.reduce((acc, s) => ({ ...acc, [s._id]: s.count, total: acc.total + s.count }), { total: 0 });
   }
 
   // ══════════════════════════════════════════════════════════════
