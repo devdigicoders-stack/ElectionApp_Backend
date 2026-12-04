@@ -73,37 +73,6 @@ export class InquiriesService {
                 <a href="tel:${phoneNumber}" style="color: #f26522; text-decoration: none;">📞 ${dto.phone}</a>
               </td>
             </tr>
-            ${dto.email ? `
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">ईमेल (Email):</td>
-              <td style="padding: 8px 0; color: #0f172a;">${dto.email}</td>
-            </tr>` : ''}
-            ${dto.role ? `
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">पद / प्रोफ़ाइल (Role):</td>
-              <td style="padding: 8px 0; color: #0f172a;">${dto.role}</td>
-            </tr>` : ''}
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">क्षेत्र / शहर:</td>
-              <td style="padding: 8px 0; color: #0f172a;">${dto.city || dto.constituency || 'लागू नहीं'}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">राज्य (State):</td>
-              <td style="padding: 8px 0; color: #0f172a;">${dto.state || 'उत्तर प्रदेश'}</td>
-            </tr>
-            ${dto.message ? `
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">संदेश (Message):</td>
-              <td style="padding: 8px 0; color: #0f172a;">${dto.message}</td>
-            </tr>` : ''}
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">स्रोत (Source):</td>
-              <td style="padding: 8px 0; color: #64748b; font-size: 13px;">${dto.source || 'Website Demo Form'}</td>
-            </tr>
-            <tr>
-              <td style="padding: 8px 0; font-weight: bold; color: #64748b;">तारीख व समय:</td>
-              <td style="padding: 8px 0; color: #64748b; font-size: 13px;">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
-            </tr>
           </table>
           <table role="presentation" style="border-collapse: collapse; margin-top: 20px;">
             <tr>
