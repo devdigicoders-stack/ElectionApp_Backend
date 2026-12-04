@@ -1,0 +1,176 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+var _a;
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.VotersService = void 0;
+const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
+const voter_schema_1 = require("./voter.schema");
+let VotersService = class VotersService {
+    constructor(voterModel) {
+        this.voterModel = voterModel;
+    }
+    toObjectId(id) {
+        if (!mongoose_2.Types.ObjectId.isValid(id)) {
+            throw new common_1.BadRequestException('Invalid ID format');
+        }
+        return new mongoose_2.Types.ObjectId(id);
+    }
+    async bulkUploadForTenant(tenantId, dto) {
+        const tId = this.toObjectId(tenantId);
+        const constituency = dto.constituency.trim();
+        if (dto.replaceConstituency) {
+            await this.voterModel.deleteMany({ tenantId: tId, constituency });
+        }
+        if (!dto.voters?.length) {
+            return { inserted: 0, updated: 0, total: 0, constituency };
+        }
+        const ops = dto.voters.map((item) => {
+            const epic = item.epicNumber.trim().toUpperCase();
+            return {
+                updateOne: {
+                    filter: { tenantId: tId, epicNumber: epic },
+                    update: {
+                        $set: {
+                            constituency,
+                            epicNumber: epic,
+                            name: item.name.trim(),
+                            fatherOrHusbandName: item.fatherOrHusbandName?.trim() || '',
+                            age: item.age ?? null,
+                            gender: item.gender?.trim() || '',
+                            boothNumber: item.boothNumber?.trim() || '',
+                            ward: item.ward?.trim() || '',
+                            partNumber: item.partNumber?.trim() || '',
+                            serialNumber: item.serialNumber?.trim() || '',
+                            mobile: item.mobile?.trim() || '',
+                            address: item.address?.trim() || '',
+                        },
+                        $setOnInsert: {
+                            tenantId: tId,
+                            workHistory: [],
+                        },
+                    },
+                    upsert: true,
+                },
+            };
+        });
+        const result = await this.voterModel.bulkWrite(ops, { ordered: false });
+        return {
+            constituency,
+            inserted: result.upsertedCount || 0,
+            updated: result.modifiedCount || 0,
+            total: dto.voters.length,
+        };
+    }
+    async listForTenant(tenantId, query) {
+        const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
+        const filter = { tenantId: tId };
+        if (query.constituency) {
+            filter.constituency = query.constituency.trim();
+        }
+        if (query.boothNumber) {
+            filter.boothNumber = query.boothNumber.trim();
+        }
+        if (query.search && query.search.trim()) {
+            const q = query.search.trim();
+            const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            filter.$or = [
+                { epicNumber: regex },
+                { name: regex },
+                { fatherOrHusbandName: regex },
+                { mobile: regex },
+                { boothNumber: regex },
+                { ward: regex },
+            ];
+        }
+        const page = Math.max(1, Number(query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
+        const skip = (page - 1) * limit;
+        const [items, total, constituencies] = await Promise.all([
+            this.voterModel
+                .find(filter)
+                .sort({ updatedAt: -1, name: 1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            this.voterModel.countDocuments(filter),
+            this.voterModel.distinct('constituency', { tenantId: tId }),
+        ]);
+        return {
+            items,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit) || 1,
+            constituencies,
+        };
+    }
+    async lookupByEpic(tenantId, epicNumber) {
+        const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
+        const epic = epicNumber.trim().toUpperCase();
+        const voter = await this.voterModel.findOne({ tenantId: tId, epicNumber: epic }).lean();
+        if (!voter) {
+            throw new common_1.NotFoundException(`No voter found with EPIC number "${epic}"`);
+        }
+        return voter;
+    }
+    async logWork(tenantId, voterId, dto, staffName = 'Office Staff') {
+        const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
+        const vId = this.toObjectId(voterId);
+        const updateDoc = {
+            $push: {
+                workHistory: {
+                    title: dto.title.trim(),
+                    description: dto.description?.trim() || '',
+                    department: dto.department?.trim() || '',
+                    status: dto.status?.trim() || 'completed',
+                    loggedBy: staffName,
+                    loggedAt: new Date(),
+                },
+            },
+            $set: {
+                lastContactedAt: new Date(),
+            },
+        };
+        if (dto.mobile !== undefined && dto.mobile.trim()) {
+            updateDoc.$set.mobile = dto.mobile.trim();
+        }
+        if (dto.outreachNotes !== undefined) {
+            updateDoc.$set.outreachNotes = dto.outreachNotes.trim();
+        }
+        const updated = await this.voterModel
+            .findOneAndUpdate({ _id: vId, tenantId: tId }, updateDoc, { new: true })
+            .lean();
+        if (!updated) {
+            throw new common_1.NotFoundException('Voter record not found');
+        }
+        return updated;
+    }
+    async deleteConstituencyForTenant(tenantId, constituency) {
+        const tId = this.toObjectId(tenantId);
+        const res = await this.voterModel.deleteMany({
+            tenantId: tId,
+            constituency: constituency.trim(),
+        });
+        return { deletedCount: res.deletedCount || 0 };
+    }
+};
+exports.VotersService = VotersService;
+exports.VotersService = VotersService = __decorate([
+    (0, common_1.Injectable)(),
+    __param(0, (0, mongoose_1.InjectModel)(voter_schema_1.Voter.name)),
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
+], VotersService);
+//# sourceMappingURL=voters.service.js.map
