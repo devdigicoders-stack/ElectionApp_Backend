@@ -119,7 +119,6 @@ let ComplaintsService = class ComplaintsService {
                 .findOne({
                 $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
                 isActive: true,
-                $or_ignored: undefined,
                 $and: [
                     {
                         $or: [{ departments: { $in: [catRegex] } }, { department: catRegex }],
