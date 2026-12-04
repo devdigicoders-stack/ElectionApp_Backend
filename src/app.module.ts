@@ -42,6 +42,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { ExportsModule } from './modules/exports/exports.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
+import { VotersModule } from './modules/voters/voters.module';
 
 @Module({
   imports: [
@@ -100,6 +101,7 @@ import { InquiriesModule } from './modules/inquiries/inquiries.module';
     ExportsModule,
     SystemSettingsModule,
     InquiriesModule,
+    VotersModule,
   ],
 })
 export class AppModule {

@@ -49,6 +49,7 @@ const payments_module_1 = require("./modules/payments/payments.module");
 const exports_module_1 = require("./modules/exports/exports.module");
 const system_settings_module_1 = require("./modules/system-settings/system-settings.module");
 const inquiries_module_1 = require("./modules/inquiries/inquiries.module");
+const voters_module_1 = require("./modules/voters/voters.module");
 let AppModule = class AppModule {
     configure(consumer) {
         consumer
@@ -112,6 +113,7 @@ exports.AppModule = AppModule = __decorate([
             exports_module_1.ExportsModule,
             system_settings_module_1.SystemSettingsModule,
             inquiries_module_1.InquiriesModule,
+            voters_module_1.VotersModule,
         ],
     })
 ], AppModule);
