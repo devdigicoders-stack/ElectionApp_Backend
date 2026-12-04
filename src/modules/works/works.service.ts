@@ -52,7 +52,7 @@ export class WorksService {
   }
 
   async getStatsByStatus(tenant: TenantDocument, category?: string) {
-    const match: any = { tenantId: tenant._id };
+    const match: any = { tenantId: tenant._id, isPublished: true };
     if (category) {
       const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
       if (cats.length > 1) match.category = { $in: cats };

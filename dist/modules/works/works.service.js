@@ -64,7 +64,7 @@ let WorksService = class WorksService {
         return this.workModel.findOneAndDelete({ _id: this.toObjectId(id), tenantId: tenant._id });
     }
     async getStatsByStatus(tenant, category) {
-        const match = { tenantId: tenant._id };
+        const match = { tenantId: tenant._id, isPublished: true };
         if (category) {
             const cats = category.split(',').map((c) => c.trim()).filter(Boolean);
             if (cats.length > 1)
