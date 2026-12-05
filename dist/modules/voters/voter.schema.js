@@ -8,7 +8,6 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VoterSchema = exports.Voter = exports.VoterWorkLogSchema = exports.VoterWorkLog = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -38,7 +37,7 @@ __decorate([
 ], VoterWorkLog.prototype, "loggedBy", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: () => new Date() }),
-    __metadata("design:type", typeof (_a = typeof Date !== "undefined" && Date) === "function" ? _a : Object)
+    __metadata("design:type", Date)
 ], VoterWorkLog.prototype, "loggedAt", void 0);
 exports.VoterWorkLog = VoterWorkLog = __decorate([
     (0, mongoose_1.Schema)({ _id: true })
@@ -49,7 +48,7 @@ let Voter = class Voter {
 exports.Voter = Voter;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Tenant', required: true, index: true }),
-    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
+    __metadata("design:type", mongoose_2.Types.ObjectId)
 ], Voter.prototype, "tenantId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true, index: true }),
@@ -68,8 +67,8 @@ __decorate([
     __metadata("design:type", String)
 ], Voter.prototype, "fatherOrHusbandName", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: null }),
-    __metadata("design:type", Number)
+    (0, mongoose_1.Prop)({ type: Number, default: null }),
+    __metadata("design:type", Object)
 ], Voter.prototype, "age", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: '', trim: true }),
@@ -109,7 +108,7 @@ __decorate([
 ], Voter.prototype, "outreachNotes", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: null }),
-    __metadata("design:type", typeof (_c = typeof Date !== "undefined" && Date) === "function" ? _c : Object)
+    __metadata("design:type", Date)
 ], Voter.prototype, "lastContactedAt", void 0);
 exports.Voter = Voter = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })

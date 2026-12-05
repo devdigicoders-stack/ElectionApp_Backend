@@ -52,5 +52,5 @@ export declare class WorksService {
     } & {
         id: string;
     }) | null>;
-    getStatsByStatus(tenant: TenantDocument): Promise<any[]>;
+    getStatsByStatus(tenant: TenantDocument, category?: string): Promise<any[]>;
 }

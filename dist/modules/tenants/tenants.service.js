@@ -635,12 +635,13 @@ let TenantsService = class TenantsService {
         const existing = await this.tenantModel.findById(queryId);
         if (!existing)
             throw new common_1.NotFoundException('Tenant not found');
-        const title = branding.title || branding.platformName;
+        const title = branding.title || branding.platformName || branding.appName;
         const logo = branding.logoUrl || branding.logo;
         const normalized = { ...branding };
         if (title) {
             normalized.title = title;
             normalized.platformName = title;
+            normalized.appName = title;
         }
         if (logo) {
             normalized.logo = logo;
@@ -652,8 +653,9 @@ let TenantsService = class TenantsService {
         };
         const sanitizedBranding = sanitizeBrandingImages(mergedBranding, existing.slug);
         const updatePayload = { branding: sanitizedBranding };
-        if (title && !existing.title) {
+        if (title) {
             updatePayload.title = title;
+            updatePayload.name = title;
         }
         return this.tenantModel.findByIdAndUpdate(queryId, { $set: updatePayload }, { new: true });
     }

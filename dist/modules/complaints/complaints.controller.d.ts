@@ -109,7 +109,7 @@ export declare class ComplaintsController {
             resolved: any;
         }[];
     }>;
-    getStats(req: TenantRequest): Promise<any>;
+    getStats(req: TenantRequest, category?: string): Promise<any>;
     create(req: TenantRequest & {
         user: any;
     }, dto: CreateComplaintDto): Promise<(import("./complaint.schema").Complaint & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{

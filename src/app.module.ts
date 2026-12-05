@@ -43,6 +43,7 @@ import { ExportsModule } from './modules/exports/exports.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { VotersModule } from './modules/voters/voters.module';
+import { SocialMediaModule } from './modules/social-media/social-media.module';
 
 @Module({
   imports: [
@@ -102,6 +103,7 @@ import { VotersModule } from './modules/voters/voters.module';
     SystemSettingsModule,
     InquiriesModule,
     VotersModule,
+    SocialMediaModule,
   ],
 })
 export class AppModule {
@@ -125,6 +127,8 @@ export class AppModule {
         { path: 'master-areas/(.*)', method: RequestMethod.ALL },
         { path: 'payments/webhook', method: RequestMethod.ALL },
         { path: 'public/inquiries', method: RequestMethod.ALL },
+        { path: 'api/social-media', method: RequestMethod.ALL },
+        { path: 'api/social-media/(.*)', method: RequestMethod.ALL },
       )
       .forRoutes('*');
   }

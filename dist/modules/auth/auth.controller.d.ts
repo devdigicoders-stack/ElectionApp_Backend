@@ -5,8 +5,8 @@ export declare class AuthController {
     private authService;
     constructor(authService: AuthService);
     sendOtp(dto: SendOtpDto, req: TenantRequest): Promise<{
+        devOtp?: string | undefined;
         message: string;
-        devOtp: string;
     }>;
     verifyOtp(dto: VerifyOtpDto, req: TenantRequest): Promise<{
         token: string;
@@ -25,6 +25,8 @@ export declare class AuthController {
             id: import("mongoose").Types.ObjectId;
             name: string;
             role: string;
+            department: any;
+            departments: any;
         };
         tenant: {
             id: import("mongoose").Types.ObjectId;

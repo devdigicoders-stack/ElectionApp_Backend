@@ -11,7 +11,6 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CitizenVotersController = exports.AdminVotersController = exports.SuperAdminVotersController = void 0;
 const common_1 = require("@nestjs/common");
@@ -20,7 +19,6 @@ const voters_dto_1 = require("./voters.dto");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const types_1 = require("../../shared/types");
-const tenant_middleware_1 = require("../../common/middleware/tenant.middleware");
 let SuperAdminVotersController = class SuperAdminVotersController {
     constructor(votersService) {
         this.votersService = votersService;
@@ -47,7 +45,7 @@ __decorate([
     __param(0, (0, common_1.Param)('tenantId')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, typeof (_b = typeof voters_dto_1.BulkUploadVotersDto !== "undefined" && voters_dto_1.BulkUploadVotersDto) === "function" ? _b : Object]),
+    __metadata("design:paramtypes", [String, voters_dto_1.BulkUploadVotersDto]),
     __metadata("design:returntype", void 0)
 ], SuperAdminVotersController.prototype, "bulkUpload", null);
 __decorate([
@@ -74,7 +72,7 @@ exports.SuperAdminVotersController = SuperAdminVotersController = __decorate([
     (0, common_1.Controller)('super-admin/voters'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN),
-    __metadata("design:paramtypes", [typeof (_a = typeof voters_service_1.VotersService !== "undefined" && voters_service_1.VotersService) === "function" ? _a : Object])
+    __metadata("design:paramtypes", [voters_service_1.VotersService])
 ], SuperAdminVotersController);
 let AdminVotersController = class AdminVotersController {
     constructor(votersService) {
@@ -107,7 +105,7 @@ __decorate([
     __param(4, (0, common_1.Query)('page')),
     __param(5, (0, common_1.Query)('limit')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [typeof (_d = typeof tenant_middleware_1.TenantRequest !== "undefined" && tenant_middleware_1.TenantRequest) === "function" ? _d : Object, String, String, String, Number, Number]),
+    __metadata("design:paramtypes", [Object, String, String, String, Number, Number]),
     __metadata("design:returntype", void 0)
 ], AdminVotersController.prototype, "listVoters", null);
 __decorate([
@@ -115,7 +113,7 @@ __decorate([
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Param)('epicNumber')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [typeof (_e = typeof tenant_middleware_1.TenantRequest !== "undefined" && tenant_middleware_1.TenantRequest) === "function" ? _e : Object, String]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], AdminVotersController.prototype, "lookupByEpic", null);
 __decorate([
@@ -124,13 +122,13 @@ __decorate([
     __param(1, (0, common_1.Param)('id')),
     __param(2, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String, typeof (_g = typeof voters_dto_1.LogVoterWorkDto !== "undefined" && voters_dto_1.LogVoterWorkDto) === "function" ? _g : Object]),
+    __metadata("design:paramtypes", [Object, String, voters_dto_1.LogVoterWorkDto]),
     __metadata("design:returntype", void 0)
 ], AdminVotersController.prototype, "logWork", null);
 exports.AdminVotersController = AdminVotersController = __decorate([
     (0, common_1.Controller)('admin/voters'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
-    __metadata("design:paramtypes", [typeof (_c = typeof voters_service_1.VotersService !== "undefined" && voters_service_1.VotersService) === "function" ? _c : Object])
+    __metadata("design:paramtypes", [voters_service_1.VotersService])
 ], AdminVotersController);
 let CitizenVotersController = class CitizenVotersController {
     constructor(votersService) {
@@ -159,7 +157,7 @@ __decorate([
     __param(4, (0, common_1.Query)('page')),
     __param(5, (0, common_1.Query)('limit')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [typeof (_j = typeof tenant_middleware_1.TenantRequest !== "undefined" && tenant_middleware_1.TenantRequest) === "function" ? _j : Object, String, String, String, Number, Number]),
+    __metadata("design:paramtypes", [Object, String, String, String, Number, Number]),
     __metadata("design:returntype", void 0)
 ], CitizenVotersController.prototype, "listVoters", null);
 __decorate([
@@ -167,11 +165,11 @@ __decorate([
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Param)('epicNumber')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [typeof (_k = typeof tenant_middleware_1.TenantRequest !== "undefined" && tenant_middleware_1.TenantRequest) === "function" ? _k : Object, String]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], CitizenVotersController.prototype, "lookupByEpic", null);
 exports.CitizenVotersController = CitizenVotersController = __decorate([
     (0, common_1.Controller)('voters'),
-    __metadata("design:paramtypes", [typeof (_h = typeof voters_service_1.VotersService !== "undefined" && voters_service_1.VotersService) === "function" ? _h : Object])
+    __metadata("design:paramtypes", [voters_service_1.VotersService])
 ], CitizenVotersController);
 //# sourceMappingURL=voters.controller.js.map

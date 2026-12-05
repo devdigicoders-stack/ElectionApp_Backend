@@ -597,7 +597,7 @@ export declare class ComplaintsService {
             resolved: any;
         }[];
     }>;
-    getDashboardStats(tenant: TenantDocument): Promise<any>;
+    getDashboardStats(tenant: TenantDocument, category?: string): Promise<any>;
     getCategories(tenant: TenantDocument): Promise<(ComplaintCategory & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {

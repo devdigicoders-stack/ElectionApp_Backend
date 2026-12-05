@@ -23,7 +23,7 @@ export declare class WorksController {
         page: number;
         limit: number;
     }>;
-    getStats(req: TenantRequest): Promise<any[]>;
+    getStats(req: TenantRequest, category?: string): Promise<any[]>;
     findOne(req: TenantRequest, id: string): Promise<import("mongoose").Document<unknown, {}, import("./work.schema").WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./work.schema").Work & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {

@@ -7,6 +7,8 @@ export declare class AdminUser {
     passwordHash: string;
     role: string;
     phone?: string;
+    department?: string;
+    departments?: string[];
     permissions: string[];
     assignedAreaId?: Types.ObjectId;
     isActive: boolean;
@@ -68,6 +70,24 @@ export declare const AdminUserSchema: import("mongoose").Schema<AdminUser, impor
         id: string;
     }>> | undefined;
     phone?: import("mongoose").SchemaDefinitionProperty<string | undefined, AdminUser, Document<unknown, {}, AdminUser, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<AdminUser & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    department?: import("mongoose").SchemaDefinitionProperty<string | undefined, AdminUser, Document<unknown, {}, AdminUser, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<AdminUser & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    departments?: import("mongoose").SchemaDefinitionProperty<string[] | undefined, AdminUser, Document<unknown, {}, AdminUser, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<AdminUser & {
         _id: Types.ObjectId;

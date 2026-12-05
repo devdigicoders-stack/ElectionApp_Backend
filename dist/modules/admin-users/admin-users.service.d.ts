@@ -1,17 +1,11 @@
 import { Model } from 'mongoose';
 import { AdminUser, AdminUserDocument } from './admin-user.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
-import { UserRole } from '../../shared/types';
 export declare class AdminUsersService {
     private adminUserModel;
     constructor(adminUserModel: Model<AdminUserDocument>);
-    create(tenant: TenantDocument, data: {
-        name: string;
-        email: string;
-        password: string;
-        role: UserRole;
-        assignedAreaId?: string;
-    }): Promise<import("mongoose").Document<unknown, {}, AdminUserDocument, {}, import("mongoose").DefaultSchemaOptions> & AdminUser & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+    private resolveDepartmentsAndReassign;
+    create(tenant: TenantDocument, data: any): Promise<import("mongoose").Document<unknown, {}, AdminUserDocument, {}, import("mongoose").DefaultSchemaOptions> & AdminUser & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {
         __v: number;

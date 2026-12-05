@@ -12,6 +12,7 @@ export declare class AuthService {
     private jwtService;
     private readonly logger;
     constructor(otpModel: Model<OtpDocument>, userModel: Model<UserDocument>, adminUserModel: Model<AdminUserDocument>, jwtService: JwtService);
+    private getSmsConfig;
     private sendOtpSms;
     sendOtp(dto: SendOtpDto, tenant: TenantDocument): Promise<{
         devOtp?: string | undefined;
@@ -34,6 +35,8 @@ export declare class AuthService {
             id: import("mongoose").Types.ObjectId;
             name: string;
             role: string;
+            department: any;
+            departments: any;
         };
         tenant: {
             id: import("mongoose").Types.ObjectId;

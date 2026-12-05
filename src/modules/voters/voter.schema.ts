@@ -43,8 +43,8 @@ export class Voter {
   @Prop({ default: '', trim: true })
   fatherOrHusbandName: string;
 
-  @Prop({ default: null })
-  age: number;
+  @Prop({ type: Number, default: null })
+  age?: number | null;
 
   @Prop({ default: '', trim: true })
   gender: string;
