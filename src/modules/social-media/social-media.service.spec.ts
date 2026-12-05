@@ -299,4 +299,35 @@ describe('SocialMediaService (Multi-Tenant)', () => {
       platform: { $in: [SocialPlatform.FACEBOOK] },
     });
   });
+
+  it('never migrates global .env Meta credentials into default tenant on startup and deletes unscoped posts', async () => {
+    mockPostModel.collection = {
+      dropIndex: vi.fn().mockResolvedValue(undefined),
+    };
+    mockPostModel.syncIndexes = vi.fn().mockResolvedValue(undefined);
+    mockTenantModel.find = vi.fn().mockResolvedValue([]);
+    mockTenantModel.updateOne = vi.fn().mockResolvedValue({});
+
+    const envWithGlobalSocial: Record<string, string> = {
+      JWT_SECRET: cryptoSeed,
+      DEFAULT_TENANT_SLUG: 'digicoders',
+      FACEBOOK_PAGE_ID: '1497857683412721',
+      INSTAGRAM_BUSINESS_ID: '17841437907719838',
+      META_ACCESS_TOKEN: samplePlainToken,
+    };
+    const isolatedService = new SocialMediaService(
+      mockPostModel,
+      mockSyncStateModel,
+      mockTenantModel,
+      { get: vi.fn((k: string) => envWithGlobalSocial[k]) } as any,
+    );
+
+    await (isolatedService as any).bootstrapAndStartScheduler();
+    isolatedService.onModuleDestroy();
+
+    expect(mockTenantModel.updateOne).not.toHaveBeenCalled();
+    expect(mockPostModel.deleteMany).toHaveBeenCalledWith({
+      $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
+    });
+  });
 });

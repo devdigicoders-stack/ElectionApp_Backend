@@ -61,6 +61,21 @@ let PlansService = class PlansService {
         }
         return plan;
     }
+    async syncTenantFeaturesForTenant(tenantId, featureKeys = []) {
+        const allFeatureKeys = Object.values(types_1.FeatureKey);
+        const planFeatures = new Set(featureKeys);
+        for (const featureKey of allFeatureKeys) {
+            await this.featureModel.updateOne({ tenantId, featureKey }, {
+                $set: {
+                    tenantId,
+                    featureKey,
+                    isEnabled: planFeatures.has(featureKey),
+                    updatedAt: new Date(),
+                },
+                $setOnInsert: { createdAt: new Date(), config: {} },
+            }, { upsert: true });
+        }
+    }
     async update(id, dto) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
             throw new common_1.BadRequestException('Invalid plan ID format');
@@ -68,6 +83,15 @@ let PlansService = class PlansService {
         const plan = await this.planModel.findByIdAndUpdate(id, { $set: dto }, { new: true, runValidators: true });
         if (!plan) {
             throw new common_1.NotFoundException('Subscription plan not found');
+        }
+        if (Array.isArray(dto.features)) {
+            const assignedTenants = await this.tenantModel
+                .find({ planId: plan._id })
+                .select('_id')
+                .lean();
+            for (const tenant of assignedTenants) {
+                await this.syncTenantFeaturesForTenant(tenant._id, plan.features || []);
+            }
         }
         return plan;
     }
@@ -143,20 +167,7 @@ let PlansService = class PlansService {
             tenant.status = dto.status || types_1.TenantStatus.ACTIVE;
         }
         await tenant.save();
-        const allFeatureKeys = Object.values(types_1.FeatureKey);
-        const planFeatures = new Set(plan.features || []);
-        for (const featureKey of allFeatureKeys) {
-            const shouldEnable = planFeatures.has(featureKey);
-            await this.featureModel.updateOne({ tenantId: tenant._id, featureKey }, {
-                $set: {
-                    tenantId: tenant._id,
-                    featureKey,
-                    isEnabled: shouldEnable,
-                    updatedAt: new Date(),
-                },
-                $setOnInsert: { createdAt: new Date(), config: {} },
-            }, { upsert: true });
-        }
+        await this.syncTenantFeaturesForTenant(tenant._id, plan.features || []);
         const updatedTenant = await this.tenantModel
             .findById(tenantId)
             .populate('planId', 'name slug price billingCycle features limits');

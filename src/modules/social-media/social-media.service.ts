@@ -23,7 +23,6 @@ import {
 import { QuerySocialPostsDto } from './social-media.dto';
 import { Tenant, TenantDocument } from '../tenants/tenant.schema';
 import {
-  buildSocialIntegrationPayload,
   decryptSocialToken,
   sanitizeSocialIntegration,
 } from './social-token.crypto';
@@ -123,63 +122,13 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       .catch(() => {});
     await this.postModel.syncIndexes().catch(() => {});
 
-    // One-time safe migration: if default tenant has no socialIntegration yet and .env has Meta creds,
-    // bind them strictly to DEFAULT_TENANT_SLUG only (never shared with other tenants).
-    const defaultSlug = (
-      this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
-    )
-      .toLowerCase()
-      .trim();
-    const envFbId =
-      this.configService.get<string>('FACEBOOK_PAGE_ID')?.trim() || '';
-    const envIgId =
-      this.configService.get<string>('INSTAGRAM_BUSINESS_ID')?.trim() || '';
-    const envToken =
-      this.configService.get<string>('META_ACCESS_TOKEN')?.trim() || '';
-
-    if (defaultSlug && envToken && (envFbId || envIgId)) {
-      const defaultTenant = await this.tenantModel.findOne({ slug: defaultSlug });
-      if (defaultTenant) {
-        const existingSocial = defaultTenant.socialIntegration || {};
-        const alreadyHasSocialConfig = Boolean(
-          existingSocial.facebookPageId ||
-            existingSocial.instagramBusinessId ||
-            existingSocial.metaAccessTokenEncrypted,
-        );
-
-        if (!alreadyHasSocialConfig) {
-          const migrated = buildSocialIntegrationPayload(
-            {
-              enabled: true,
-              graphVersion: this.getDefaultGraphVersion(),
-              facebookPageId: envFbId,
-              instagramBusinessId: envIgId,
-              metaAccessToken: envToken,
-              syncIntervalMs: this.getDefaultSyncIntervalMs(),
-            },
-            null,
-            this.getCryptoSeed(),
-          );
-          await this.tenantModel.updateOne(
-            { _id: defaultTenant._id },
-            { $set: { socialIntegration: migrated } },
-          );
-          this.logger.log(
-            `Migrated .env Meta social config to default tenant "${defaultSlug}" (encrypted in DB)`,
-          );
-        }
-
-        // Attach tenantId to any pre-existing unscoped posts from single-tenant phase
-        await this.postModel
-          .updateMany(
-            {
-              $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
-            } as any,
-            { $set: { tenantId: defaultTenant._id } },
-          )
-          .catch(() => {});
-      }
-    }
+    // Remove any legacy unscoped posts (without tenantId) so they can never leak to another tenant.
+    // Social media credentials must be configured per-tenant exclusively via Superadmin (never seeded from .env).
+    await this.postModel
+      .deleteMany({
+        $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
+      } as any)
+      .catch(() => {});
 
     await this.syncAllDueTenants({ trigger: 'startup' });
 

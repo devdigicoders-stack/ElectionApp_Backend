@@ -14,6 +14,7 @@ export declare class PlansService {
     }): Promise<PlanDocument[]>;
     findOne(id: string): Promise<PlanDocument>;
     findBySlug(slug: string): Promise<PlanDocument>;
+    private syncTenantFeaturesForTenant;
     update(id: string, dto: UpdatePlanDto): Promise<PlanDocument>;
     remove(id: string): Promise<{
         message: string;

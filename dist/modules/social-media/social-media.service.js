@@ -74,38 +74,11 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             .dropIndex('platform_1_originalPostId_1')
             .catch(() => { });
         await this.postModel.syncIndexes().catch(() => { });
-        const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
-            .toLowerCase()
-            .trim();
-        const envFbId = this.configService.get('FACEBOOK_PAGE_ID')?.trim() || '';
-        const envIgId = this.configService.get('INSTAGRAM_BUSINESS_ID')?.trim() || '';
-        const envToken = this.configService.get('META_ACCESS_TOKEN')?.trim() || '';
-        if (defaultSlug && envToken && (envFbId || envIgId)) {
-            const defaultTenant = await this.tenantModel.findOne({ slug: defaultSlug });
-            if (defaultTenant) {
-                const existingSocial = defaultTenant.socialIntegration || {};
-                const alreadyHasSocialConfig = Boolean(existingSocial.facebookPageId ||
-                    existingSocial.instagramBusinessId ||
-                    existingSocial.metaAccessTokenEncrypted);
-                if (!alreadyHasSocialConfig) {
-                    const migrated = (0, social_token_crypto_1.buildSocialIntegrationPayload)({
-                        enabled: true,
-                        graphVersion: this.getDefaultGraphVersion(),
-                        facebookPageId: envFbId,
-                        instagramBusinessId: envIgId,
-                        metaAccessToken: envToken,
-                        syncIntervalMs: this.getDefaultSyncIntervalMs(),
-                    }, null, this.getCryptoSeed());
-                    await this.tenantModel.updateOne({ _id: defaultTenant._id }, { $set: { socialIntegration: migrated } });
-                    this.logger.log(`Migrated .env Meta social config to default tenant "${defaultSlug}" (encrypted in DB)`);
-                }
-                await this.postModel
-                    .updateMany({
-                    $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
-                }, { $set: { tenantId: defaultTenant._id } })
-                    .catch(() => { });
-            }
-        }
+        await this.postModel
+            .deleteMany({
+            $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
+        })
+            .catch(() => { });
         await this.syncAllDueTenants({ trigger: 'startup' });
         this.syncTimer = setInterval(() => {
             void this.syncAllDueTenants({ trigger: 'interval' }).catch((err) => {
