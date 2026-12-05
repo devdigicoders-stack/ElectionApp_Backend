@@ -44,7 +44,6 @@ import {
 } from '../social-media/social-token.crypto';
 import {
   buildWebsiteConfigForTenant,
-  DEFAULT_SEED_WEBSITE_CONFIG,
   mergeWebsiteConfig,
 } from './website-cms.defaults';
 
@@ -198,62 +197,52 @@ export class TenantsService implements OnModuleInit {
     if (isTestEnv) return;
 
     try {
-      const defaultSlug = (
-        this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
-      )
-        .toLowerCase()
-        .trim();
-
       const allTenants = await this.tenantModel.find().lean();
       for (const t of allTenants) {
-        const hasWebsiteConfig =
-          t.websiteConfig &&
-          typeof t.websiteConfig === 'object' &&
-          Object.keys(t.websiteConfig).length > 0;
-        if (hasWebsiteConfig) continue;
+        const wc = t.websiteConfig && typeof t.websiteConfig === 'object' ? { ...t.websiteConfig } : null;
+        if (!wc || Object.keys(wc).length === 0) continue;
 
-        const isDefault = String(t.slug || '').toLowerCase().trim() === defaultSlug;
-        const about = await this.aboutLeaderModel
-          .findOne(this.getTenantScopeFilter(t._id as Types.ObjectId))
-          .lean();
-
-        const generatedConfig = buildWebsiteConfigForTenant({
-          tenant: t,
-          branding: t.branding || {},
-          about,
-          isDefaultSeedTenant: isDefault,
-        });
-
-        const updatePayload: Record<string, any> = {
-          websiteConfig: generatedConfig,
-        };
-        if (isDefault) {
-          updatePayload['branding.heroTitle'] =
-            t.branding?.heroTitle || DEFAULT_SEED_WEBSITE_CONFIG.home.heroTitle;
-          updatePayload['branding.heroHighlight'] =
-            t.branding?.heroHighlight || DEFAULT_SEED_WEBSITE_CONFIG.home.heroHighlight;
-          updatePayload['branding.heroDescription'] =
-            t.branding?.heroDescription || DEFAULT_SEED_WEBSITE_CONFIG.home.heroDescription;
-          updatePayload['branding.impactStats'] =
-            t.branding?.impactStats?.length
-              ? t.branding.impactStats
-              : DEFAULT_SEED_WEBSITE_CONFIG.home.impactStats;
-          updatePayload['branding.schemes'] =
-            t.branding?.schemes?.length
-              ? t.branding.schemes
-              : DEFAULT_SEED_WEBSITE_CONFIG.home.schemes;
-          updatePayload['branding.socialLinks'] = {
-            ...(t.branding?.socialLinks || {}),
-            ...DEFAULT_SEED_WEBSITE_CONFIG.socialLinks,
-          };
-          updatePayload['branding.footerText'] =
-            t.branding?.footerText || DEFAULT_SEED_WEBSITE_CONFIG.identity.footerText;
+        let changed = false;
+        const dummyAch = Array.isArray(wc?.home?.achievements)
+          ? wc.home.achievements.filter(
+              (a: any) => !String(a?.imageUrl || '').includes('images.unsplash.com/photo-1509391365360'),
+            )
+          : [];
+        if (
+          Array.isArray(wc?.home?.achievements) &&
+          dummyAch.length !== wc.home.achievements.length
+        ) {
+          wc.home = { ...wc.home, achievements: [] };
+          changed = true;
         }
 
-        await this.tenantModel.updateOne({ _id: t._id }, { $set: updatePayload });
+        const isDummyIdentity =
+          wc?.identity?.portalName === 'जनसंकल्प' ||
+          wc?.identity?.leaderName === 'राघवेंद्र प्रताप सिंह' ||
+          wc?.contact?.email === 'office@jansankalp.in';
+
+        if (isDummyIdentity) {
+          const about = await this.aboutLeaderModel
+            .findOne(this.getTenantScopeFilter(t._id as Types.ObjectId))
+            .lean();
+          const rebuilt = buildWebsiteConfigForTenant({
+            tenant: { ...t, websiteConfig: {} },
+            branding: t.branding || {},
+            about,
+          });
+          await this.tenantModel.updateOne(
+            { _id: t._id },
+            { $set: { websiteConfig: rebuilt } },
+          );
+        } else if (changed) {
+          await this.tenantModel.updateOne(
+            { _id: t._id },
+            { $set: { websiteConfig: wc } },
+          );
+        }
       }
     } catch {
-      // non-fatal startup seeding
+      // non-fatal cleanup
     }
   }
 
@@ -305,7 +294,6 @@ export class TenantsService implements OnModuleInit {
           email: dto.email,
         },
         branding: sanitizedBranding,
-        isDefaultSeedTenant: false,
       }),
       dto.websiteConfig,
     );
@@ -832,11 +820,6 @@ export class TenantsService implements OnModuleInit {
       const baseCfg = buildWebsiteConfigForTenant({
         tenant: existing.toObject ? existing.toObject() : existing,
         branding: updateSet.branding || existing.branding,
-        isDefaultSeedTenant:
-          existing.slug ===
-          (this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders')
-            .toLowerCase()
-            .trim(),
       });
       updateSet.websiteConfig = mergeWebsiteConfig(baseCfg, dto.websiteConfig);
     }
@@ -1288,15 +1271,6 @@ export class TenantsService implements OnModuleInit {
     };
   }
 
-  private isDefaultSeedSlug(slug: string): boolean {
-    const defaultSlug = (
-      this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
-    )
-      .toLowerCase()
-      .trim();
-    return slug.toLowerCase().trim() === defaultSlug;
-  }
-
   private async getTenantDocOrThrow(id: string): Promise<TenantDocument> {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('Invalid tenant ID');
@@ -1325,7 +1299,6 @@ export class TenantsService implements OnModuleInit {
       tenant,
       branding: tenant.branding,
       about: aboutLeader,
-      isDefaultSeedTenant: this.isDefaultSeedSlug(tenant.slug),
     });
 
     return {
@@ -1400,7 +1373,6 @@ export class TenantsService implements OnModuleInit {
       tenant: existing.toObject ? existing.toObject() : existing,
       branding: sanitizedBranding,
       about: existingAbout,
-      isDefaultSeedTenant: this.isDefaultSeedSlug(existing.slug),
     });
     const mergedWebsiteConfig = mergeWebsiteConfig(baseConfig, wc);
 
@@ -1476,7 +1448,6 @@ export class TenantsService implements OnModuleInit {
       tenant: { ...(existing.toObject ? existing.toObject() : existing), websiteConfig: {} },
       branding: existing.branding,
       about,
-      isDefaultSeedTenant: true,
     });
     await this.tenantModel.updateOne(
       { _id: existing._id },

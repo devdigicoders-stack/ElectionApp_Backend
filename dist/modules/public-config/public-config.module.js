@@ -17,6 +17,9 @@ const banner_schema_1 = require("../banners/banner.schema");
 const gallery_schema_1 = require("../gallery/gallery.schema");
 const work_schema_1 = require("../works/work.schema");
 const about_leader_schema_1 = require("../about-leader/about-leader.schema");
+const news_schema_1 = require("../news/news.schema");
+const event_schema_1 = require("../events/event.schema");
+const manifesto_schema_1 = require("../manifesto/manifesto.schema");
 let PublicConfigModule = class PublicConfigModule {
 };
 exports.PublicConfigModule = PublicConfigModule;
@@ -30,6 +33,9 @@ exports.PublicConfigModule = PublicConfigModule = __decorate([
                 { name: gallery_schema_1.GalleryItem.name, schema: gallery_schema_1.GalleryItemSchema },
                 { name: work_schema_1.Work.name, schema: work_schema_1.WorkSchema },
                 { name: about_leader_schema_1.AboutLeader.name, schema: about_leader_schema_1.AboutLeaderSchema },
+                { name: news_schema_1.News.name, schema: news_schema_1.NewsSchema },
+                { name: event_schema_1.Event.name, schema: event_schema_1.EventSchema },
+                { name: manifesto_schema_1.Manifesto.name, schema: manifesto_schema_1.ManifestoSchema },
             ]),
         ],
         controllers: [public_config_controller_1.PublicConfigController],

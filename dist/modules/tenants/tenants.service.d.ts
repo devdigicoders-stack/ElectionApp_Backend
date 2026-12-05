@@ -586,7 +586,6 @@ export declare class TenantsService implements OnModuleInit {
         message: string;
     }>;
     private getTenantScopeFilter;
-    private isDefaultSeedSlug;
     private getTenantDocOrThrow;
     getWebsiteSnapshot(id: string): Promise<{
         tenant: TenantDocument;

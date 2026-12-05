@@ -214,52 +214,37 @@ let TenantsService = class TenantsService {
         if (isTestEnv)
             return;
         try {
-            const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
-                .toLowerCase()
-                .trim();
             const allTenants = await this.tenantModel.find().lean();
             for (const t of allTenants) {
-                const hasWebsiteConfig = t.websiteConfig &&
-                    typeof t.websiteConfig === 'object' &&
-                    Object.keys(t.websiteConfig).length > 0;
-                if (hasWebsiteConfig)
+                const wc = t.websiteConfig && typeof t.websiteConfig === 'object' ? { ...t.websiteConfig } : null;
+                if (!wc || Object.keys(wc).length === 0)
                     continue;
-                const isDefault = String(t.slug || '').toLowerCase().trim() === defaultSlug;
-                const about = await this.aboutLeaderModel
-                    .findOne(this.getTenantScopeFilter(t._id))
-                    .lean();
-                const generatedConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
-                    tenant: t,
-                    branding: t.branding || {},
-                    about,
-                    isDefaultSeedTenant: isDefault,
-                });
-                const updatePayload = {
-                    websiteConfig: generatedConfig,
-                };
-                if (isDefault) {
-                    updatePayload['branding.heroTitle'] =
-                        t.branding?.heroTitle || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroTitle;
-                    updatePayload['branding.heroHighlight'] =
-                        t.branding?.heroHighlight || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroHighlight;
-                    updatePayload['branding.heroDescription'] =
-                        t.branding?.heroDescription || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroDescription;
-                    updatePayload['branding.impactStats'] =
-                        t.branding?.impactStats?.length
-                            ? t.branding.impactStats
-                            : website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.impactStats;
-                    updatePayload['branding.schemes'] =
-                        t.branding?.schemes?.length
-                            ? t.branding.schemes
-                            : website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.schemes;
-                    updatePayload['branding.socialLinks'] = {
-                        ...(t.branding?.socialLinks || {}),
-                        ...website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.socialLinks,
-                    };
-                    updatePayload['branding.footerText'] =
-                        t.branding?.footerText || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.identity.footerText;
+                let changed = false;
+                const dummyAch = Array.isArray(wc?.home?.achievements)
+                    ? wc.home.achievements.filter((a) => !String(a?.imageUrl || '').includes('images.unsplash.com/photo-1509391365360'))
+                    : [];
+                if (Array.isArray(wc?.home?.achievements) &&
+                    dummyAch.length !== wc.home.achievements.length) {
+                    wc.home = { ...wc.home, achievements: [] };
+                    changed = true;
                 }
-                await this.tenantModel.updateOne({ _id: t._id }, { $set: updatePayload });
+                const isDummyIdentity = wc?.identity?.portalName === 'जनसंकल्प' ||
+                    wc?.identity?.leaderName === 'राघवेंद्र प्रताप सिंह' ||
+                    wc?.contact?.email === 'office@jansankalp.in';
+                if (isDummyIdentity) {
+                    const about = await this.aboutLeaderModel
+                        .findOne(this.getTenantScopeFilter(t._id))
+                        .lean();
+                    const rebuilt = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+                        tenant: { ...t, websiteConfig: {} },
+                        branding: t.branding || {},
+                        about,
+                    });
+                    await this.tenantModel.updateOne({ _id: t._id }, { $set: { websiteConfig: rebuilt } });
+                }
+                else if (changed) {
+                    await this.tenantModel.updateOne({ _id: t._id }, { $set: { websiteConfig: wc } });
+                }
             }
         }
         catch {
@@ -300,7 +285,6 @@ let TenantsService = class TenantsService {
                 email: dto.email,
             },
             branding: sanitizedBranding,
-            isDefaultSeedTenant: false,
         }), dto.websiteConfig);
         const newTenant = new this.tenantModel({
             slug: cleanSlug,
@@ -755,10 +739,6 @@ let TenantsService = class TenantsService {
             const baseCfg = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
                 tenant: existing.toObject ? existing.toObject() : existing,
                 branding: updateSet.branding || existing.branding,
-                isDefaultSeedTenant: existing.slug ===
-                    (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
-                        .toLowerCase()
-                        .trim(),
             });
             updateSet.websiteConfig = (0, website_cms_defaults_1.mergeWebsiteConfig)(baseCfg, dto.websiteConfig);
         }
@@ -1091,12 +1071,6 @@ let TenantsService = class TenantsService {
             $or: [{ tenantId }, { tenantId: tenantId.toString() }],
         };
     }
-    isDefaultSeedSlug(slug) {
-        const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
-            .toLowerCase()
-            .trim();
-        return slug.toLowerCase().trim() === defaultSlug;
-    }
     async getTenantDocOrThrow(id) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
             throw new common_1.BadRequestException('Invalid tenant ID');
@@ -1123,7 +1097,6 @@ let TenantsService = class TenantsService {
             tenant,
             branding: tenant.branding,
             about: aboutLeader,
-            isDefaultSeedTenant: this.isDefaultSeedSlug(tenant.slug),
         });
         return {
             tenant,
@@ -1188,7 +1161,6 @@ let TenantsService = class TenantsService {
             tenant: existing.toObject ? existing.toObject() : existing,
             branding: sanitizedBranding,
             about: existingAbout,
-            isDefaultSeedTenant: this.isDefaultSeedSlug(existing.slug),
         });
         const mergedWebsiteConfig = (0, website_cms_defaults_1.mergeWebsiteConfig)(baseConfig, wc);
         const updateSet = {
@@ -1256,7 +1228,6 @@ let TenantsService = class TenantsService {
             tenant: { ...(existing.toObject ? existing.toObject() : existing), websiteConfig: {} },
             branding: existing.branding,
             about,
-            isDefaultSeedTenant: true,
         });
         await this.tenantModel.updateOne({ _id: existing._id }, { $set: { websiteConfig: seededConfig } });
         return this.getWebsiteSnapshot(id);

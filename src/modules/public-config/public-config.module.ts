@@ -8,6 +8,9 @@ import { Banner, BannerSchema } from '../banners/banner.schema';
 import { GalleryItem, GalleryItemSchema } from '../gallery/gallery.schema';
 import { Work, WorkSchema } from '../works/work.schema';
 import { AboutLeader, AboutLeaderSchema } from '../about-leader/about-leader.schema';
+import { News, NewsSchema } from '../news/news.schema';
+import { Event, EventSchema } from '../events/event.schema';
+import { Manifesto, ManifestoSchema } from '../manifesto/manifesto.schema';
 
 @Module({
   imports: [
@@ -18,6 +21,9 @@ import { AboutLeader, AboutLeaderSchema } from '../about-leader/about-leader.sch
       { name: GalleryItem.name, schema: GalleryItemSchema },
       { name: Work.name, schema: WorkSchema },
       { name: AboutLeader.name, schema: AboutLeaderSchema },
+      { name: News.name, schema: NewsSchema },
+      { name: Event.name, schema: EventSchema },
+      { name: Manifesto.name, schema: ManifestoSchema },
     ]),
   ],
   controllers: [PublicConfigController],

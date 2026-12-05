@@ -29,14 +29,6 @@ export interface WebsiteScheme {
     benefitsAndFees: string;
     officialUrl: string;
 }
-export interface WebsiteTimelineItem {
-    id?: string;
-    year: string;
-    periodLabel: string;
-    title: string;
-    description: string;
-    imageUrl?: string;
-}
 export interface WebsiteConfigData {
     identity: {
         portalName: string;
@@ -91,6 +83,12 @@ export interface WebsiteConfigData {
         achievementsSubtitle: string;
         achievementsAllLabel: string;
         achievements: WebsiteAchievement[];
+        newsKicker: string;
+        newsTitle: string;
+        newsSubtitle: string;
+        eventsKicker: string;
+        eventsTitle: string;
+        eventsSubtitle: string;
         timelineKicker: string;
         timelineTitle: string;
         timelineSubtitle: string;
@@ -189,11 +187,9 @@ export interface WebsiteConfigData {
         website: string;
     };
 }
-export declare const DEFAULT_SEED_WEBSITE_CONFIG: WebsiteConfigData;
 export declare function buildWebsiteConfigForTenant(params: {
     tenant?: Record<string, any> | null;
     branding?: Record<string, any> | null;
     about?: Record<string, any> | null;
-    isDefaultSeedTenant?: boolean;
 }): WebsiteConfigData;
 export declare function mergeWebsiteConfig(base: Record<string, any>, incoming?: Record<string, any> | null): WebsiteConfigData;
