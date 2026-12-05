@@ -136,11 +136,13 @@ function buildSocialIntegrationPayload(incoming, existing, secretSeed) {
         tokenHint = getTokenHint(cleanToken);
     }
     const hasAnyCredential = Boolean(facebookPageId || instagramBusinessId || metaAccessTokenEncrypted);
-    const enabled = typeof next.enabled === 'boolean'
-        ? next.enabled
-        : typeof curr.enabled === 'boolean'
-            ? curr.enabled || hasAnyCredential
-            : hasAnyCredential;
+    const enabled = !hasAnyCredential
+        ? false
+        : typeof next.enabled === 'boolean'
+            ? next.enabled
+            : typeof curr.enabled === 'boolean'
+                ? curr.enabled
+                : true;
     return {
         enabled,
         graphVersion,

@@ -21,6 +21,7 @@ export declare class CreateTenantDto {
     branding?: Record<string, any>;
     settings?: Record<string, any>;
     socialIntegration?: Record<string, any>;
+    websiteConfig?: Record<string, any>;
 }
 export declare class UpdateTenantDto {
     name?: string;
@@ -40,6 +41,14 @@ export declare class UpdateTenantDto {
     branding?: Record<string, any>;
     settings?: Record<string, any>;
     socialIntegration?: Record<string, any>;
+    websiteConfig?: Record<string, any>;
+}
+export declare class UpdateWebsiteCmsDto {
+    name?: string;
+    title?: string;
+    branding?: Record<string, any>;
+    websiteConfig?: Record<string, any>;
+    aboutLeader?: Record<string, any>;
 }
 export declare class UpdateBrandingDto {
     platformName?: string;

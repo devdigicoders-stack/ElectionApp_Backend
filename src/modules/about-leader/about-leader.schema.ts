@@ -53,8 +53,8 @@ export class AboutLeader {
     website?: string;
   };
 
-  @Prop({ type: [{ year: String, title: String, description: String }], default: [] })
-  timeline: { year: string; title: string; description?: string }[];
+  @Prop({ type: [{ year: String, periodLabel: String, title: String, description: String, imageUrl: String }], default: [] })
+  timeline: { year: string; periodLabel?: string; title: string; description?: string; imageUrl?: string }[];
 
   @Prop({
     type: [

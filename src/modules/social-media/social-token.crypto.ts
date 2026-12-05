@@ -184,12 +184,13 @@ export function buildSocialIntegrationPayload(
   const hasAnyCredential = Boolean(
     facebookPageId || instagramBusinessId || metaAccessTokenEncrypted,
   );
-  const enabled =
-    typeof next.enabled === 'boolean'
+  const enabled = !hasAnyCredential
+    ? false
+    : typeof next.enabled === 'boolean'
       ? next.enabled
       : typeof curr.enabled === 'boolean'
-        ? curr.enabled || hasAnyCredential
-        : hasAnyCredential;
+        ? curr.enabled
+        : true;
 
   return {
     enabled,

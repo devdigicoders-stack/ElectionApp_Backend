@@ -27,8 +27,10 @@ export declare class AboutLeader {
     };
     timeline: {
         year: string;
+        periodLabel?: string;
         title: string;
         description?: string;
+        imageUrl?: string;
     }[];
     seniorLeaders: {
         name: string;
@@ -169,8 +171,10 @@ export declare const AboutLeaderSchema: import("mongoose").Schema<AboutLeader, i
     }>> | undefined;
     timeline?: import("mongoose").SchemaDefinitionProperty<{
         year: string;
+        periodLabel?: string;
         title: string;
         description?: string;
+        imageUrl?: string;
     }[], AboutLeader, Document<unknown, {}, AboutLeader, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<AboutLeader & {

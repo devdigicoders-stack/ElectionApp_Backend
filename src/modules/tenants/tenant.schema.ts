@@ -157,6 +157,9 @@ export class Tenant {
   };
 
   @Prop({ type: Object, default: {} })
+  websiteConfig?: Record<string, any>;
+
+  @Prop({ type: Object, default: {} })
   settings: {
     registrationFields?: any[];
     areaLevels?: string[];

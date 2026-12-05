@@ -64,7 +64,7 @@ __decorate([
     __metadata("design:type", Object)
 ], AboutLeader.prototype, "socialLinks", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ type: [{ year: String, title: String, description: String }], default: [] }),
+    (0, mongoose_1.Prop)({ type: [{ year: String, periodLabel: String, title: String, description: String, imageUrl: String }], default: [] }),
     __metadata("design:type", Array)
 ], AboutLeader.prototype, "timeline", void 0);
 __decorate([

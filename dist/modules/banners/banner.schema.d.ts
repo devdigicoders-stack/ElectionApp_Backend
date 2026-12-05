@@ -3,6 +3,7 @@ export type BannerDocument = Banner & Document;
 export declare class Banner {
     tenantId: Types.ObjectId;
     title?: string;
+    subtitle?: string;
     imageUrl: string;
     mobileImageUrl?: string;
     linkUrl?: string;
@@ -31,6 +32,15 @@ export declare const BannerSchema: import("mongoose").Schema<Banner, import("mon
         id: string;
     }>> | undefined;
     title?: import("mongoose").SchemaDefinitionProperty<string | undefined, Banner, Document<unknown, {}, Banner, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Banner & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    subtitle?: import("mongoose").SchemaDefinitionProperty<string | undefined, Banner, Document<unknown, {}, Banner, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Banner & {
         _id: Types.ObjectId;

@@ -24,6 +24,10 @@ __decorate([
     __metadata("design:type", String)
 ], Banner.prototype, "title", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: null }),
+    __metadata("design:type", String)
+], Banner.prototype, "subtitle", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ required: true }),
     __metadata("design:type", String)
 ], Banner.prototype, "imageUrl", void 0);

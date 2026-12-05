@@ -14,20 +14,41 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PublicConfigService = void 0;
 const common_1 = require("@nestjs/common");
+const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const tenant_feature_schema_1 = require("../features/tenant-feature.schema");
 const area_schema_1 = require("../areas/area.schema");
+const banner_schema_1 = require("../banners/banner.schema");
+const gallery_schema_1 = require("../gallery/gallery.schema");
+const work_schema_1 = require("../works/work.schema");
+const about_leader_schema_1 = require("../about-leader/about-leader.schema");
+const website_cms_defaults_1 = require("../tenants/website-cms.defaults");
 const social_token_crypto_1 = require("../social-media/social-token.crypto");
 let PublicConfigService = class PublicConfigService {
-    constructor(featureModel, areaLevelModel) {
+    constructor(featureModel, areaLevelModel, bannerModel, galleryModel, workModel, aboutLeaderModel, configService) {
         this.featureModel = featureModel;
         this.areaLevelModel = areaLevelModel;
+        this.bannerModel = bannerModel;
+        this.galleryModel = galleryModel;
+        this.workModel = workModel;
+        this.aboutLeaderModel = aboutLeaderModel;
+        this.configService = configService;
     }
     async getConfig(tenant) {
-        const [features, areaLevels] = await Promise.all([
+        const scope = {
+            $or: [
+                { tenantId: tenant._id },
+                { tenantId: tenant._id?.toString() },
+            ],
+        };
+        const [features, areaLevels, aboutLeader, banners, gallery, works] = await Promise.all([
             this.featureModel.find({ tenantId: tenant._id, isEnabled: true }).select('featureKey config'),
             this.areaLevelModel.find({ tenantId: tenant._id }).sort({ levelOrder: 1 }).select('levelOrder name isRequired'),
+            this.aboutLeaderModel.findOne(scope).select('-__v').lean(),
+            this.bannerModel.find({ ...scope, isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
+            this.galleryModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
+            this.workModel.find({ ...scope, isPublished: true }).sort({ createdAt: -1 }).select('-__v').lean(),
         ]);
         const rawBranding = tenant.branding || {};
         const branding = { ...rawBranding };
@@ -46,6 +67,15 @@ let PublicConfigService = class PublicConfigService {
             logoUrl: logo,
         };
         const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+        const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
+            .toLowerCase()
+            .trim();
+        const websiteConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+            tenant: tenant.toObject ? tenant.toObject() : tenant,
+            branding: normalizedBranding,
+            about: aboutLeader,
+            isDefaultSeedTenant: tenant.slug?.toLowerCase().trim() === defaultSlug,
+        });
         return {
             tenant: {
                 id: tenant._id,
@@ -56,6 +86,11 @@ let PublicConfigService = class PublicConfigService {
                 customDomain: tenant.customDomain || null,
             },
             branding: normalizedBranding,
+            websiteConfig,
+            aboutLeader: aboutLeader || null,
+            banners,
+            gallery,
+            works,
             socialIntegration: {
                 enabled: safeSocial.enabled,
                 accessTokenConfigured: safeSocial.accessTokenConfigured,
@@ -73,7 +108,16 @@ exports.PublicConfigService = PublicConfigService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(tenant_feature_schema_1.TenantFeature.name)),
     __param(1, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
+    __param(2, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
+    __param(3, (0, mongoose_1.InjectModel)(gallery_schema_1.GalleryItem.name)),
+    __param(4, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
+    __param(5, (0, mongoose_1.InjectModel)(about_leader_schema_1.AboutLeader.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model])
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        config_1.ConfigService])
 ], PublicConfigService);
 //# sourceMappingURL=public-config.service.js.map

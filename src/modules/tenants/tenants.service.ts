@@ -20,7 +20,13 @@ import { Plan, PlanDocument, BillingCycle } from '../plans/plan.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AlertType, AlertCategory } from '../notifications/system-alert.schema';
+import { Banner, BannerDocument } from '../banners/banner.schema';
+import { GalleryItem, GalleryItemDocument } from '../gallery/gallery.schema';
+import { Work, WorkDocument } from '../works/work.schema';
+import { AboutLeader, AboutLeaderDocument } from '../about-leader/about-leader.schema';
+import { SocialPlatform } from '../social-media/social-media-post.schema';
 import {
+  UpdateWebsiteCmsDto,
   CreateTenantDto,
   UpdateTenantDto,
   ImpersonateTenantDto,
@@ -29,13 +35,18 @@ import {
   UpdateSocialIntegrationDto,
   OnboardFullTenantDto,
 } from './tenant.dto';
-import { FeatureKey, UserRole, TenantStatus } from '../../shared/types';
+import { FeatureKey, GalleryType, UserRole, TenantStatus } from '../../shared/types';
 import { DEFAULT_REGISTRATION_FIELDS } from '../registration-form/registration-form.types';
 import { SocialMediaService } from '../social-media/social-media.service';
 import {
   buildSocialIntegrationPayload,
   sanitizeTenantDoc,
 } from '../social-media/social-token.crypto';
+import {
+  buildWebsiteConfigForTenant,
+  DEFAULT_SEED_WEBSITE_CONFIG,
+  mergeWebsiteConfig,
+} from './website-cms.defaults';
 
 function saveBase64Image(base64Str: string, tenantSlug: string, prefix: string): string {
   if (!base64Str || typeof base64Str !== 'string' || !base64Str.startsWith('data:image/')) {
@@ -120,11 +131,42 @@ export class TenantsService implements OnModuleInit {
     @InjectModel(Poll.name) private pollModel: Model<PollDocument>,
     @InjectModel(Subscription.name) private subscriptionModel: Model<SubscriptionDocument>,
     @InjectModel(Plan.name) private planModel: Model<PlanDocument>,
+    @InjectModel(Banner.name) private bannerModel: Model<BannerDocument>,
+    @InjectModel(GalleryItem.name) private galleryModel: Model<GalleryItemDocument>,
+    @InjectModel(Work.name) private workModel: Model<WorkDocument>,
+    @InjectModel(AboutLeader.name) private aboutLeaderModel: Model<AboutLeaderDocument>,
     private configService: ConfigService,
     private auditLogsService: AuditLogsService,
     private notificationsService: NotificationsService,
     @Optional() private socialMediaService?: SocialMediaService,
   ) {}
+
+  private getChangedSocialPlatforms(
+    prev: Record<string, any> | undefined,
+    incoming: Record<string, any> | undefined,
+    merged: Record<string, any>,
+  ): SocialPlatform[] {
+    if (!incoming || typeof incoming !== 'object') return [];
+    const clearAll = incoming.clearAccessToken === true || !merged.accessTokenConfigured;
+    if (clearAll) {
+      return [SocialPlatform.FACEBOOK, SocialPlatform.INSTAGRAM];
+    }
+
+    const changed: SocialPlatform[] = [];
+    const prevFb = String(prev?.facebookPageId || '').trim();
+    const nextFb = String(merged?.facebookPageId || '').trim();
+    if (prevFb && prevFb !== nextFb) {
+      changed.push(SocialPlatform.FACEBOOK);
+    }
+
+    const prevIg = String(prev?.instagramBusinessId || '').trim();
+    const nextIg = String(merged?.instagramBusinessId || '').trim();
+    if (prevIg && prevIg !== nextIg) {
+      changed.push(SocialPlatform.INSTAGRAM);
+    }
+
+    return changed;
+  }
 
   private getSocialCryptoSeed(): string {
     return (
@@ -150,6 +192,68 @@ export class TenantsService implements OnModuleInit {
       }
     } catch {
       // ignore on startup if DB not ready
+    }
+
+    const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+    if (isTestEnv) return;
+
+    try {
+      const defaultSlug = (
+        this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
+      )
+        .toLowerCase()
+        .trim();
+
+      const allTenants = await this.tenantModel.find().lean();
+      for (const t of allTenants) {
+        const hasWebsiteConfig =
+          t.websiteConfig &&
+          typeof t.websiteConfig === 'object' &&
+          Object.keys(t.websiteConfig).length > 0;
+        if (hasWebsiteConfig) continue;
+
+        const isDefault = String(t.slug || '').toLowerCase().trim() === defaultSlug;
+        const about = await this.aboutLeaderModel
+          .findOne(this.getTenantScopeFilter(t._id as Types.ObjectId))
+          .lean();
+
+        const generatedConfig = buildWebsiteConfigForTenant({
+          tenant: t,
+          branding: t.branding || {},
+          about,
+          isDefaultSeedTenant: isDefault,
+        });
+
+        const updatePayload: Record<string, any> = {
+          websiteConfig: generatedConfig,
+        };
+        if (isDefault) {
+          updatePayload['branding.heroTitle'] =
+            t.branding?.heroTitle || DEFAULT_SEED_WEBSITE_CONFIG.home.heroTitle;
+          updatePayload['branding.heroHighlight'] =
+            t.branding?.heroHighlight || DEFAULT_SEED_WEBSITE_CONFIG.home.heroHighlight;
+          updatePayload['branding.heroDescription'] =
+            t.branding?.heroDescription || DEFAULT_SEED_WEBSITE_CONFIG.home.heroDescription;
+          updatePayload['branding.impactStats'] =
+            t.branding?.impactStats?.length
+              ? t.branding.impactStats
+              : DEFAULT_SEED_WEBSITE_CONFIG.home.impactStats;
+          updatePayload['branding.schemes'] =
+            t.branding?.schemes?.length
+              ? t.branding.schemes
+              : DEFAULT_SEED_WEBSITE_CONFIG.home.schemes;
+          updatePayload['branding.socialLinks'] = {
+            ...(t.branding?.socialLinks || {}),
+            ...DEFAULT_SEED_WEBSITE_CONFIG.socialLinks,
+          };
+          updatePayload['branding.footerText'] =
+            t.branding?.footerText || DEFAULT_SEED_WEBSITE_CONFIG.identity.footerText;
+        }
+
+        await this.tenantModel.updateOne({ _id: t._id }, { $set: updatePayload });
+      }
+    } catch {
+      // non-fatal startup seeding
     }
   }
 
@@ -190,8 +294,24 @@ export class TenantsService implements OnModuleInit {
       this.getSocialCryptoSeed(),
     );
 
+    const cleanSlug = dto.slug.toLowerCase().trim();
+    const websiteConfig = mergeWebsiteConfig(
+      buildWebsiteConfigForTenant({
+        tenant: {
+          slug: cleanSlug,
+          name: finalName,
+          title: finalTitle,
+          mobileNumber: dto.mobileNumber,
+          email: dto.email,
+        },
+        branding: sanitizedBranding,
+        isDefaultSeedTenant: false,
+      }),
+      dto.websiteConfig,
+    );
+
     const newTenant = new this.tenantModel({
-      slug: dto.slug.toLowerCase().trim(),
+      slug: cleanSlug,
       name: finalName,
       title: finalTitle,
       contactPerson: dto.contactPerson || null,
@@ -203,6 +323,7 @@ export class TenantsService implements OnModuleInit {
       electionType: dto.electionType || 'other',
       customDomain: dto.customDomain || undefined,
       branding: sanitizedBranding,
+      websiteConfig,
       socialIntegration,
       settings: dto.settings || {
         registrationFields: [
@@ -692,12 +813,32 @@ export class TenantsService implements OnModuleInit {
       updateSet.branding = sanitizeBrandingImages(mergedBranding, existing.slug);
     }
 
+    let changedPlatforms: SocialPlatform[] = [];
     if (dto.socialIntegration) {
-      updateSet.socialIntegration = buildSocialIntegrationPayload(
+      const nextSocial = buildSocialIntegrationPayload(
         dto.socialIntegration,
         existing.socialIntegration,
         this.getSocialCryptoSeed(),
       );
+      updateSet.socialIntegration = nextSocial;
+      changedPlatforms = this.getChangedSocialPlatforms(
+        existing.socialIntegration,
+        dto.socialIntegration,
+        nextSocial,
+      );
+    }
+
+    if (dto.websiteConfig) {
+      const baseCfg = buildWebsiteConfigForTenant({
+        tenant: existing.toObject ? existing.toObject() : existing,
+        branding: updateSet.branding || existing.branding,
+        isDefaultSeedTenant:
+          existing.slug ===
+          (this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders')
+            .toLowerCase()
+            .trim(),
+      });
+      updateSet.websiteConfig = mergeWebsiteConfig(baseCfg, dto.websiteConfig);
     }
 
     const tenant = await this.tenantModel.findByIdAndUpdate(
@@ -705,6 +846,14 @@ export class TenantsService implements OnModuleInit {
       { $set: updateSet },
       { new: true },
     );
+
+    if (changedPlatforms.length > 0 && this.socialMediaService) {
+      await this.socialMediaService.purgeTenantPosts(
+        existing._id,
+        changedPlatforms,
+      );
+    }
+
     if (
       tenant &&
       dto.socialIntegration &&
@@ -728,6 +877,11 @@ export class TenantsService implements OnModuleInit {
       existing.socialIntegration,
       this.getSocialCryptoSeed(),
     );
+    const changedPlatforms = this.getChangedSocialPlatforms(
+      existing.socialIntegration,
+      dto as Record<string, any>,
+      socialIntegration,
+    );
 
     const updated = await this.tenantModel.findByIdAndUpdate(
       id,
@@ -736,17 +890,30 @@ export class TenantsService implements OnModuleInit {
     );
     if (!updated) throw new NotFoundException('Tenant not found');
 
+    if (changedPlatforms.length > 0 && this.socialMediaService) {
+      await this.socialMediaService.purgeTenantPosts(
+        updated._id,
+        changedPlatforms,
+      );
+    }
+
     let syncResult: any = null;
     if (
       this.socialMediaService &&
+      updated.socialIntegration?.enabled === true &&
       updated.socialIntegration?.accessTokenConfigured &&
       (updated.socialIntegration?.facebookPageId ||
         updated.socialIntegration?.instagramBusinessId)
     ) {
       syncResult = await this.socialMediaService.syncTenant(updated, {
         trigger: 'manual',
-        ignoreDisabled: true,
       });
+    } else if (updated.socialIntegration?.enabled === false) {
+      syncResult = {
+        skipped: true,
+        tenantSlug: updated.slug,
+        reason: 'Social media feed disabled for this tenant.',
+      };
     }
 
     return {
@@ -1113,5 +1280,362 @@ export class TenantsService implements OnModuleInit {
     return {
       message: `Admin user ${admin.email} deleted successfully.`,
     };
+  }
+
+  private getTenantScopeFilter(tenantId: Types.ObjectId) {
+    return {
+      $or: [{ tenantId }, { tenantId: tenantId.toString() as any }],
+    };
+  }
+
+  private isDefaultSeedSlug(slug: string): boolean {
+    const defaultSlug = (
+      this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
+    )
+      .toLowerCase()
+      .trim();
+    return slug.toLowerCase().trim() === defaultSlug;
+  }
+
+  private async getTenantDocOrThrow(id: string): Promise<TenantDocument> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid tenant ID');
+    }
+    const tenant = await this.tenantModel.findById(id);
+    if (!tenant) throw new NotFoundException('Tenant not found');
+    return tenant;
+  }
+
+  async getWebsiteSnapshot(id: string) {
+    const tenantDoc = await this.getTenantDocOrThrow(id);
+    const tenant = sanitizeTenantDoc(tenantDoc);
+    const scope = this.getTenantScopeFilter(tenantDoc._id);
+
+    const [aboutLeader, banners, gallery, works, socialStatus] = await Promise.all([
+      this.aboutLeaderModel.findOne(scope).lean(),
+      this.bannerModel.find(scope).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+      this.galleryModel.find(scope).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+      this.workModel.find(scope).sort({ createdAt: -1 }).lean(),
+      this.socialMediaService
+        ? this.socialMediaService.getStatusForTenant(tenantDoc).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const websiteConfig = buildWebsiteConfigForTenant({
+      tenant,
+      branding: tenant.branding,
+      about: aboutLeader,
+      isDefaultSeedTenant: this.isDefaultSeedSlug(tenant.slug),
+    });
+
+    return {
+      tenant,
+      branding: tenant.branding || {},
+      websiteConfig,
+      aboutLeader: aboutLeader || null,
+      banners: banners || [],
+      gallery: gallery || [],
+      works: works || [],
+      socialStatus,
+    };
+  }
+
+  async updateWebsiteCms(id: string, dto: UpdateWebsiteCmsDto) {
+    const existing = await this.getTenantDocOrThrow(id);
+    const scope = this.getTenantScopeFilter(existing._id);
+    const existingAbout = await this.aboutLeaderModel.findOne(scope).lean();
+
+    const mergedBrandingInput = {
+      ...(existing.branding || {}),
+      ...(dto.branding || {}),
+    };
+
+    const wc = dto.websiteConfig || {};
+    const identity = wc.identity || {};
+    const home = wc.home || {};
+
+    if (identity.portalName && !mergedBrandingInput.platformName) {
+      mergedBrandingInput.platformName = identity.portalName;
+    }
+    if (identity.portalName && !mergedBrandingInput.title) {
+      mergedBrandingInput.title = identity.portalName;
+    }
+    if (identity.leaderName) {
+      mergedBrandingInput.leaderName = identity.leaderName;
+    }
+    if (identity.tagline !== undefined) {
+      mergedBrandingInput.tagline = identity.tagline;
+    }
+    if (identity.footerText !== undefined) {
+      mergedBrandingInput.footerText = identity.footerText;
+    }
+    if (home.heroTitle !== undefined) {
+      mergedBrandingInput.heroTitle = home.heroTitle;
+    }
+    if (home.heroHighlight !== undefined) {
+      mergedBrandingInput.heroHighlight = home.heroHighlight;
+    }
+    if (home.heroDescription !== undefined) {
+      mergedBrandingInput.heroDescription = home.heroDescription;
+    }
+    if (Array.isArray(home.impactStats)) {
+      mergedBrandingInput.impactStats = home.impactStats;
+    }
+    if (Array.isArray(home.schemes)) {
+      mergedBrandingInput.schemes = home.schemes;
+    }
+    if (wc.socialLinks) {
+      mergedBrandingInput.socialLinks = {
+        ...(mergedBrandingInput.socialLinks || {}),
+        ...wc.socialLinks,
+      };
+    }
+
+    const sanitizedBranding = sanitizeBrandingImages(
+      mergedBrandingInput,
+      existing.slug,
+    );
+
+    const baseConfig = buildWebsiteConfigForTenant({
+      tenant: existing.toObject ? existing.toObject() : existing,
+      branding: sanitizedBranding,
+      about: existingAbout,
+      isDefaultSeedTenant: this.isDefaultSeedSlug(existing.slug),
+    });
+    const mergedWebsiteConfig = mergeWebsiteConfig(baseConfig, wc);
+
+    const updateSet: Record<string, any> = {
+      branding: sanitizedBranding,
+      websiteConfig: mergedWebsiteConfig,
+    };
+    if (dto.name?.trim()) updateSet.name = dto.name.trim();
+    if (dto.title?.trim()) updateSet.title = dto.title.trim();
+
+    await this.tenantModel.updateOne({ _id: existing._id }, { $set: updateSet });
+
+    if (dto.aboutLeader || wc.contact || wc.socialLinks || identity.leaderName || wc.aboutPage) {
+      const aboutInput = dto.aboutLeader || {};
+      const cleanAbout: Record<string, any> = {
+        ...(existingAbout || {}),
+        ...aboutInput,
+      };
+      delete cleanAbout._id;
+      delete cleanAbout.__v;
+      delete cleanAbout.createdAt;
+      delete cleanAbout.updatedAt;
+      delete cleanAbout.tenantId;
+
+      if (!cleanAbout.fullName) {
+        cleanAbout.fullName =
+          identity.leaderName ||
+          sanitizedBranding.leaderName ||
+          existing.name;
+      } else if (identity.leaderName && !aboutInput.fullName) {
+        cleanAbout.fullName = identity.leaderName;
+      }
+      if (identity.designation !== undefined && aboutInput.designation === undefined) {
+        cleanAbout.designation = identity.designation;
+      }
+      if (identity.party !== undefined && aboutInput.party === undefined) {
+        cleanAbout.party = identity.party;
+      }
+      if (identity.constituency !== undefined && aboutInput.constituency === undefined) {
+        cleanAbout.constituency = identity.constituency;
+      }
+      if (sanitizedBranding.leaderPhotoUrl && !aboutInput.profileImageUrl) {
+        cleanAbout.profileImageUrl = sanitizedBranding.leaderPhotoUrl;
+      }
+      if (wc.contact) {
+        cleanAbout.contactInfo = {
+          ...(existingAbout?.contactInfo || {}),
+          ...wc.contact,
+        };
+      }
+      if (wc.socialLinks) {
+        cleanAbout.socialLinks = {
+          ...(existingAbout?.socialLinks || {}),
+          ...wc.socialLinks,
+        };
+      }
+
+      await this.aboutLeaderModel.findOneAndUpdate(
+        scope,
+        { $set: { tenantId: existing._id, ...cleanAbout } },
+        { upsert: true, new: true },
+      );
+    }
+
+    return this.getWebsiteSnapshot(id);
+  }
+
+  async seedWebsiteDefaultsForAdmin(id: string) {
+    const existing = await this.getTenantDocOrThrow(id);
+    const scope = this.getTenantScopeFilter(existing._id);
+    const about = await this.aboutLeaderModel.findOne(scope).lean();
+    const seededConfig = buildWebsiteConfigForTenant({
+      tenant: { ...(existing.toObject ? existing.toObject() : existing), websiteConfig: {} },
+      branding: existing.branding,
+      about,
+      isDefaultSeedTenant: true,
+    });
+    await this.tenantModel.updateOne(
+      { _id: existing._id },
+      { $set: { websiteConfig: seededConfig } },
+    );
+    return this.getWebsiteSnapshot(id);
+  }
+
+  async getWebsiteBanners(id: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    return this.bannerModel
+      .find(this.getTenantScopeFilter(tenant._id))
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
+  }
+
+  async createWebsiteBanner(id: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    if (!data?.imageUrl) {
+      throw new BadRequestException('Banner image is required');
+    }
+    return this.bannerModel.create({
+      ...data,
+      tenantId: tenant._id,
+      isActive: data.isActive !== false && data.isActive !== 'false',
+      sortOrder: Number(data.sortOrder || 0),
+    });
+  }
+
+  async updateWebsiteBanner(id: string, bannerId: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(bannerId) ? new Types.ObjectId(bannerId) : bannerId;
+    const banner = await this.bannerModel.findOneAndUpdate(
+      { _id: objectId, ...this.getTenantScopeFilter(tenant._id) },
+      { $set: data },
+      { new: true },
+    );
+    if (!banner) throw new NotFoundException('Banner not found');
+    return banner;
+  }
+
+  async deleteWebsiteBanner(id: string, bannerId: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(bannerId) ? new Types.ObjectId(bannerId) : bannerId;
+    const deleted = await this.bannerModel.findOneAndDelete({
+      _id: objectId,
+      ...this.getTenantScopeFilter(tenant._id),
+    });
+    if (!deleted) throw new NotFoundException('Banner not found');
+    return { deleted: true, id: bannerId };
+  }
+
+  async upsertWebsiteAbout(id: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const clean = { ...(data || {}) };
+    delete clean._id;
+    delete clean.__v;
+    delete clean.createdAt;
+    delete clean.updatedAt;
+    delete clean.tenantId;
+
+    return this.aboutLeaderModel.findOneAndUpdate(
+      this.getTenantScopeFilter(tenant._id),
+      { $set: { tenantId: tenant._id, ...clean } },
+      { new: true, upsert: true },
+    );
+  }
+
+  async getWebsiteGallery(id: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    return this.galleryModel
+      .find(this.getTenantScopeFilter(tenant._id))
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
+  }
+
+  async createWebsiteGallery(id: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    if (!data?.url || !data?.title) {
+      throw new BadRequestException('Gallery title and media URL/file are required');
+    }
+    return this.galleryModel.create({
+      ...data,
+      tenantId: tenant._id,
+      type: data.type === 'video' ? GalleryType.VIDEO : GalleryType.PHOTO,
+      isPublished: data.isPublished !== false && data.isPublished !== 'false',
+      sortOrder: Number(data.sortOrder || 0),
+    });
+  }
+
+  async updateWebsiteGallery(id: string, itemId: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(itemId) ? new Types.ObjectId(itemId) : itemId;
+    const item = await this.galleryModel.findOneAndUpdate(
+      { _id: objectId, ...this.getTenantScopeFilter(tenant._id) },
+      { $set: data },
+      { new: true },
+    );
+    if (!item) throw new NotFoundException('Gallery item not found');
+    return item;
+  }
+
+  async deleteWebsiteGallery(id: string, itemId: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(itemId) ? new Types.ObjectId(itemId) : itemId;
+    const deleted = await this.galleryModel.findOneAndDelete({
+      _id: objectId,
+      ...this.getTenantScopeFilter(tenant._id),
+    });
+    if (!deleted) throw new NotFoundException('Gallery item not found');
+    return { deleted: true, id: itemId };
+  }
+
+  async getWebsiteWorks(id: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    return this.workModel
+      .find(this.getTenantScopeFilter(tenant._id))
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  async createWebsiteWork(id: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    if (!data?.title) {
+      throw new BadRequestException('Achievement / work title is required');
+    }
+    return this.workModel.create({
+      ...data,
+      tenantId: tenant._id,
+      category: data.category || 'Development',
+      images: Array.isArray(data.images)
+        ? data.images
+        : data.imageUrl
+          ? [data.imageUrl]
+          : [],
+      isPublished: data.isPublished !== false && data.isPublished !== 'false',
+    });
+  }
+
+  async updateWebsiteWork(id: string, workId: string, data: Record<string, any>) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(workId) ? new Types.ObjectId(workId) : workId;
+    const item = await this.workModel.findOneAndUpdate(
+      { _id: objectId, ...this.getTenantScopeFilter(tenant._id) },
+      { $set: data },
+      { new: true },
+    );
+    if (!item) throw new NotFoundException('Work / achievement item not found');
+    return item;
+  }
+
+  async deleteWebsiteWork(id: string, workId: string) {
+    const tenant = await this.getTenantDocOrThrow(id);
+    const objectId = Types.ObjectId.isValid(workId) ? new Types.ObjectId(workId) : workId;
+    const deleted = await this.workModel.findOneAndDelete({
+      _id: objectId,
+      ...this.getTenantScopeFilter(tenant._id),
+    });
+    if (!deleted) throw new NotFoundException('Work / achievement item not found');
+    return { deleted: true, id: workId };
   }
 }

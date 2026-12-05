@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ExitImpersonationDto = exports.ImpersonateTenantDto = exports.OnboardFullTenantDto = exports.UpdateSocialIntegrationDto = exports.UpdateBrandingDto = exports.UpdateTenantDto = exports.CreateTenantDto = void 0;
+exports.ExitImpersonationDto = exports.ImpersonateTenantDto = exports.OnboardFullTenantDto = exports.UpdateSocialIntegrationDto = exports.UpdateBrandingDto = exports.UpdateWebsiteCmsDto = exports.UpdateTenantDto = exports.CreateTenantDto = void 0;
 const class_validator_1 = require("class-validator");
 const types_1 = require("../../shared/types");
 class CreateTenantDto {
@@ -119,6 +119,11 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], CreateTenantDto.prototype, "socialIntegration", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], CreateTenantDto.prototype, "websiteConfig", void 0);
 class UpdateTenantDto {
 }
 exports.UpdateTenantDto = UpdateTenantDto;
@@ -207,6 +212,39 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], UpdateTenantDto.prototype, "socialIntegration", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], UpdateTenantDto.prototype, "websiteConfig", void 0);
+class UpdateWebsiteCmsDto {
+}
+exports.UpdateWebsiteCmsDto = UpdateWebsiteCmsDto;
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateWebsiteCmsDto.prototype, "name", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateWebsiteCmsDto.prototype, "title", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], UpdateWebsiteCmsDto.prototype, "branding", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], UpdateWebsiteCmsDto.prototype, "websiteConfig", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], UpdateWebsiteCmsDto.prototype, "aboutLeader", void 0);
 class UpdateBrandingDto {
 }
 exports.UpdateBrandingDto = UpdateBrandingDto;

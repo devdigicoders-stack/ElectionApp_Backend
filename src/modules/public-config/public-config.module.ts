@@ -4,12 +4,20 @@ import { PublicConfigService } from './public-config.service';
 import { PublicConfigController } from './public-config.controller';
 import { TenantFeature, TenantFeatureSchema } from '../features/tenant-feature.schema';
 import { AreaLevel, AreaLevelSchema } from '../areas/area.schema';
+import { Banner, BannerSchema } from '../banners/banner.schema';
+import { GalleryItem, GalleryItemSchema } from '../gallery/gallery.schema';
+import { Work, WorkSchema } from '../works/work.schema';
+import { AboutLeader, AboutLeaderSchema } from '../about-leader/about-leader.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: TenantFeature.name, schema: TenantFeatureSchema },
       { name: AreaLevel.name, schema: AreaLevelSchema },
+      { name: Banner.name, schema: BannerSchema },
+      { name: GalleryItem.name, schema: GalleryItemSchema },
+      { name: Work.name, schema: WorkSchema },
+      { name: AboutLeader.name, schema: AboutLeaderSchema },
     ]),
   ],
   controllers: [PublicConfigController],

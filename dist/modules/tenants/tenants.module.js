@@ -14,6 +14,7 @@ const tenants_controller_1 = require("./tenants.controller");
 const super_admin_domains_controller_1 = require("./super-admin-domains.controller");
 const tenant_domain_controller_1 = require("./tenant-domain.controller");
 const tenant_branding_controller_1 = require("./tenant-branding.controller");
+const super_admin_website_controller_1 = require("./super-admin-website.controller");
 const custom_domains_service_1 = require("./custom-domains.service");
 const tenant_schema_1 = require("./tenant.schema");
 const tenant_feature_schema_1 = require("../features/tenant-feature.schema");
@@ -26,6 +27,10 @@ const event_schema_1 = require("../events/event.schema");
 const poll_schema_1 = require("../polls/poll.schema");
 const subscription_schema_1 = require("../subscriptions/subscription.schema");
 const plan_schema_1 = require("../plans/plan.schema");
+const banner_schema_1 = require("../banners/banner.schema");
+const gallery_schema_1 = require("../gallery/gallery.schema");
+const work_schema_1 = require("../works/work.schema");
+const about_leader_schema_1 = require("../about-leader/about-leader.schema");
 const audit_logs_module_1 = require("../audit-logs/audit-logs.module");
 const notifications_module_1 = require("../notifications/notifications.module");
 const social_media_module_1 = require("../social-media/social-media.module");
@@ -48,6 +53,10 @@ exports.TenantsModule = TenantsModule = __decorate([
                 { name: poll_schema_1.Poll.name, schema: poll_schema_1.PollSchema },
                 { name: subscription_schema_1.Subscription.name, schema: subscription_schema_1.SubscriptionSchema },
                 { name: plan_schema_1.Plan.name, schema: plan_schema_1.PlanSchema },
+                { name: banner_schema_1.Banner.name, schema: banner_schema_1.BannerSchema },
+                { name: gallery_schema_1.GalleryItem.name, schema: gallery_schema_1.GalleryItemSchema },
+                { name: work_schema_1.Work.name, schema: work_schema_1.WorkSchema },
+                { name: about_leader_schema_1.AboutLeader.name, schema: about_leader_schema_1.AboutLeaderSchema },
             ]),
             audit_logs_module_1.AuditLogsModule,
             notifications_module_1.NotificationsModule,
@@ -58,6 +67,7 @@ exports.TenantsModule = TenantsModule = __decorate([
             super_admin_domains_controller_1.SuperAdminDomainsController,
             tenant_domain_controller_1.TenantDomainController,
             tenant_branding_controller_1.TenantBrandingController,
+            super_admin_website_controller_1.SuperAdminWebsiteController,
         ],
         providers: [tenants_service_1.TenantsService, custom_domains_service_1.CustomDomainsService],
         exports: [tenants_service_1.TenantsService, custom_domains_service_1.CustomDomainsService, mongoose_1.MongooseModule],

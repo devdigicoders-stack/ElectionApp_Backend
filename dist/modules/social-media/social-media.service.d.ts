@@ -118,6 +118,7 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         reason?: undefined;
         rateLimitUntil?: undefined;
     }>;
+    purgeTenantPosts(tenantId: Types.ObjectId | string, platforms?: SocialPlatform[]): Promise<number>;
     getPosts(tenant: TenantDocument, query: QuerySocialPostsDto): Promise<{
         items: (SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
             _id: Types.ObjectId;
@@ -131,6 +132,7 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         lastSyncedAt: Date | null;
         tenantSlug: string;
         configured: boolean;
+        enabled: boolean;
     }>;
     getStatusForTenantId(tenantId: string): Promise<{
         tenantId: string;

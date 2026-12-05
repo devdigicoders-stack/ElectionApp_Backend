@@ -396,6 +396,7 @@ export declare class TenantsController {
             accessTokenConfigured?: boolean;
             tokenHint?: string | null;
         };
+        websiteConfig?: Record<string, any>;
         settings: {
             registrationFields?: any[];
             areaLevels?: string[];

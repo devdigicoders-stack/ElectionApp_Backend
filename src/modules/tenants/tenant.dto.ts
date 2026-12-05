@@ -84,6 +84,10 @@ export class CreateTenantDto {
   @IsOptional()
   @IsObject()
   socialIntegration?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  websiteConfig?: Record<string, any>;
 }
 
 export class UpdateTenantDto {
@@ -154,6 +158,32 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsObject()
   socialIntegration?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  websiteConfig?: Record<string, any>;
+}
+
+export class UpdateWebsiteCmsDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsObject()
+  branding?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  websiteConfig?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  aboutLeader?: Record<string, any>;
 }
 
 export class UpdateBrandingDto {

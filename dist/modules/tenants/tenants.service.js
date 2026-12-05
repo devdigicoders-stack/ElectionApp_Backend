@@ -68,10 +68,16 @@ const plan_schema_1 = require("../plans/plan.schema");
 const audit_logs_service_1 = require("../audit-logs/audit-logs.service");
 const notifications_service_1 = require("../notifications/notifications.service");
 const system_alert_schema_1 = require("../notifications/system-alert.schema");
+const banner_schema_1 = require("../banners/banner.schema");
+const gallery_schema_1 = require("../gallery/gallery.schema");
+const work_schema_1 = require("../works/work.schema");
+const about_leader_schema_1 = require("../about-leader/about-leader.schema");
+const social_media_post_schema_1 = require("../social-media/social-media-post.schema");
 const types_1 = require("../../shared/types");
 const registration_form_types_1 = require("../registration-form/registration-form.types");
 const social_media_service_1 = require("../social-media/social-media.service");
 const social_token_crypto_1 = require("../social-media/social-token.crypto");
+const website_cms_defaults_1 = require("./website-cms.defaults");
 function saveBase64Image(base64Str, tenantSlug, prefix) {
     if (!base64Str || typeof base64Str !== 'string' || !base64Str.startsWith('data:image/')) {
         return base64Str;
@@ -140,7 +146,7 @@ function sanitizeBrandingImages(branding, slug) {
     return result;
 }
 let TenantsService = class TenantsService {
-    constructor(tenantModel, featureModel, adminUserModel, areaLevelModel, areaModel, userModel, complaintModel, volunteerModel, eventModel, pollModel, subscriptionModel, planModel, configService, auditLogsService, notificationsService, socialMediaService) {
+    constructor(tenantModel, featureModel, adminUserModel, areaLevelModel, areaModel, userModel, complaintModel, volunteerModel, eventModel, pollModel, subscriptionModel, planModel, bannerModel, galleryModel, workModel, aboutLeaderModel, configService, auditLogsService, notificationsService, socialMediaService) {
         this.tenantModel = tenantModel;
         this.featureModel = featureModel;
         this.adminUserModel = adminUserModel;
@@ -153,10 +159,34 @@ let TenantsService = class TenantsService {
         this.pollModel = pollModel;
         this.subscriptionModel = subscriptionModel;
         this.planModel = planModel;
+        this.bannerModel = bannerModel;
+        this.galleryModel = galleryModel;
+        this.workModel = workModel;
+        this.aboutLeaderModel = aboutLeaderModel;
         this.configService = configService;
         this.auditLogsService = auditLogsService;
         this.notificationsService = notificationsService;
         this.socialMediaService = socialMediaService;
+    }
+    getChangedSocialPlatforms(prev, incoming, merged) {
+        if (!incoming || typeof incoming !== 'object')
+            return [];
+        const clearAll = incoming.clearAccessToken === true || !merged.accessTokenConfigured;
+        if (clearAll) {
+            return [social_media_post_schema_1.SocialPlatform.FACEBOOK, social_media_post_schema_1.SocialPlatform.INSTAGRAM];
+        }
+        const changed = [];
+        const prevFb = String(prev?.facebookPageId || '').trim();
+        const nextFb = String(merged?.facebookPageId || '').trim();
+        if (prevFb && prevFb !== nextFb) {
+            changed.push(social_media_post_schema_1.SocialPlatform.FACEBOOK);
+        }
+        const prevIg = String(prev?.instagramBusinessId || '').trim();
+        const nextIg = String(merged?.instagramBusinessId || '').trim();
+        if (prevIg && prevIg !== nextIg) {
+            changed.push(social_media_post_schema_1.SocialPlatform.INSTAGRAM);
+        }
+        return changed;
     }
     getSocialCryptoSeed() {
         return (this.configService.get('META_TOKEN_ENCRYPTION_KEY')?.trim() ||
@@ -176,6 +206,60 @@ let TenantsService = class TenantsService {
             for (const t of tenantsWithBase64) {
                 const sanitized = sanitizeBrandingImages(t.branding || {}, t.slug);
                 await this.tenantModel.updateOne({ _id: t._id }, { $set: { branding: sanitized } });
+            }
+        }
+        catch {
+        }
+        const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+        if (isTestEnv)
+            return;
+        try {
+            const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
+                .toLowerCase()
+                .trim();
+            const allTenants = await this.tenantModel.find().lean();
+            for (const t of allTenants) {
+                const hasWebsiteConfig = t.websiteConfig &&
+                    typeof t.websiteConfig === 'object' &&
+                    Object.keys(t.websiteConfig).length > 0;
+                if (hasWebsiteConfig)
+                    continue;
+                const isDefault = String(t.slug || '').toLowerCase().trim() === defaultSlug;
+                const about = await this.aboutLeaderModel
+                    .findOne(this.getTenantScopeFilter(t._id))
+                    .lean();
+                const generatedConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+                    tenant: t,
+                    branding: t.branding || {},
+                    about,
+                    isDefaultSeedTenant: isDefault,
+                });
+                const updatePayload = {
+                    websiteConfig: generatedConfig,
+                };
+                if (isDefault) {
+                    updatePayload['branding.heroTitle'] =
+                        t.branding?.heroTitle || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroTitle;
+                    updatePayload['branding.heroHighlight'] =
+                        t.branding?.heroHighlight || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroHighlight;
+                    updatePayload['branding.heroDescription'] =
+                        t.branding?.heroDescription || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.heroDescription;
+                    updatePayload['branding.impactStats'] =
+                        t.branding?.impactStats?.length
+                            ? t.branding.impactStats
+                            : website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.impactStats;
+                    updatePayload['branding.schemes'] =
+                        t.branding?.schemes?.length
+                            ? t.branding.schemes
+                            : website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.home.schemes;
+                    updatePayload['branding.socialLinks'] = {
+                        ...(t.branding?.socialLinks || {}),
+                        ...website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.socialLinks,
+                    };
+                    updatePayload['branding.footerText'] =
+                        t.branding?.footerText || website_cms_defaults_1.DEFAULT_SEED_WEBSITE_CONFIG.identity.footerText;
+                }
+                await this.tenantModel.updateOne({ _id: t._id }, { $set: updatePayload });
             }
         }
         catch {
@@ -206,8 +290,20 @@ let TenantsService = class TenantsService {
         branding.secondaryColor = branding.secondaryColor || '#f59e0b';
         const sanitizedBranding = sanitizeBrandingImages(branding, dto.slug.toLowerCase().trim());
         const socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto.socialIntegration, null, this.getSocialCryptoSeed());
+        const cleanSlug = dto.slug.toLowerCase().trim();
+        const websiteConfig = (0, website_cms_defaults_1.mergeWebsiteConfig)((0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+            tenant: {
+                slug: cleanSlug,
+                name: finalName,
+                title: finalTitle,
+                mobileNumber: dto.mobileNumber,
+                email: dto.email,
+            },
+            branding: sanitizedBranding,
+            isDefaultSeedTenant: false,
+        }), dto.websiteConfig);
         const newTenant = new this.tenantModel({
-            slug: dto.slug.toLowerCase().trim(),
+            slug: cleanSlug,
             name: finalName,
             title: finalTitle,
             contactPerson: dto.contactPerson || null,
@@ -219,6 +315,7 @@ let TenantsService = class TenantsService {
             electionType: dto.electionType || 'other',
             customDomain: dto.customDomain || undefined,
             branding: sanitizedBranding,
+            websiteConfig,
             socialIntegration,
             settings: dto.settings || {
                 registrationFields: [
@@ -648,10 +745,27 @@ let TenantsService = class TenantsService {
             }
             updateSet.branding = sanitizeBrandingImages(mergedBranding, existing.slug);
         }
+        let changedPlatforms = [];
         if (dto.socialIntegration) {
-            updateSet.socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto.socialIntegration, existing.socialIntegration, this.getSocialCryptoSeed());
+            const nextSocial = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto.socialIntegration, existing.socialIntegration, this.getSocialCryptoSeed());
+            updateSet.socialIntegration = nextSocial;
+            changedPlatforms = this.getChangedSocialPlatforms(existing.socialIntegration, dto.socialIntegration, nextSocial);
+        }
+        if (dto.websiteConfig) {
+            const baseCfg = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+                tenant: existing.toObject ? existing.toObject() : existing,
+                branding: updateSet.branding || existing.branding,
+                isDefaultSeedTenant: existing.slug ===
+                    (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
+                        .toLowerCase()
+                        .trim(),
+            });
+            updateSet.websiteConfig = (0, website_cms_defaults_1.mergeWebsiteConfig)(baseCfg, dto.websiteConfig);
         }
         const tenant = await this.tenantModel.findByIdAndUpdate(id, { $set: updateSet }, { new: true });
+        if (changedPlatforms.length > 0 && this.socialMediaService) {
+            await this.socialMediaService.purgeTenantPosts(existing._id, changedPlatforms);
+        }
         if (tenant &&
             dto.socialIntegration &&
             this.socialMediaService &&
@@ -668,18 +782,29 @@ let TenantsService = class TenantsService {
         if (!existing)
             throw new common_1.NotFoundException('Tenant not found');
         const socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto, existing.socialIntegration, this.getSocialCryptoSeed());
+        const changedPlatforms = this.getChangedSocialPlatforms(existing.socialIntegration, dto, socialIntegration);
         const updated = await this.tenantModel.findByIdAndUpdate(id, { $set: { socialIntegration } }, { new: true });
         if (!updated)
             throw new common_1.NotFoundException('Tenant not found');
+        if (changedPlatforms.length > 0 && this.socialMediaService) {
+            await this.socialMediaService.purgeTenantPosts(updated._id, changedPlatforms);
+        }
         let syncResult = null;
         if (this.socialMediaService &&
+            updated.socialIntegration?.enabled === true &&
             updated.socialIntegration?.accessTokenConfigured &&
             (updated.socialIntegration?.facebookPageId ||
                 updated.socialIntegration?.instagramBusinessId)) {
             syncResult = await this.socialMediaService.syncTenant(updated, {
                 trigger: 'manual',
-                ignoreDisabled: true,
             });
+        }
+        else if (updated.socialIntegration?.enabled === false) {
+            syncResult = {
+                skipped: true,
+                tenantSlug: updated.slug,
+                reason: 'Social media feed disabled for this tenant.',
+            };
         }
         return {
             tenant: (0, social_token_crypto_1.sanitizeTenantDoc)(updated),
@@ -961,6 +1086,311 @@ let TenantsService = class TenantsService {
             message: `Admin user ${admin.email} deleted successfully.`,
         };
     }
+    getTenantScopeFilter(tenantId) {
+        return {
+            $or: [{ tenantId }, { tenantId: tenantId.toString() }],
+        };
+    }
+    isDefaultSeedSlug(slug) {
+        const defaultSlug = (this.configService.get('DEFAULT_TENANT_SLUG') || 'digicoders')
+            .toLowerCase()
+            .trim();
+        return slug.toLowerCase().trim() === defaultSlug;
+    }
+    async getTenantDocOrThrow(id) {
+        if (!mongoose_2.Types.ObjectId.isValid(id)) {
+            throw new common_1.BadRequestException('Invalid tenant ID');
+        }
+        const tenant = await this.tenantModel.findById(id);
+        if (!tenant)
+            throw new common_1.NotFoundException('Tenant not found');
+        return tenant;
+    }
+    async getWebsiteSnapshot(id) {
+        const tenantDoc = await this.getTenantDocOrThrow(id);
+        const tenant = (0, social_token_crypto_1.sanitizeTenantDoc)(tenantDoc);
+        const scope = this.getTenantScopeFilter(tenantDoc._id);
+        const [aboutLeader, banners, gallery, works, socialStatus] = await Promise.all([
+            this.aboutLeaderModel.findOne(scope).lean(),
+            this.bannerModel.find(scope).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+            this.galleryModel.find(scope).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+            this.workModel.find(scope).sort({ createdAt: -1 }).lean(),
+            this.socialMediaService
+                ? this.socialMediaService.getStatusForTenant(tenantDoc).catch(() => null)
+                : Promise.resolve(null),
+        ]);
+        const websiteConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+            tenant,
+            branding: tenant.branding,
+            about: aboutLeader,
+            isDefaultSeedTenant: this.isDefaultSeedSlug(tenant.slug),
+        });
+        return {
+            tenant,
+            branding: tenant.branding || {},
+            websiteConfig,
+            aboutLeader: aboutLeader || null,
+            banners: banners || [],
+            gallery: gallery || [],
+            works: works || [],
+            socialStatus,
+        };
+    }
+    async updateWebsiteCms(id, dto) {
+        const existing = await this.getTenantDocOrThrow(id);
+        const scope = this.getTenantScopeFilter(existing._id);
+        const existingAbout = await this.aboutLeaderModel.findOne(scope).lean();
+        const mergedBrandingInput = {
+            ...(existing.branding || {}),
+            ...(dto.branding || {}),
+        };
+        const wc = dto.websiteConfig || {};
+        const identity = wc.identity || {};
+        const home = wc.home || {};
+        if (identity.portalName && !mergedBrandingInput.platformName) {
+            mergedBrandingInput.platformName = identity.portalName;
+        }
+        if (identity.portalName && !mergedBrandingInput.title) {
+            mergedBrandingInput.title = identity.portalName;
+        }
+        if (identity.leaderName) {
+            mergedBrandingInput.leaderName = identity.leaderName;
+        }
+        if (identity.tagline !== undefined) {
+            mergedBrandingInput.tagline = identity.tagline;
+        }
+        if (identity.footerText !== undefined) {
+            mergedBrandingInput.footerText = identity.footerText;
+        }
+        if (home.heroTitle !== undefined) {
+            mergedBrandingInput.heroTitle = home.heroTitle;
+        }
+        if (home.heroHighlight !== undefined) {
+            mergedBrandingInput.heroHighlight = home.heroHighlight;
+        }
+        if (home.heroDescription !== undefined) {
+            mergedBrandingInput.heroDescription = home.heroDescription;
+        }
+        if (Array.isArray(home.impactStats)) {
+            mergedBrandingInput.impactStats = home.impactStats;
+        }
+        if (Array.isArray(home.schemes)) {
+            mergedBrandingInput.schemes = home.schemes;
+        }
+        if (wc.socialLinks) {
+            mergedBrandingInput.socialLinks = {
+                ...(mergedBrandingInput.socialLinks || {}),
+                ...wc.socialLinks,
+            };
+        }
+        const sanitizedBranding = sanitizeBrandingImages(mergedBrandingInput, existing.slug);
+        const baseConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+            tenant: existing.toObject ? existing.toObject() : existing,
+            branding: sanitizedBranding,
+            about: existingAbout,
+            isDefaultSeedTenant: this.isDefaultSeedSlug(existing.slug),
+        });
+        const mergedWebsiteConfig = (0, website_cms_defaults_1.mergeWebsiteConfig)(baseConfig, wc);
+        const updateSet = {
+            branding: sanitizedBranding,
+            websiteConfig: mergedWebsiteConfig,
+        };
+        if (dto.name?.trim())
+            updateSet.name = dto.name.trim();
+        if (dto.title?.trim())
+            updateSet.title = dto.title.trim();
+        await this.tenantModel.updateOne({ _id: existing._id }, { $set: updateSet });
+        if (dto.aboutLeader || wc.contact || wc.socialLinks || identity.leaderName || wc.aboutPage) {
+            const aboutInput = dto.aboutLeader || {};
+            const cleanAbout = {
+                ...(existingAbout || {}),
+                ...aboutInput,
+            };
+            delete cleanAbout._id;
+            delete cleanAbout.__v;
+            delete cleanAbout.createdAt;
+            delete cleanAbout.updatedAt;
+            delete cleanAbout.tenantId;
+            if (!cleanAbout.fullName) {
+                cleanAbout.fullName =
+                    identity.leaderName ||
+                        sanitizedBranding.leaderName ||
+                        existing.name;
+            }
+            else if (identity.leaderName && !aboutInput.fullName) {
+                cleanAbout.fullName = identity.leaderName;
+            }
+            if (identity.designation !== undefined && aboutInput.designation === undefined) {
+                cleanAbout.designation = identity.designation;
+            }
+            if (identity.party !== undefined && aboutInput.party === undefined) {
+                cleanAbout.party = identity.party;
+            }
+            if (identity.constituency !== undefined && aboutInput.constituency === undefined) {
+                cleanAbout.constituency = identity.constituency;
+            }
+            if (sanitizedBranding.leaderPhotoUrl && !aboutInput.profileImageUrl) {
+                cleanAbout.profileImageUrl = sanitizedBranding.leaderPhotoUrl;
+            }
+            if (wc.contact) {
+                cleanAbout.contactInfo = {
+                    ...(existingAbout?.contactInfo || {}),
+                    ...wc.contact,
+                };
+            }
+            if (wc.socialLinks) {
+                cleanAbout.socialLinks = {
+                    ...(existingAbout?.socialLinks || {}),
+                    ...wc.socialLinks,
+                };
+            }
+            await this.aboutLeaderModel.findOneAndUpdate(scope, { $set: { tenantId: existing._id, ...cleanAbout } }, { upsert: true, new: true });
+        }
+        return this.getWebsiteSnapshot(id);
+    }
+    async seedWebsiteDefaultsForAdmin(id) {
+        const existing = await this.getTenantDocOrThrow(id);
+        const scope = this.getTenantScopeFilter(existing._id);
+        const about = await this.aboutLeaderModel.findOne(scope).lean();
+        const seededConfig = (0, website_cms_defaults_1.buildWebsiteConfigForTenant)({
+            tenant: { ...(existing.toObject ? existing.toObject() : existing), websiteConfig: {} },
+            branding: existing.branding,
+            about,
+            isDefaultSeedTenant: true,
+        });
+        await this.tenantModel.updateOne({ _id: existing._id }, { $set: { websiteConfig: seededConfig } });
+        return this.getWebsiteSnapshot(id);
+    }
+    async getWebsiteBanners(id) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        return this.bannerModel
+            .find(this.getTenantScopeFilter(tenant._id))
+            .sort({ sortOrder: 1, createdAt: -1 })
+            .lean();
+    }
+    async createWebsiteBanner(id, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        if (!data?.imageUrl) {
+            throw new common_1.BadRequestException('Banner image is required');
+        }
+        return this.bannerModel.create({
+            ...data,
+            tenantId: tenant._id,
+            isActive: data.isActive !== false && data.isActive !== 'false',
+            sortOrder: Number(data.sortOrder || 0),
+        });
+    }
+    async updateWebsiteBanner(id, bannerId, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(bannerId) ? new mongoose_2.Types.ObjectId(bannerId) : bannerId;
+        const banner = await this.bannerModel.findOneAndUpdate({ _id: objectId, ...this.getTenantScopeFilter(tenant._id) }, { $set: data }, { new: true });
+        if (!banner)
+            throw new common_1.NotFoundException('Banner not found');
+        return banner;
+    }
+    async deleteWebsiteBanner(id, bannerId) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(bannerId) ? new mongoose_2.Types.ObjectId(bannerId) : bannerId;
+        const deleted = await this.bannerModel.findOneAndDelete({
+            _id: objectId,
+            ...this.getTenantScopeFilter(tenant._id),
+        });
+        if (!deleted)
+            throw new common_1.NotFoundException('Banner not found');
+        return { deleted: true, id: bannerId };
+    }
+    async upsertWebsiteAbout(id, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const clean = { ...(data || {}) };
+        delete clean._id;
+        delete clean.__v;
+        delete clean.createdAt;
+        delete clean.updatedAt;
+        delete clean.tenantId;
+        return this.aboutLeaderModel.findOneAndUpdate(this.getTenantScopeFilter(tenant._id), { $set: { tenantId: tenant._id, ...clean } }, { new: true, upsert: true });
+    }
+    async getWebsiteGallery(id) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        return this.galleryModel
+            .find(this.getTenantScopeFilter(tenant._id))
+            .sort({ sortOrder: 1, createdAt: -1 })
+            .lean();
+    }
+    async createWebsiteGallery(id, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        if (!data?.url || !data?.title) {
+            throw new common_1.BadRequestException('Gallery title and media URL/file are required');
+        }
+        return this.galleryModel.create({
+            ...data,
+            tenantId: tenant._id,
+            type: data.type === 'video' ? types_1.GalleryType.VIDEO : types_1.GalleryType.PHOTO,
+            isPublished: data.isPublished !== false && data.isPublished !== 'false',
+            sortOrder: Number(data.sortOrder || 0),
+        });
+    }
+    async updateWebsiteGallery(id, itemId, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(itemId) ? new mongoose_2.Types.ObjectId(itemId) : itemId;
+        const item = await this.galleryModel.findOneAndUpdate({ _id: objectId, ...this.getTenantScopeFilter(tenant._id) }, { $set: data }, { new: true });
+        if (!item)
+            throw new common_1.NotFoundException('Gallery item not found');
+        return item;
+    }
+    async deleteWebsiteGallery(id, itemId) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(itemId) ? new mongoose_2.Types.ObjectId(itemId) : itemId;
+        const deleted = await this.galleryModel.findOneAndDelete({
+            _id: objectId,
+            ...this.getTenantScopeFilter(tenant._id),
+        });
+        if (!deleted)
+            throw new common_1.NotFoundException('Gallery item not found');
+        return { deleted: true, id: itemId };
+    }
+    async getWebsiteWorks(id) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        return this.workModel
+            .find(this.getTenantScopeFilter(tenant._id))
+            .sort({ createdAt: -1 })
+            .lean();
+    }
+    async createWebsiteWork(id, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        if (!data?.title) {
+            throw new common_1.BadRequestException('Achievement / work title is required');
+        }
+        return this.workModel.create({
+            ...data,
+            tenantId: tenant._id,
+            category: data.category || 'Development',
+            images: Array.isArray(data.images)
+                ? data.images
+                : data.imageUrl
+                    ? [data.imageUrl]
+                    : [],
+            isPublished: data.isPublished !== false && data.isPublished !== 'false',
+        });
+    }
+    async updateWebsiteWork(id, workId, data) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(workId) ? new mongoose_2.Types.ObjectId(workId) : workId;
+        const item = await this.workModel.findOneAndUpdate({ _id: objectId, ...this.getTenantScopeFilter(tenant._id) }, { $set: data }, { new: true });
+        if (!item)
+            throw new common_1.NotFoundException('Work / achievement item not found');
+        return item;
+    }
+    async deleteWebsiteWork(id, workId) {
+        const tenant = await this.getTenantDocOrThrow(id);
+        const objectId = mongoose_2.Types.ObjectId.isValid(workId) ? new mongoose_2.Types.ObjectId(workId) : workId;
+        const deleted = await this.workModel.findOneAndDelete({
+            _id: objectId,
+            ...this.getTenantScopeFilter(tenant._id),
+        });
+        if (!deleted)
+            throw new common_1.NotFoundException('Work / achievement item not found');
+        return { deleted: true, id: workId };
+    }
 };
 exports.TenantsService = TenantsService;
 exports.TenantsService = TenantsService = __decorate([
@@ -977,8 +1407,16 @@ exports.TenantsService = TenantsService = __decorate([
     __param(9, (0, mongoose_1.InjectModel)(poll_schema_1.Poll.name)),
     __param(10, (0, mongoose_1.InjectModel)(subscription_schema_1.Subscription.name)),
     __param(11, (0, mongoose_1.InjectModel)(plan_schema_1.Plan.name)),
-    __param(15, (0, common_1.Optional)()),
+    __param(12, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
+    __param(13, (0, mongoose_1.InjectModel)(gallery_schema_1.GalleryItem.name)),
+    __param(14, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
+    __param(15, (0, mongoose_1.InjectModel)(about_leader_schema_1.AboutLeader.name)),
+    __param(19, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,

@@ -591,16 +591,114 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             this.syncingTenants.delete(tenantIdStr);
         }
     }
+    async purgeTenantPosts(tenantId, platforms) {
+        const objId = typeof tenantId === 'string' && mongoose_2.Types.ObjectId.isValid(tenantId)
+            ? new mongoose_2.Types.ObjectId(tenantId)
+            : tenantId;
+        const filter = {
+            $or: [{ tenantId: objId }, { tenantId: String(tenantId) }],
+        };
+        if (Array.isArray(platforms) && platforms.length > 0) {
+            filter.platform = { $in: platforms };
+        }
+        const res = await this.postModel.deleteMany(filter);
+        const stateKey = this.getStateKey(objId);
+        if (!platforms || platforms.length === 0 || platforms.length >= 2) {
+            await this.syncStateModel
+                .updateOne({ key: stateKey }, {
+                $set: {
+                    lastError: null,
+                    facebook: {
+                        lastSuccessAt: null,
+                        lastError: null,
+                        fetchedCount: 0,
+                        tokenValid: true,
+                    },
+                    instagram: {
+                        lastSuccessAt: null,
+                        lastError: null,
+                        fetchedCount: 0,
+                        tokenValid: true,
+                    },
+                },
+            })
+                .catch(() => { });
+        }
+        else {
+            const stateUpdate = {};
+            if (platforms.includes(social_media_post_schema_1.SocialPlatform.FACEBOOK)) {
+                stateUpdate.facebook = {
+                    lastSuccessAt: null,
+                    lastError: null,
+                    fetchedCount: 0,
+                    tokenValid: true,
+                };
+            }
+            if (platforms.includes(social_media_post_schema_1.SocialPlatform.INSTAGRAM)) {
+                stateUpdate.instagram = {
+                    lastSuccessAt: null,
+                    lastError: null,
+                    fetchedCount: 0,
+                    tokenValid: true,
+                };
+            }
+            if (Object.keys(stateUpdate).length > 0) {
+                await this.syncStateModel
+                    .updateOne({ key: stateKey }, { $set: stateUpdate })
+                    .catch(() => { });
+            }
+        }
+        return res?.deletedCount || 0;
+    }
     async getPosts(tenant, query) {
         const page = Math.max(1, Number(query.page || 1));
         const limit = Math.min(50, Math.max(1, Number(query.limit || 12)));
         const skip = (page - 1) * limit;
+        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+        const hasFb = Boolean(safeSocial.facebookPageId);
+        const hasIg = Boolean(safeSocial.instagramBusinessId);
+        const hasCredentials = safeSocial.accessTokenConfigured && (hasFb || hasIg);
+        if (!safeSocial.enabled || !hasCredentials) {
+            return {
+                items: [],
+                total: 0,
+                page,
+                limit,
+                hasMore: false,
+                lastSyncedAt: null,
+                tenantSlug: tenant.slug,
+                configured: false,
+                enabled: safeSocial.enabled,
+            };
+        }
+        if ((query.platform === 'facebook' && !hasFb) ||
+            (query.platform === 'instagram' && !hasIg)) {
+            return {
+                items: [],
+                total: 0,
+                page,
+                limit,
+                hasMore: false,
+                lastSyncedAt: null,
+                tenantSlug: tenant.slug,
+                configured: false,
+                enabled: safeSocial.enabled,
+            };
+        }
+        const activePlatforms = [];
+        if (hasFb)
+            activePlatforms.push(social_media_post_schema_1.SocialPlatform.FACEBOOK);
+        if (hasIg)
+            activePlatforms.push(social_media_post_schema_1.SocialPlatform.INSTAGRAM);
         const filter = {
             tenantId: tenant._id,
             isActive: true,
         };
         if (query.platform === 'facebook' || query.platform === 'instagram') {
             filter.platform = query.platform;
+        }
+        else if (activePlatforms.length > 0 && activePlatforms.length < 2) {
+            filter.platform = { $in: activePlatforms };
         }
         const stateKey = this.getStateKey(tenant._id);
         const [items, total, syncState] = await Promise.all([
@@ -614,7 +712,6 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             this.postModel.countDocuments(filter),
             this.syncStateModel.findOne({ key: stateKey }).lean(),
         ]);
-        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
         return {
             items,
             total,
@@ -623,8 +720,8 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             hasMore: skip + items.length < total,
             lastSyncedAt: syncState?.lastSyncSuccessAt || null,
             tenantSlug: tenant.slug,
-            configured: safeSocial.accessTokenConfigured &&
-                Boolean(safeSocial.facebookPageId || safeSocial.instagramBusinessId),
+            configured: true,
+            enabled: true,
         };
     }
     async getStatusForTenantId(tenantId) {

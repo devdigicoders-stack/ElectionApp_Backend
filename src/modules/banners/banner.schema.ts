@@ -11,6 +11,9 @@ export class Banner {
   @Prop({ default: null })
   title?: string;
 
+  @Prop({ default: null })
+  subtitle?: string;
+
   @Prop({ required: true })
   imageUrl: string;
 

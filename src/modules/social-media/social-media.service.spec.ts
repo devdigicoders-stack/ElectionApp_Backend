@@ -33,6 +33,7 @@ describe('SocialMediaService (Multi-Tenant)', () => {
       bulkWrite: vi.fn().mockResolvedValue({ ok: 1 }),
       find: vi.fn().mockReturnValue(findChain),
       countDocuments: vi.fn().mockResolvedValue(0),
+      deleteMany: vi.fn().mockResolvedValue({ deletedCount: 2 }),
     };
 
     mockSyncStateModel = {
@@ -40,6 +41,7 @@ describe('SocialMediaService (Multi-Tenant)', () => {
         lean: vi.fn().mockResolvedValue(null),
       }),
       findOneAndUpdate: vi.fn().mockResolvedValue({}),
+      updateOne: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
     };
 
     sampleTenant = {
@@ -264,5 +266,37 @@ describe('SocialMediaService (Multi-Tenant)', () => {
     expect(JSON.stringify(status)).not.toContain(
       sampleTenant.socialIntegration.metaAccessTokenEncrypted,
     );
+  });
+
+  it('returns empty feed when social integration is disabled or removed and purges stale posts on update', async () => {
+    const disabledTenant = {
+      ...sampleTenant,
+      socialIntegration: buildSocialIntegrationPayload(
+        { enabled: false },
+        sampleTenant.socialIntegration,
+        cryptoSeed,
+      ),
+    };
+    const disabledRes = await service.getPosts(disabledTenant, {
+      platform: 'all',
+      page: 1,
+      limit: 6,
+    });
+    expect(disabledRes.items).toEqual([]);
+    expect(disabledRes.configured).toBe(false);
+    expect(disabledRes.enabled).toBe(false);
+    expect(mockPostModel.find).not.toHaveBeenCalled();
+
+    const deleted = await service.purgeTenantPosts(sampleTenant._id, [
+      SocialPlatform.FACEBOOK,
+    ]);
+    expect(deleted).toBe(2);
+    expect(mockPostModel.deleteMany).toHaveBeenCalledWith({
+      $or: [
+        { tenantId: sampleTenant._id },
+        { tenantId: sampleTenant._id.toString() },
+      ],
+      platform: { $in: [SocialPlatform.FACEBOOK] },
+    });
   });
 });

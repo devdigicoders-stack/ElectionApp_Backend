@@ -811,10 +811,120 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async purgeTenantPosts(
+    tenantId: Types.ObjectId | string,
+    platforms?: SocialPlatform[],
+  ): Promise<number> {
+    const objId =
+      typeof tenantId === 'string' && Types.ObjectId.isValid(tenantId)
+        ? new Types.ObjectId(tenantId)
+        : tenantId;
+    const filter: Record<string, any> = {
+      $or: [{ tenantId: objId }, { tenantId: String(tenantId) }],
+    };
+    if (Array.isArray(platforms) && platforms.length > 0) {
+      filter.platform = { $in: platforms };
+    }
+    const res = await this.postModel.deleteMany(filter as any);
+
+    const stateKey = this.getStateKey(objId as Types.ObjectId);
+    if (!platforms || platforms.length === 0 || platforms.length >= 2) {
+      await this.syncStateModel
+        .updateOne(
+          { key: stateKey },
+          {
+            $set: {
+              lastError: null,
+              facebook: {
+                lastSuccessAt: null,
+                lastError: null,
+                fetchedCount: 0,
+                tokenValid: true,
+              },
+              instagram: {
+                lastSuccessAt: null,
+                lastError: null,
+                fetchedCount: 0,
+                tokenValid: true,
+              },
+            },
+          },
+        )
+        .catch(() => {});
+    } else {
+      const stateUpdate: Record<string, any> = {};
+      if (platforms.includes(SocialPlatform.FACEBOOK)) {
+        stateUpdate.facebook = {
+          lastSuccessAt: null,
+          lastError: null,
+          fetchedCount: 0,
+          tokenValid: true,
+        };
+      }
+      if (platforms.includes(SocialPlatform.INSTAGRAM)) {
+        stateUpdate.instagram = {
+          lastSuccessAt: null,
+          lastError: null,
+          fetchedCount: 0,
+          tokenValid: true,
+        };
+      }
+      if (Object.keys(stateUpdate).length > 0) {
+        await this.syncStateModel
+          .updateOne({ key: stateKey }, { $set: stateUpdate })
+          .catch(() => {});
+      }
+    }
+
+    return res?.deletedCount || 0;
+  }
+
   async getPosts(tenant: TenantDocument, query: QuerySocialPostsDto) {
     const page = Math.max(1, Number(query.page || 1));
     const limit = Math.min(50, Math.max(1, Number(query.limit || 12)));
     const skip = (page - 1) * limit;
+
+    const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
+    const hasFb = Boolean(safeSocial.facebookPageId);
+    const hasIg = Boolean(safeSocial.instagramBusinessId);
+    const hasCredentials =
+      safeSocial.accessTokenConfigured && (hasFb || hasIg);
+
+    // If disabled or unconfigured for this tenant, NEVER serve stale cached posts.
+    if (!safeSocial.enabled || !hasCredentials) {
+      return {
+        items: [],
+        total: 0,
+        page,
+        limit,
+        hasMore: false,
+        lastSyncedAt: null,
+        tenantSlug: tenant.slug,
+        configured: false,
+        enabled: safeSocial.enabled,
+      };
+    }
+
+    if (
+      (query.platform === 'facebook' && !hasFb) ||
+      (query.platform === 'instagram' && !hasIg)
+    ) {
+      return {
+        items: [],
+        total: 0,
+        page,
+        limit,
+        hasMore: false,
+        lastSyncedAt: null,
+        tenantSlug: tenant.slug,
+        configured: false,
+        enabled: safeSocial.enabled,
+      };
+    }
+
+    const activePlatforms: SocialPlatform[] = [];
+    if (hasFb) activePlatforms.push(SocialPlatform.FACEBOOK);
+    if (hasIg) activePlatforms.push(SocialPlatform.INSTAGRAM);
 
     const filter: Record<string, unknown> = {
       tenantId: tenant._id,
@@ -822,6 +932,8 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     };
     if (query.platform === 'facebook' || query.platform === 'instagram') {
       filter.platform = query.platform;
+    } else if (activePlatforms.length > 0 && activePlatforms.length < 2) {
+      filter.platform = { $in: activePlatforms };
     }
 
     const stateKey = this.getStateKey(tenant._id);
@@ -837,8 +949,6 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       this.syncStateModel.findOne({ key: stateKey }).lean(),
     ]);
 
-    const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
-
     return {
       items,
       total,
@@ -847,9 +957,8 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       hasMore: skip + items.length < total,
       lastSyncedAt: syncState?.lastSyncSuccessAt || null,
       tenantSlug: tenant.slug,
-      configured:
-        safeSocial.accessTokenConfigured &&
-        Boolean(safeSocial.facebookPageId || safeSocial.instagramBusinessId),
+      configured: true,
+      enabled: true,
     };
   }
 

@@ -93,6 +93,7 @@ export declare class Tenant {
         accessTokenConfigured?: boolean;
         tokenHint?: string | null;
     };
+    websiteConfig?: Record<string, any>;
     settings: {
         registrationFields?: any[];
         areaLevels?: string[];
@@ -339,6 +340,15 @@ export declare const TenantSchema: import("mongoose").Schema<Tenant, import("mon
         accessTokenConfigured?: boolean;
         tokenHint?: string | null;
     } | undefined, Tenant, Document<unknown, {}, Tenant, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    websiteConfig?: import("mongoose").SchemaDefinitionProperty<Record<string, any> | undefined, Tenant, Document<unknown, {}, Tenant, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
         _id: Types.ObjectId;

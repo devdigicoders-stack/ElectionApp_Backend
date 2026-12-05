@@ -5,6 +5,7 @@ import { TenantsController } from './tenants.controller';
 import { SuperAdminDomainsController } from './super-admin-domains.controller';
 import { TenantDomainController } from './tenant-domain.controller';
 import { TenantBrandingController } from './tenant-branding.controller';
+import { SuperAdminWebsiteController } from './super-admin-website.controller';
 import { CustomDomainsService } from './custom-domains.service';
 import { Tenant, TenantSchema } from './tenant.schema';
 import { TenantFeature, TenantFeatureSchema } from '../features/tenant-feature.schema';
@@ -17,6 +18,10 @@ import { Event, EventSchema } from '../events/event.schema';
 import { Poll, PollSchema } from '../polls/poll.schema';
 import { Subscription, SubscriptionSchema } from '../subscriptions/subscription.schema';
 import { Plan, PlanSchema } from '../plans/plan.schema';
+import { Banner, BannerSchema } from '../banners/banner.schema';
+import { GalleryItem, GalleryItemSchema } from '../gallery/gallery.schema';
+import { Work, WorkSchema } from '../works/work.schema';
+import { AboutLeader, AboutLeaderSchema } from '../about-leader/about-leader.schema';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SocialMediaModule } from '../social-media/social-media.module';
@@ -36,6 +41,10 @@ import { SocialMediaModule } from '../social-media/social-media.module';
       { name: Poll.name, schema: PollSchema },
       { name: Subscription.name, schema: SubscriptionSchema },
       { name: Plan.name, schema: PlanSchema },
+      { name: Banner.name, schema: BannerSchema },
+      { name: GalleryItem.name, schema: GalleryItemSchema },
+      { name: Work.name, schema: WorkSchema },
+      { name: AboutLeader.name, schema: AboutLeaderSchema },
     ]),
     AuditLogsModule,
     NotificationsModule,
@@ -46,6 +55,7 @@ import { SocialMediaModule } from '../social-media/social-media.module';
     SuperAdminDomainsController,
     TenantDomainController,
     TenantBrandingController,
+    SuperAdminWebsiteController,
   ],
   providers: [TenantsService, CustomDomainsService],
   exports: [TenantsService, CustomDomainsService, MongooseModule],

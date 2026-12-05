@@ -17,6 +17,7 @@ export declare class SocialMediaController {
         lastSyncedAt: Date | null;
         tenantSlug: string;
         configured: boolean;
+        enabled: boolean;
     }>;
     getStatus(req: TenantRequest): Promise<{
         tenantId: string;

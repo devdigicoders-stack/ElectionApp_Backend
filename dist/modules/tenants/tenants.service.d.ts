@@ -14,7 +14,11 @@ import { Subscription, SubscriptionDocument } from '../subscriptions/subscriptio
 import { Plan, PlanDocument } from '../plans/plan.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, UpdateSocialIntegrationDto, OnboardFullTenantDto } from './tenant.dto';
+import { Banner, BannerDocument } from '../banners/banner.schema';
+import { GalleryItem, GalleryItemDocument } from '../gallery/gallery.schema';
+import { Work, WorkDocument } from '../works/work.schema';
+import { AboutLeader, AboutLeaderDocument } from '../about-leader/about-leader.schema';
+import { UpdateWebsiteCmsDto, CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, UpdateSocialIntegrationDto, OnboardFullTenantDto } from './tenant.dto';
 import { FeatureKey, UserRole, TenantStatus } from '../../shared/types';
 import { SocialMediaService } from '../social-media/social-media.service';
 export declare class TenantsService implements OnModuleInit {
@@ -30,11 +34,16 @@ export declare class TenantsService implements OnModuleInit {
     private pollModel;
     private subscriptionModel;
     private planModel;
+    private bannerModel;
+    private galleryModel;
+    private workModel;
+    private aboutLeaderModel;
     private configService;
     private auditLogsService;
     private notificationsService;
     private socialMediaService?;
-    constructor(tenantModel: Model<TenantDocument>, featureModel: Model<TenantFeatureDocument>, adminUserModel: Model<AdminUserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, userModel: Model<UserDocument>, complaintModel: Model<ComplaintDocument>, volunteerModel: Model<VolunteerDocument>, eventModel: Model<EventDocument>, pollModel: Model<PollDocument>, subscriptionModel: Model<SubscriptionDocument>, planModel: Model<PlanDocument>, configService: ConfigService, auditLogsService: AuditLogsService, notificationsService: NotificationsService, socialMediaService?: SocialMediaService | undefined);
+    constructor(tenantModel: Model<TenantDocument>, featureModel: Model<TenantFeatureDocument>, adminUserModel: Model<AdminUserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, userModel: Model<UserDocument>, complaintModel: Model<ComplaintDocument>, volunteerModel: Model<VolunteerDocument>, eventModel: Model<EventDocument>, pollModel: Model<PollDocument>, subscriptionModel: Model<SubscriptionDocument>, planModel: Model<PlanDocument>, bannerModel: Model<BannerDocument>, galleryModel: Model<GalleryItemDocument>, workModel: Model<WorkDocument>, aboutLeaderModel: Model<AboutLeaderDocument>, configService: ConfigService, auditLogsService: AuditLogsService, notificationsService: NotificationsService, socialMediaService?: SocialMediaService | undefined);
+    private getChangedSocialPlatforms;
     private getSocialCryptoSeed;
     onModuleInit(): Promise<void>;
     create(dto: CreateTenantDto): Promise<TenantDocument>;
@@ -432,6 +441,7 @@ export declare class TenantsService implements OnModuleInit {
             accessTokenConfigured?: boolean;
             tokenHint?: string | null;
         };
+        websiteConfig?: Record<string, any>;
         settings: {
             registrationFields?: any[];
             areaLevels?: string[];
@@ -574,5 +584,393 @@ export declare class TenantsService implements OnModuleInit {
     }>;
     deleteAdminUser(tenantId: string, adminUserId: string): Promise<{
         message: string;
+    }>;
+    private getTenantScopeFilter;
+    private isDefaultSeedSlug;
+    private getTenantDocOrThrow;
+    getWebsiteSnapshot(id: string): Promise<{
+        tenant: TenantDocument;
+        branding: {
+            platformName?: string;
+            title?: string;
+            logoUrl?: string;
+            logo?: string;
+            faviconUrl?: string;
+            pwaIconUrl?: string;
+            leaderPhotoUrl?: string;
+            loginBgUrl?: string;
+            splashScreenUrl?: string;
+            splashScreens?: Array<{
+                title?: string;
+                subtitle?: string;
+                mediaType?: "image" | "video";
+                mediaUrl: string;
+                order?: number;
+            }>;
+            primaryColor?: string;
+            secondaryColor?: string;
+            accentColor?: string;
+            leaderName?: string;
+            tagline?: string;
+            footerText?: string;
+            privacyPolicyUrl?: string;
+            termsUrl?: string;
+            privacyPolicyContent?: string;
+            termsContent?: string;
+            socialLinks?: Record<string, string>;
+            heroTitle?: string;
+            heroHighlight?: string;
+            heroDescription?: string;
+            impactStats?: Array<{
+                label: string;
+                value: number;
+                prefix?: string;
+                suffix?: string;
+            }>;
+            schemes?: Array<{
+                id?: string;
+                title: string;
+                category?: string;
+                status?: string;
+                imageUrl?: string;
+                summary: string;
+                benefitsAndFees?: string;
+                officialUrl?: string;
+                eligibility?: string[];
+                documents?: string[];
+                process?: string[];
+            }>;
+        };
+        websiteConfig: import("./website-cms.defaults").WebsiteConfigData;
+        aboutLeader: (AboutLeader & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        }) | null;
+        banners: (Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        gallery: (GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        works: (Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        socialStatus: {
+            tenantId: string;
+            tenantSlug: string;
+            configured: {
+                enabled: boolean;
+                graphVersion: string;
+                facebookPageId: string;
+                instagramBusinessId: string;
+                facebookPageConfigured: boolean;
+                instagramAccountConfigured: boolean;
+                accessTokenConfigured: boolean;
+                tokenHint: string | null;
+            };
+            syncIntervalMs: number;
+            isSyncing: boolean;
+            rateLimitUntil: Date | null;
+            counts: {
+                total: number;
+                facebook: number;
+                instagram: number;
+            };
+            lastSyncStartedAt: Date | null;
+            lastSyncCompletedAt: Date | null;
+            lastSyncSuccessAt: Date | null;
+            lastError: string | null;
+            facebook: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+            instagram: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+        } | null;
+    }>;
+    updateWebsiteCms(id: string, dto: UpdateWebsiteCmsDto): Promise<{
+        tenant: TenantDocument;
+        branding: {
+            platformName?: string;
+            title?: string;
+            logoUrl?: string;
+            logo?: string;
+            faviconUrl?: string;
+            pwaIconUrl?: string;
+            leaderPhotoUrl?: string;
+            loginBgUrl?: string;
+            splashScreenUrl?: string;
+            splashScreens?: Array<{
+                title?: string;
+                subtitle?: string;
+                mediaType?: "image" | "video";
+                mediaUrl: string;
+                order?: number;
+            }>;
+            primaryColor?: string;
+            secondaryColor?: string;
+            accentColor?: string;
+            leaderName?: string;
+            tagline?: string;
+            footerText?: string;
+            privacyPolicyUrl?: string;
+            termsUrl?: string;
+            privacyPolicyContent?: string;
+            termsContent?: string;
+            socialLinks?: Record<string, string>;
+            heroTitle?: string;
+            heroHighlight?: string;
+            heroDescription?: string;
+            impactStats?: Array<{
+                label: string;
+                value: number;
+                prefix?: string;
+                suffix?: string;
+            }>;
+            schemes?: Array<{
+                id?: string;
+                title: string;
+                category?: string;
+                status?: string;
+                imageUrl?: string;
+                summary: string;
+                benefitsAndFees?: string;
+                officialUrl?: string;
+                eligibility?: string[];
+                documents?: string[];
+                process?: string[];
+            }>;
+        };
+        websiteConfig: import("./website-cms.defaults").WebsiteConfigData;
+        aboutLeader: (AboutLeader & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        }) | null;
+        banners: (Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        gallery: (GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        works: (Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        socialStatus: {
+            tenantId: string;
+            tenantSlug: string;
+            configured: {
+                enabled: boolean;
+                graphVersion: string;
+                facebookPageId: string;
+                instagramBusinessId: string;
+                facebookPageConfigured: boolean;
+                instagramAccountConfigured: boolean;
+                accessTokenConfigured: boolean;
+                tokenHint: string | null;
+            };
+            syncIntervalMs: number;
+            isSyncing: boolean;
+            rateLimitUntil: Date | null;
+            counts: {
+                total: number;
+                facebook: number;
+                instagram: number;
+            };
+            lastSyncStartedAt: Date | null;
+            lastSyncCompletedAt: Date | null;
+            lastSyncSuccessAt: Date | null;
+            lastError: string | null;
+            facebook: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+            instagram: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+        } | null;
+    }>;
+    seedWebsiteDefaultsForAdmin(id: string): Promise<{
+        tenant: TenantDocument;
+        branding: {
+            platformName?: string;
+            title?: string;
+            logoUrl?: string;
+            logo?: string;
+            faviconUrl?: string;
+            pwaIconUrl?: string;
+            leaderPhotoUrl?: string;
+            loginBgUrl?: string;
+            splashScreenUrl?: string;
+            splashScreens?: Array<{
+                title?: string;
+                subtitle?: string;
+                mediaType?: "image" | "video";
+                mediaUrl: string;
+                order?: number;
+            }>;
+            primaryColor?: string;
+            secondaryColor?: string;
+            accentColor?: string;
+            leaderName?: string;
+            tagline?: string;
+            footerText?: string;
+            privacyPolicyUrl?: string;
+            termsUrl?: string;
+            privacyPolicyContent?: string;
+            termsContent?: string;
+            socialLinks?: Record<string, string>;
+            heroTitle?: string;
+            heroHighlight?: string;
+            heroDescription?: string;
+            impactStats?: Array<{
+                label: string;
+                value: number;
+                prefix?: string;
+                suffix?: string;
+            }>;
+            schemes?: Array<{
+                id?: string;
+                title: string;
+                category?: string;
+                status?: string;
+                imageUrl?: string;
+                summary: string;
+                benefitsAndFees?: string;
+                officialUrl?: string;
+                eligibility?: string[];
+                documents?: string[];
+                process?: string[];
+            }>;
+        };
+        websiteConfig: import("./website-cms.defaults").WebsiteConfigData;
+        aboutLeader: (AboutLeader & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        }) | null;
+        banners: (Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        gallery: (GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        works: (Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        socialStatus: {
+            tenantId: string;
+            tenantSlug: string;
+            configured: {
+                enabled: boolean;
+                graphVersion: string;
+                facebookPageId: string;
+                instagramBusinessId: string;
+                facebookPageConfigured: boolean;
+                instagramAccountConfigured: boolean;
+                accessTokenConfigured: boolean;
+                tokenHint: string | null;
+            };
+            syncIntervalMs: number;
+            isSyncing: boolean;
+            rateLimitUntil: Date | null;
+            counts: {
+                total: number;
+                facebook: number;
+                instagram: number;
+            };
+            lastSyncStartedAt: Date | null;
+            lastSyncCompletedAt: Date | null;
+            lastSyncSuccessAt: Date | null;
+            lastError: string | null;
+            facebook: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+            instagram: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+        } | null;
+    }>;
+    getWebsiteBanners(id: string): Promise<(Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
+    createWebsiteBanner(id: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, BannerDocument, {}, import("mongoose").DefaultSchemaOptions> & Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    updateWebsiteBanner(id: string, bannerId: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, BannerDocument, {}, import("mongoose").DefaultSchemaOptions> & Banner & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    deleteWebsiteBanner(id: string, bannerId: string): Promise<{
+        deleted: boolean;
+        id: string;
+    }>;
+    upsertWebsiteAbout(id: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, AboutLeaderDocument, {}, import("mongoose").DefaultSchemaOptions> & AboutLeader & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    getWebsiteGallery(id: string): Promise<(GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
+    createWebsiteGallery(id: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, GalleryItemDocument, {}, import("mongoose").DefaultSchemaOptions> & GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    updateWebsiteGallery(id: string, itemId: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, GalleryItemDocument, {}, import("mongoose").DefaultSchemaOptions> & GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    deleteWebsiteGallery(id: string, itemId: string): Promise<{
+        deleted: boolean;
+        id: string;
+    }>;
+    getWebsiteWorks(id: string): Promise<(Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
+    createWebsiteWork(id: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    updateWebsiteWork(id: string, workId: string, data: Record<string, any>): Promise<import("mongoose").Document<unknown, {}, WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    deleteWebsiteWork(id: string, workId: string): Promise<{
+        deleted: boolean;
+        id: string;
     }>;
 }

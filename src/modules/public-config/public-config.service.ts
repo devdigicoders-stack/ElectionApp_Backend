@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { TenantFeature, TenantFeatureDocument } from '../features/tenant-feature.schema';
 import { AreaLevel, AreaLevelDocument } from '../areas/area.schema';
+import { Banner, BannerDocument } from '../banners/banner.schema';
+import { GalleryItem, GalleryItemDocument } from '../gallery/gallery.schema';
+import { Work, WorkDocument } from '../works/work.schema';
+import { AboutLeader, AboutLeaderDocument } from '../about-leader/about-leader.schema';
+import { buildWebsiteConfigForTenant } from '../tenants/website-cms.defaults';
 
 import { sanitizeSocialIntegration } from '../social-media/social-token.crypto';
 
@@ -12,13 +18,30 @@ export class PublicConfigService {
   constructor(
     @InjectModel(TenantFeature.name) private featureModel: Model<TenantFeatureDocument>,
     @InjectModel(AreaLevel.name) private areaLevelModel: Model<AreaLevelDocument>,
+    @InjectModel(Banner.name) private bannerModel: Model<BannerDocument>,
+    @InjectModel(GalleryItem.name) private galleryModel: Model<GalleryItemDocument>,
+    @InjectModel(Work.name) private workModel: Model<WorkDocument>,
+    @InjectModel(AboutLeader.name) private aboutLeaderModel: Model<AboutLeaderDocument>,
+    private readonly configService: ConfigService,
   ) {}
 
   async getConfig(tenant: TenantDocument) {
-    const [features, areaLevels] = await Promise.all([
-      this.featureModel.find({ tenantId: tenant._id, isEnabled: true }).select('featureKey config'),
-      this.areaLevelModel.find({ tenantId: tenant._id }).sort({ levelOrder: 1 }).select('levelOrder name isRequired'),
-    ]);
+    const scope = {
+      $or: [
+        { tenantId: tenant._id },
+        { tenantId: tenant._id?.toString() as any },
+      ],
+    };
+
+    const [features, areaLevels, aboutLeader, banners, gallery, works] =
+      await Promise.all([
+        this.featureModel.find({ tenantId: tenant._id, isEnabled: true }).select('featureKey config'),
+        this.areaLevelModel.find({ tenantId: tenant._id }).sort({ levelOrder: 1 }).select('levelOrder name isRequired'),
+        this.aboutLeaderModel.findOne(scope).select('-__v').lean(),
+        this.bannerModel.find({ ...scope, isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
+        this.galleryModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
+        this.workModel.find({ ...scope, isPublished: true }).sort({ createdAt: -1 }).select('-__v').lean(),
+      ]);
 
     const rawBranding = tenant.branding || {};
     const branding: Record<string, any> = { ...rawBranding };
@@ -40,6 +63,18 @@ export class PublicConfigService {
     };
 
     const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
+    const defaultSlug = (
+      this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
+    )
+      .toLowerCase()
+      .trim();
+
+    const websiteConfig = buildWebsiteConfigForTenant({
+      tenant: tenant.toObject ? tenant.toObject() : (tenant as any),
+      branding: normalizedBranding,
+      about: aboutLeader,
+      isDefaultSeedTenant: tenant.slug?.toLowerCase().trim() === defaultSlug,
+    });
 
     return {
       tenant: {
@@ -51,6 +86,11 @@ export class PublicConfigService {
         customDomain: tenant.customDomain || null,
       },
       branding: normalizedBranding,
+      websiteConfig,
+      aboutLeader: aboutLeader || null,
+      banners,
+      gallery,
+      works,
       socialIntegration: {
         enabled: safeSocial.enabled,
         accessTokenConfigured: safeSocial.accessTokenConfigured,

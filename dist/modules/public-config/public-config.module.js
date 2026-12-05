@@ -13,6 +13,10 @@ const public_config_service_1 = require("./public-config.service");
 const public_config_controller_1 = require("./public-config.controller");
 const tenant_feature_schema_1 = require("../features/tenant-feature.schema");
 const area_schema_1 = require("../areas/area.schema");
+const banner_schema_1 = require("../banners/banner.schema");
+const gallery_schema_1 = require("../gallery/gallery.schema");
+const work_schema_1 = require("../works/work.schema");
+const about_leader_schema_1 = require("../about-leader/about-leader.schema");
 let PublicConfigModule = class PublicConfigModule {
 };
 exports.PublicConfigModule = PublicConfigModule;
@@ -22,6 +26,10 @@ exports.PublicConfigModule = PublicConfigModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: tenant_feature_schema_1.TenantFeature.name, schema: tenant_feature_schema_1.TenantFeatureSchema },
                 { name: area_schema_1.AreaLevel.name, schema: area_schema_1.AreaLevelSchema },
+                { name: banner_schema_1.Banner.name, schema: banner_schema_1.BannerSchema },
+                { name: gallery_schema_1.GalleryItem.name, schema: gallery_schema_1.GalleryItemSchema },
+                { name: work_schema_1.Work.name, schema: work_schema_1.WorkSchema },
+                { name: about_leader_schema_1.AboutLeader.name, schema: about_leader_schema_1.AboutLeaderSchema },
             ]),
         ],
         controllers: [public_config_controller_1.PublicConfigController],
