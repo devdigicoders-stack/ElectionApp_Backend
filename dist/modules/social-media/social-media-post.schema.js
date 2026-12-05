@@ -1,0 +1,102 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SocialMediaPostSchema = exports.SocialMediaPost = exports.SocialMediaType = exports.SocialPlatform = void 0;
+const mongoose_1 = require("@nestjs/mongoose");
+var SocialPlatform;
+(function (SocialPlatform) {
+    SocialPlatform["FACEBOOK"] = "facebook";
+    SocialPlatform["INSTAGRAM"] = "instagram";
+})(SocialPlatform || (exports.SocialPlatform = SocialPlatform = {}));
+var SocialMediaType;
+(function (SocialMediaType) {
+    SocialMediaType["IMAGE"] = "IMAGE";
+    SocialMediaType["VIDEO"] = "VIDEO";
+    SocialMediaType["REEL"] = "REEL";
+    SocialMediaType["CAROUSEL_ALBUM"] = "CAROUSEL_ALBUM";
+    SocialMediaType["LINK"] = "LINK";
+    SocialMediaType["TEXT"] = "TEXT";
+})(SocialMediaType || (exports.SocialMediaType = SocialMediaType = {}));
+let SocialMediaPost = class SocialMediaPost {
+};
+exports.SocialMediaPost = SocialMediaPost;
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: String,
+        required: true,
+        enum: Object.values(SocialPlatform),
+        index: true,
+    }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "platform", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, required: true }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "originalPostId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: String,
+        required: true,
+        enum: Object.values(SocialMediaType),
+        default: SocialMediaType.TEXT,
+    }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "mediaType", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "caption", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: null }),
+    __metadata("design:type", Object)
+], SocialMediaPost.prototype, "mediaUrl", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: null }),
+    __metadata("design:type", Object)
+], SocialMediaPost.prototype, "thumbnailUrl", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: [
+            {
+                id: { type: String, required: true },
+                mediaType: { type: String, enum: ['IMAGE', 'VIDEO'], required: true },
+                mediaUrl: { type: String, required: true },
+                thumbnailUrl: { type: String, default: null },
+            },
+        ],
+        default: [],
+    }),
+    __metadata("design:type", Array)
+], SocialMediaPost.prototype, "carouselItems", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, required: true }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "permalink", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date, required: true, index: true }),
+    __metadata("design:type", Date)
+], SocialMediaPost.prototype, "publishedAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date, required: true }),
+    __metadata("design:type", Date)
+], SocialMediaPost.prototype, "lastSyncedAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: true, index: true }),
+    __metadata("design:type", Boolean)
+], SocialMediaPost.prototype, "isActive", void 0);
+exports.SocialMediaPost = SocialMediaPost = __decorate([
+    (0, mongoose_1.Schema)({ timestamps: true, collection: 'social_media_posts' })
+], SocialMediaPost);
+exports.SocialMediaPostSchema = mongoose_1.SchemaFactory.createForClass(SocialMediaPost);
+exports.SocialMediaPostSchema.index({ platform: 1, originalPostId: 1 }, { unique: true });
+exports.SocialMediaPostSchema.index({ isActive: 1, platform: 1, publishedAt: -1 });
+exports.SocialMediaPostSchema.index({ isActive: 1, publishedAt: -1 });
+//# sourceMappingURL=social-media-post.schema.js.map
