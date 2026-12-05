@@ -1,17 +1,18 @@
-import { Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { SocialMediaService } from './social-media.service';
 import { QuerySocialPostsDto } from './social-media.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
 import { UserRole } from '../../shared/types';
+import { TenantRequest } from '../../common/middleware/tenant.middleware';
 
 @Controller('api/social-media')
 export class SocialMediaController {
   constructor(private readonly socialMediaService: SocialMediaService) {}
 
   @Get('posts')
-  getPosts(@Query() query: QuerySocialPostsDto) {
-    return this.socialMediaService.getPosts(query);
+  getPosts(@Req() req: TenantRequest, @Query() query: QuerySocialPostsDto) {
+    return this.socialMediaService.getPosts(req.tenant, query);
   }
 
   @Get('status')
@@ -22,8 +23,8 @@ export class SocialMediaController {
     UserRole.ADMIN,
     UserRole.CONTENT_MANAGER,
   )
-  getStatus() {
-    return this.socialMediaService.getStatus();
+  getStatus(@Req() req: TenantRequest) {
+    return this.socialMediaService.getStatusForTenant(req.tenant);
   }
 
   @Post('sync')
@@ -34,7 +35,10 @@ export class SocialMediaController {
     UserRole.ADMIN,
     UserRole.CONTENT_MANAGER,
   )
-  triggerSync() {
-    return this.socialMediaService.syncAll({ trigger: 'manual' });
+  triggerSync(@Req() req: TenantRequest) {
+    return this.socialMediaService.syncTenant(req.tenant, {
+      trigger: 'manual',
+      ignoreDisabled: true,
+    });
   }
 }

@@ -1,9 +1,10 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { SocialCarouselItem, SocialMediaPost, SocialMediaPostDocument, SocialMediaType, SocialPlatform } from './social-media-post.schema';
 import { PlatformSyncMetrics, SocialSyncStateDocument } from './social-sync-state.schema';
 import { QuerySocialPostsDto } from './social-media.dto';
+import { TenantDocument } from '../tenants/tenant.schema';
 interface NormalizedSocialPost {
     platform: SocialPlatform;
     originalPostId: string;
@@ -18,19 +19,20 @@ interface NormalizedSocialPost {
 export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     private readonly postModel;
     private readonly syncStateModel;
+    private readonly tenantModel;
     private readonly configService;
     private readonly logger;
     private syncTimer;
-    private isSyncing;
-    private rateLimitUntil;
-    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, configService: ConfigService);
+    private readonly syncingTenants;
+    private readonly lastTickByTenant;
+    private readonly rateLimitUntilByTenant;
+    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, configService: ConfigService);
     onModuleInit(): void;
     onModuleDestroy(): void;
-    private getGraphVersion;
-    private getFacebookPageId;
-    private getInstagramBusinessId;
-    private getAccessToken;
-    private getSyncIntervalMs;
+    private getCryptoSeed;
+    private getDefaultGraphVersion;
+    private getDefaultSyncIntervalMs;
+    private bootstrapAndStartScheduler;
     sanitizeErrorMessage(input: unknown): string;
     private fetchGraphPage;
     normalizeFacebookPost(raw: any): NormalizedSocialPost | null;
@@ -38,12 +40,19 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private fetchFacebookPosts;
     private fetchInstagramPosts;
     private upsertPosts;
-    syncAll(options?: {
+    private getStateKey;
+    syncAllDueTenants(options?: {
         trigger?: 'startup' | 'interval' | 'manual';
+    }): Promise<any[]>;
+    syncTenantById(tenantId: string, options?: {
+        trigger?: 'startup' | 'interval' | 'manual';
+        ignoreDisabled?: boolean;
     }): Promise<{
         skipped: boolean;
+        tenantSlug: string;
         reason: string;
         rateLimitUntil?: undefined;
+        tenantId?: undefined;
         trigger?: undefined;
         syncedAt?: undefined;
         facebookCount?: undefined;
@@ -51,8 +60,10 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         errors?: undefined;
     } | {
         skipped: boolean;
+        tenantSlug: string;
         reason: string;
         rateLimitUntil: Date;
+        tenantId?: undefined;
         trigger?: undefined;
         syncedAt?: undefined;
         facebookCount?: undefined;
@@ -60,6 +71,8 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         errors?: undefined;
     } | {
         skipped: boolean;
+        tenantId: string;
+        tenantSlug: string;
         trigger: "startup" | "interval" | "manual";
         syncedAt: Date;
         facebookCount: number;
@@ -68,9 +81,46 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         reason?: undefined;
         rateLimitUntil?: undefined;
     }>;
-    getPosts(query: QuerySocialPostsDto): Promise<{
-        items: (SocialMediaPost & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
+    syncTenant(tenant: TenantDocument, options?: {
+        trigger?: 'startup' | 'interval' | 'manual';
+        ignoreDisabled?: boolean;
+    }): Promise<{
+        skipped: boolean;
+        tenantSlug: string;
+        reason: string;
+        rateLimitUntil?: undefined;
+        tenantId?: undefined;
+        trigger?: undefined;
+        syncedAt?: undefined;
+        facebookCount?: undefined;
+        instagramCount?: undefined;
+        errors?: undefined;
+    } | {
+        skipped: boolean;
+        tenantSlug: string;
+        reason: string;
+        rateLimitUntil: Date;
+        tenantId?: undefined;
+        trigger?: undefined;
+        syncedAt?: undefined;
+        facebookCount?: undefined;
+        instagramCount?: undefined;
+        errors?: undefined;
+    } | {
+        skipped: boolean;
+        tenantId: string;
+        tenantSlug: string;
+        trigger: "startup" | "interval" | "manual";
+        syncedAt: Date;
+        facebookCount: number;
+        instagramCount: number;
+        errors: string[];
+        reason?: undefined;
+        rateLimitUntil?: undefined;
+    }>;
+    getPosts(tenant: TenantDocument, query: QuerySocialPostsDto): Promise<{
+        items: (SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
         }> & {
             __v: number;
         })[];
@@ -79,13 +129,49 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         limit: number;
         hasMore: boolean;
         lastSyncedAt: Date | null;
+        tenantSlug: string;
+        configured: boolean;
     }>;
-    getStatus(): Promise<{
+    getStatusForTenantId(tenantId: string): Promise<{
+        tenantId: string;
+        tenantSlug: string;
         configured: {
+            enabled: boolean;
             graphVersion: string;
+            facebookPageId: string;
+            instagramBusinessId: string;
             facebookPageConfigured: boolean;
             instagramAccountConfigured: boolean;
             accessTokenConfigured: boolean;
+            tokenHint: string | null;
+        };
+        syncIntervalMs: number;
+        isSyncing: boolean;
+        rateLimitUntil: Date | null;
+        counts: {
+            total: number;
+            facebook: number;
+            instagram: number;
+        };
+        lastSyncStartedAt: Date | null;
+        lastSyncCompletedAt: Date | null;
+        lastSyncSuccessAt: Date | null;
+        lastError: string | null;
+        facebook: PlatformSyncMetrics | null;
+        instagram: PlatformSyncMetrics | null;
+    }>;
+    getStatusForTenant(tenant: TenantDocument): Promise<{
+        tenantId: string;
+        tenantSlug: string;
+        configured: {
+            enabled: boolean;
+            graphVersion: string;
+            facebookPageId: string;
+            instagramBusinessId: string;
+            facebookPageConfigured: boolean;
+            instagramAccountConfigured: boolean;
+            accessTokenConfigured: boolean;
+            tokenHint: string | null;
         };
         syncIntervalMs: number;
         isSyncing: boolean;

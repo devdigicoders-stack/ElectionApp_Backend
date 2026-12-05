@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type SocialMediaPostDocument = SocialMediaPost & Document;
 
@@ -26,6 +26,9 @@ export interface SocialCarouselItem {
 
 @Schema({ timestamps: true, collection: 'social_media_posts' })
 export class SocialMediaPost {
+  @Prop({ type: Types.ObjectId, ref: 'Tenant', required: true, index: true })
+  tenantId: Types.ObjectId;
+
   @Prop({
     type: String,
     required: true,
@@ -84,8 +87,13 @@ export const SocialMediaPostSchema =
   SchemaFactory.createForClass(SocialMediaPost);
 
 SocialMediaPostSchema.index(
-  { platform: 1, originalPostId: 1 },
+  { tenantId: 1, platform: 1, originalPostId: 1 },
   { unique: true },
 );
-SocialMediaPostSchema.index({ isActive: 1, platform: 1, publishedAt: -1 });
-SocialMediaPostSchema.index({ isActive: 1, publishedAt: -1 });
+SocialMediaPostSchema.index({
+  tenantId: 1,
+  isActive: 1,
+  platform: 1,
+  publishedAt: -1,
+});
+SocialMediaPostSchema.index({ tenantId: 1, isActive: 1, publishedAt: -1 });

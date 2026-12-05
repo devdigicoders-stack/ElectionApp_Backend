@@ -14,8 +14,9 @@ import { Subscription, SubscriptionDocument } from '../subscriptions/subscriptio
 import { Plan, PlanDocument } from '../plans/plan.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, OnboardFullTenantDto } from './tenant.dto';
+import { CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, UpdateSocialIntegrationDto, OnboardFullTenantDto } from './tenant.dto';
 import { FeatureKey, UserRole, TenantStatus } from '../../shared/types';
+import { SocialMediaService } from '../social-media/social-media.service';
 export declare class TenantsService implements OnModuleInit {
     private tenantModel;
     private featureModel;
@@ -32,7 +33,9 @@ export declare class TenantsService implements OnModuleInit {
     private configService;
     private auditLogsService;
     private notificationsService;
-    constructor(tenantModel: Model<TenantDocument>, featureModel: Model<TenantFeatureDocument>, adminUserModel: Model<AdminUserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, userModel: Model<UserDocument>, complaintModel: Model<ComplaintDocument>, volunteerModel: Model<VolunteerDocument>, eventModel: Model<EventDocument>, pollModel: Model<PollDocument>, subscriptionModel: Model<SubscriptionDocument>, planModel: Model<PlanDocument>, configService: ConfigService, auditLogsService: AuditLogsService, notificationsService: NotificationsService);
+    private socialMediaService?;
+    constructor(tenantModel: Model<TenantDocument>, featureModel: Model<TenantFeatureDocument>, adminUserModel: Model<AdminUserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, userModel: Model<UserDocument>, complaintModel: Model<ComplaintDocument>, volunteerModel: Model<VolunteerDocument>, eventModel: Model<EventDocument>, pollModel: Model<PollDocument>, subscriptionModel: Model<SubscriptionDocument>, planModel: Model<PlanDocument>, configService: ConfigService, auditLogsService: AuditLogsService, notificationsService: NotificationsService, socialMediaService?: SocialMediaService | undefined);
+    private getSocialCryptoSeed;
     onModuleInit(): Promise<void>;
     create(dto: CreateTenantDto): Promise<TenantDocument>;
     onboardFull(dto: OnboardFullTenantDto, user?: any, ip?: string, userAgent?: string): Promise<{
@@ -285,19 +288,15 @@ export declare class TenantsService implements OnModuleInit {
             isPublished: boolean;
         };
     }>;
-    findAll(): Promise<(import("mongoose").Document<unknown, {}, TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+    findAll(): Promise<(Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {
         __v: number;
-    } & {
-        id: string;
     })[]>;
-    findOne(id: string): Promise<import("mongoose").Document<unknown, {}, TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+    findOne(id: string): Promise<Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {
         __v: number;
-    } & {
-        id: string;
     }>;
     getFullProfile(id: string): Promise<{
         _admins: (AdminUser & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
@@ -400,6 +399,38 @@ export declare class TenantsService implements OnModuleInit {
             privacyPolicyContent?: string;
             termsContent?: string;
             socialLinks?: Record<string, string>;
+            heroTitle?: string;
+            heroHighlight?: string;
+            heroDescription?: string;
+            impactStats?: Array<{
+                label: string;
+                value: number;
+                prefix?: string;
+                suffix?: string;
+            }>;
+            schemes?: Array<{
+                id?: string;
+                title: string;
+                category?: string;
+                status?: string;
+                imageUrl?: string;
+                summary: string;
+                benefitsAndFees?: string;
+                officialUrl?: string;
+                eligibility?: string[];
+                documents?: string[];
+                process?: string[];
+            }>;
+        };
+        socialIntegration?: {
+            enabled?: boolean;
+            graphVersion?: string;
+            facebookPageId?: string;
+            instagramBusinessId?: string;
+            syncIntervalMs?: number;
+            metaAccessTokenEncrypted?: string | null;
+            accessTokenConfigured?: boolean;
+            tokenHint?: string | null;
         };
         settings: {
             registrationFields?: any[];
@@ -429,6 +460,16 @@ export declare class TenantsService implements OnModuleInit {
     } & {
         id: string;
     }) | null>;
+    updateSocialIntegration(id: string, dto: UpdateSocialIntegrationDto): Promise<{
+        tenant: import("mongoose").Document<unknown, {}, TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        } & {
+            id: string;
+        };
+        syncResult: any;
+    }>;
     updateBranding(id: any, branding: Record<string, any>): Promise<(import("mongoose").Document<unknown, {}, TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & Tenant & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {

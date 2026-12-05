@@ -8,6 +8,7 @@ import {
   SocialSyncState,
   SocialSyncStateSchema,
 } from './social-sync-state.schema';
+import { Tenant, TenantSchema } from '../tenants/tenant.schema';
 import { SocialMediaController } from './social-media.controller';
 import { SocialMediaService } from './social-media.service';
 
@@ -16,6 +17,7 @@ import { SocialMediaService } from './social-media.service';
     MongooseModule.forFeature([
       { name: SocialMediaPost.name, schema: SocialMediaPostSchema },
       { name: SocialSyncState.name, schema: SocialSyncStateSchema },
+      { name: Tenant.name, schema: TenantSchema },
     ]),
   ],
   controllers: [SocialMediaController],

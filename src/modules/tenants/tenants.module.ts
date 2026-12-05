@@ -19,6 +19,7 @@ import { Subscription, SubscriptionSchema } from '../subscriptions/subscription.
 import { Plan, PlanSchema } from '../plans/plan.schema';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SocialMediaModule } from '../social-media/social-media.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     ]),
     AuditLogsModule,
     NotificationsModule,
+    SocialMediaModule,
   ],
   controllers: [
     TenantsController,

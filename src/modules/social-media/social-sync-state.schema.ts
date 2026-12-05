@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type SocialSyncStateDocument = SocialSyncState & Document;
 
@@ -14,6 +14,9 @@ export interface PlatformSyncMetrics {
 export class SocialSyncState {
   @Prop({ required: true, unique: true, default: 'default' })
   key: string;
+
+  @Prop({ type: Types.ObjectId, ref: 'Tenant', index: true, default: null })
+  tenantId?: Types.ObjectId | null;
 
   @Prop({ type: Date, default: null })
   lastSyncStartedAt: Date | null;

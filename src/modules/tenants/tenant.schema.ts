@@ -15,13 +15,13 @@ export class Tenant {
   @Prop({ type: String, default: null })
   title?: string;
 
-  @Prop({ unique: true, sparse: true })
+  @Prop({ type: String, unique: true, sparse: true })
   customDomain?: string;
 
-  @Prop({ default: false })
+  @Prop({ type: Boolean, default: false })
   isCustomDomainVerified?: boolean;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   customDomainVerifiedAt?: Date;
 
   @Prop({
@@ -73,10 +73,10 @@ export class Tenant {
   @Prop({ type: String, default: 'other' })
   electionType?: string;
 
-  @Prop({ default: false })
+  @Prop({ type: Boolean, default: false })
   isPublished: boolean;
 
-  @Prop({ default: TenantStatus.TRIAL, enum: Object.values(TenantStatus) })
+  @Prop({ type: String, default: TenantStatus.TRIAL, enum: Object.values(TenantStatus) })
   status: TenantStatus;
 
   @Prop({ type: Object, default: {} })
@@ -108,6 +108,52 @@ export class Tenant {
     privacyPolicyContent?: string;
     termsContent?: string;
     socialLinks?: Record<string, string>;
+    heroTitle?: string;
+    heroHighlight?: string;
+    heroDescription?: string;
+    impactStats?: Array<{
+      label: string;
+      value: number;
+      prefix?: string;
+      suffix?: string;
+    }>;
+    schemes?: Array<{
+      id?: string;
+      title: string;
+      category?: string;
+      status?: string;
+      imageUrl?: string;
+      summary: string;
+      benefitsAndFees?: string;
+      officialUrl?: string;
+      eligibility?: string[];
+      documents?: string[];
+      process?: string[];
+    }>;
+  };
+
+  @Prop({
+    type: Object,
+    default: () => ({
+      enabled: false,
+      graphVersion: 'v27.0',
+      facebookPageId: '',
+      instagramBusinessId: '',
+      syncIntervalMs: 60000,
+      metaAccessTokenEncrypted: null,
+      accessTokenConfigured: false,
+      tokenHint: null,
+    }),
+  })
+  socialIntegration?: {
+    enabled?: boolean;
+    graphVersion?: string;
+    facebookPageId?: string;
+    instagramBusinessId?: string;
+    syncIntervalMs?: number;
+    metaAccessTokenEncrypted?: string | null;
+    accessTokenConfigured?: boolean;
+    tokenHint?: string | null;
   };
 
   @Prop({ type: Object, default: {} })
@@ -120,13 +166,13 @@ export class Tenant {
   @Prop({ type: Types.ObjectId, ref: 'Plan', default: null })
   planId?: Types.ObjectId;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   trialEndsAt?: Date;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   subscriptionStartsAt?: Date;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   subscriptionEndsAt?: Date;
 }
 

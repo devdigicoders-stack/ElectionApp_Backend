@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ExitImpersonationDto = exports.ImpersonateTenantDto = exports.OnboardFullTenantDto = exports.UpdateBrandingDto = exports.UpdateTenantDto = exports.CreateTenantDto = void 0;
+exports.ExitImpersonationDto = exports.ImpersonateTenantDto = exports.OnboardFullTenantDto = exports.UpdateSocialIntegrationDto = exports.UpdateBrandingDto = exports.UpdateTenantDto = exports.CreateTenantDto = void 0;
 const class_validator_1 = require("class-validator");
 const types_1 = require("../../shared/types");
 class CreateTenantDto {
@@ -29,6 +29,11 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateTenantDto.prototype, "title", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], CreateTenantDto.prototype, "appName", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
@@ -109,6 +114,11 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], CreateTenantDto.prototype, "settings", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], CreateTenantDto.prototype, "socialIntegration", void 0);
 class UpdateTenantDto {
 }
 exports.UpdateTenantDto = UpdateTenantDto;
@@ -192,6 +202,11 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], UpdateTenantDto.prototype, "settings", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], UpdateTenantDto.prototype, "socialIntegration", void 0);
 class UpdateBrandingDto {
 }
 exports.UpdateBrandingDto = UpdateBrandingDto;
@@ -300,6 +315,68 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], UpdateBrandingDto.prototype, "socialLinks", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateBrandingDto.prototype, "heroTitle", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateBrandingDto.prototype, "heroHighlight", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateBrandingDto.prototype, "heroDescription", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsArray)(),
+    __metadata("design:type", Array)
+], UpdateBrandingDto.prototype, "impactStats", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsArray)(),
+    __metadata("design:type", Array)
+], UpdateBrandingDto.prototype, "schemes", void 0);
+class UpdateSocialIntegrationDto {
+}
+exports.UpdateSocialIntegrationDto = UpdateSocialIntegrationDto;
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpdateSocialIntegrationDto.prototype, "enabled", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateSocialIntegrationDto.prototype, "graphVersion", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateSocialIntegrationDto.prototype, "facebookPageId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateSocialIntegrationDto.prototype, "instagramBusinessId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateSocialIntegrationDto.prototype, "metaAccessToken", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", Number)
+], UpdateSocialIntegrationDto.prototype, "syncIntervalMs", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpdateSocialIntegrationDto.prototype, "clearAccessToken", void 0);
 class OnboardFullTenantDto extends CreateTenantDto {
 }
 exports.OnboardFullTenantDto = OnboardFullTenantDto;

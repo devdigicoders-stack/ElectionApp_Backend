@@ -28,6 +28,7 @@ const subscription_schema_1 = require("../subscriptions/subscription.schema");
 const plan_schema_1 = require("../plans/plan.schema");
 const audit_logs_module_1 = require("../audit-logs/audit-logs.module");
 const notifications_module_1 = require("../notifications/notifications.module");
+const social_media_module_1 = require("../social-media/social-media.module");
 let TenantsModule = class TenantsModule {
 };
 exports.TenantsModule = TenantsModule;
@@ -50,6 +51,7 @@ exports.TenantsModule = TenantsModule = __decorate([
             ]),
             audit_logs_module_1.AuditLogsModule,
             notifications_module_1.NotificationsModule,
+            social_media_module_1.SocialMediaModule,
         ],
         controllers: [
             tenants_controller_1.TenantsController,

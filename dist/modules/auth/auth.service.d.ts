@@ -70,6 +70,28 @@ export declare class AuthService {
                 privacyPolicyContent?: string;
                 termsContent?: string;
                 socialLinks?: Record<string, string>;
+                heroTitle?: string;
+                heroHighlight?: string;
+                heroDescription?: string;
+                impactStats?: Array<{
+                    label: string;
+                    value: number;
+                    prefix?: string;
+                    suffix?: string;
+                }>;
+                schemes?: Array<{
+                    id?: string;
+                    title: string;
+                    category?: string;
+                    status?: string;
+                    imageUrl?: string;
+                    summary: string;
+                    benefitsAndFees?: string;
+                    officialUrl?: string;
+                    eligibility?: string[];
+                    documents?: string[];
+                    process?: string[];
+                }>;
             };
         } | undefined;
     }>;

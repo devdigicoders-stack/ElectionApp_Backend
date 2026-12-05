@@ -11,6 +11,7 @@ const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const social_media_post_schema_1 = require("./social-media-post.schema");
 const social_sync_state_schema_1 = require("./social-sync-state.schema");
+const tenant_schema_1 = require("../tenants/tenant.schema");
 const social_media_controller_1 = require("./social-media.controller");
 const social_media_service_1 = require("./social-media.service");
 let SocialMediaModule = class SocialMediaModule {
@@ -22,6 +23,7 @@ exports.SocialMediaModule = SocialMediaModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: social_media_post_schema_1.SocialMediaPost.name, schema: social_media_post_schema_1.SocialMediaPostSchema },
                 { name: social_sync_state_schema_1.SocialSyncState.name, schema: social_sync_state_schema_1.SocialSyncStateSchema },
+                { name: tenant_schema_1.Tenant.name, schema: tenant_schema_1.TenantSchema },
             ]),
         ],
         controllers: [social_media_controller_1.SocialMediaController],

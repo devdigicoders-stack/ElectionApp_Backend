@@ -80,6 +80,10 @@ export class CreateTenantDto {
   @IsOptional()
   @IsObject()
   settings?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  socialIntegration?: Record<string, any>;
 }
 
 export class UpdateTenantDto {
@@ -146,6 +150,10 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsObject()
   settings?: Record<string, any>;
+
+  @IsOptional()
+  @IsObject()
+  socialIntegration?: Record<string, any>;
 }
 
 export class UpdateBrandingDto {
@@ -238,6 +246,72 @@ export class UpdateBrandingDto {
   @IsOptional()
   @IsObject()
   socialLinks?: Record<string, string>;
+
+  @IsOptional()
+  @IsString()
+  heroTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  heroHighlight?: string;
+
+  @IsOptional()
+  @IsString()
+  heroDescription?: string;
+
+  @IsOptional()
+  @IsArray()
+  impactStats?: Array<{
+    label: string;
+    value: number;
+    prefix?: string;
+    suffix?: string;
+  }>;
+
+  @IsOptional()
+  @IsArray()
+  schemes?: Array<{
+    id?: string;
+    title: string;
+    category?: string;
+    status?: string;
+    imageUrl?: string;
+    summary: string;
+    benefitsAndFees?: string;
+    officialUrl?: string;
+    eligibility?: string[];
+    documents?: string[];
+    process?: string[];
+  }>;
+}
+
+export class UpdateSocialIntegrationDto {
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
+
+  @IsOptional()
+  @IsString()
+  graphVersion?: string;
+
+  @IsOptional()
+  @IsString()
+  facebookPageId?: string;
+
+  @IsOptional()
+  @IsString()
+  instagramBusinessId?: string;
+
+  @IsOptional()
+  @IsString()
+  metaAccessToken?: string;
+
+  @IsOptional()
+  syncIntervalMs?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  clearAccessToken?: boolean;
 }
 
 export class OnboardFullTenantDto extends CreateTenantDto {

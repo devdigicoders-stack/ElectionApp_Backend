@@ -127,8 +127,6 @@ export class AppModule {
         { path: 'master-areas/(.*)', method: RequestMethod.ALL },
         { path: 'payments/webhook', method: RequestMethod.ALL },
         { path: 'public/inquiries', method: RequestMethod.ALL },
-        { path: 'api/social-media', method: RequestMethod.ALL },
-        { path: 'api/social-media/(.*)', method: RequestMethod.ALL },
       )
       .forRoutes('*');
   }

@@ -1,12 +1,13 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import {
   SocialCarouselItem,
   SocialMediaPost,
@@ -20,6 +21,12 @@ import {
   SocialSyncStateDocument,
 } from './social-sync-state.schema';
 import { QuerySocialPostsDto } from './social-media.dto';
+import { Tenant, TenantDocument } from '../tenants/tenant.schema';
+import {
+  buildSocialIntegrationPayload,
+  decryptSocialToken,
+  sanitizeSocialIntegration,
+} from './social-token.crypto';
 
 interface NormalizedSocialPost {
   platform: SocialPlatform;
@@ -48,19 +55,23 @@ const MAX_PAGES_PER_SYNC = 4;
 const PAGE_FETCH_LIMIT = 25;
 const REQUEST_TIMEOUT_MS = 12000;
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+const SCHEDULER_TICK_MS = 15000;
 
 @Injectable()
 export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SocialMediaService.name);
   private syncTimer: NodeJS.Timeout | null = null;
-  private isSyncing = false;
-  private rateLimitUntil: Date | null = null;
+  private readonly syncingTenants = new Set<string>();
+  private readonly lastTickByTenant = new Map<string, number>();
+  private readonly rateLimitUntilByTenant = new Map<string, Date>();
 
   constructor(
     @InjectModel(SocialMediaPost.name)
     private readonly postModel: Model<SocialMediaPostDocument>,
     @InjectModel(SocialSyncState.name)
     private readonly syncStateModel: Model<SocialSyncStateDocument>,
+    @InjectModel(Tenant.name)
+    private readonly tenantModel: Model<TenantDocument>,
     private readonly configService: ConfigService,
   ) {}
 
@@ -69,30 +80,11 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
     if (isTestEnv) return;
 
-    const intervalMs = this.getSyncIntervalMs();
-
-    // Perform initial non-blocking sync on startup
-    void this.syncAll({ trigger: 'startup' }).catch((err) => {
+    void this.bootstrapAndStartScheduler().catch((err) => {
       this.logger.warn(
-        `Initial social media sync skipped/failed: ${this.sanitizeErrorMessage(err)}`,
+        `Social media scheduler initialization warning: ${this.sanitizeErrorMessage(err)}`,
       );
     });
-
-    this.syncTimer = setInterval(() => {
-      void this.syncAll({ trigger: 'interval' }).catch((err) => {
-        this.logger.warn(
-          `Scheduled social media sync failed: ${this.sanitizeErrorMessage(err)}`,
-        );
-      });
-    }, intervalMs);
-
-    if (typeof this.syncTimer.unref === 'function') {
-      this.syncTimer.unref();
-    }
-
-    this.logger.log(
-      `Social media auto-sync initialized (interval: ${intervalMs}ms)`,
-    );
   }
 
   onModuleDestroy(): void {
@@ -102,36 +94,110 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private getGraphVersion(): string {
+  private getCryptoSeed(): string {
+    return (
+      this.configService.get<string>('META_TOKEN_ENCRYPTION_KEY')?.trim() ||
+      this.configService.get<string>('JWT_SECRET')?.trim() ||
+      ''
+    );
+  }
+
+  private getDefaultGraphVersion(): string {
     return (
       this.configService.get<string>('META_GRAPH_VERSION')?.trim() || 'v27.0'
     );
   }
 
-  private getFacebookPageId(): string {
-    return (
-      this.configService.get<string>('FACEBOOK_PAGE_ID')?.trim() || ''
-    );
-  }
-
-  private getInstagramBusinessId(): string {
-    return (
-      this.configService.get<string>('INSTAGRAM_BUSINESS_ID')?.trim() || ''
-    );
-  }
-
-  private getAccessToken(): string {
-    return (
-      this.configService.get<string>('META_ACCESS_TOKEN')?.trim() || ''
-    );
-  }
-
-  private getSyncIntervalMs(): number {
+  private getDefaultSyncIntervalMs(): number {
     const raw = Number(
       this.configService.get<string>('SOCIAL_SYNC_INTERVAL') || 60000,
     );
     if (!Number.isFinite(raw) || raw < 15000) return 60000;
     return Math.floor(raw);
+  }
+
+  private async bootstrapAndStartScheduler(): Promise<void> {
+    // Drop legacy global unique index if upgrading from single-tenant schema
+    await this.postModel.collection
+      .dropIndex('platform_1_originalPostId_1')
+      .catch(() => {});
+    await this.postModel.syncIndexes().catch(() => {});
+
+    // One-time safe migration: if default tenant has no socialIntegration yet and .env has Meta creds,
+    // bind them strictly to DEFAULT_TENANT_SLUG only (never shared with other tenants).
+    const defaultSlug = (
+      this.configService.get<string>('DEFAULT_TENANT_SLUG') || 'digicoders'
+    )
+      .toLowerCase()
+      .trim();
+    const envFbId =
+      this.configService.get<string>('FACEBOOK_PAGE_ID')?.trim() || '';
+    const envIgId =
+      this.configService.get<string>('INSTAGRAM_BUSINESS_ID')?.trim() || '';
+    const envToken =
+      this.configService.get<string>('META_ACCESS_TOKEN')?.trim() || '';
+
+    if (defaultSlug && envToken && (envFbId || envIgId)) {
+      const defaultTenant = await this.tenantModel.findOne({ slug: defaultSlug });
+      if (defaultTenant) {
+        const existingSocial = defaultTenant.socialIntegration || {};
+        const alreadyHasSocialConfig = Boolean(
+          existingSocial.facebookPageId ||
+            existingSocial.instagramBusinessId ||
+            existingSocial.metaAccessTokenEncrypted,
+        );
+
+        if (!alreadyHasSocialConfig) {
+          const migrated = buildSocialIntegrationPayload(
+            {
+              enabled: true,
+              graphVersion: this.getDefaultGraphVersion(),
+              facebookPageId: envFbId,
+              instagramBusinessId: envIgId,
+              metaAccessToken: envToken,
+              syncIntervalMs: this.getDefaultSyncIntervalMs(),
+            },
+            null,
+            this.getCryptoSeed(),
+          );
+          await this.tenantModel.updateOne(
+            { _id: defaultTenant._id },
+            { $set: { socialIntegration: migrated } },
+          );
+          this.logger.log(
+            `Migrated .env Meta social config to default tenant "${defaultSlug}" (encrypted in DB)`,
+          );
+        }
+
+        // Attach tenantId to any pre-existing unscoped posts from single-tenant phase
+        await this.postModel
+          .updateMany(
+            {
+              $or: [{ tenantId: { $exists: false } }, { tenantId: null }],
+            } as any,
+            { $set: { tenantId: defaultTenant._id } },
+          )
+          .catch(() => {});
+      }
+    }
+
+    await this.syncAllDueTenants({ trigger: 'startup' });
+
+    this.syncTimer = setInterval(() => {
+      void this.syncAllDueTenants({ trigger: 'interval' }).catch((err) => {
+        this.logger.warn(
+          `Scheduled social media sync tick failed: ${this.sanitizeErrorMessage(err)}`,
+        );
+      });
+    }, SCHEDULER_TICK_MS);
+
+    if (typeof this.syncTimer.unref === 'function') {
+      this.syncTimer.unref();
+    }
+
+    this.logger.log(
+      `Multi-tenant social media auto-sync initialized (tick: ${SCHEDULER_TICK_MS}ms)`,
+    );
   }
 
   sanitizeErrorMessage(input: unknown): string {
@@ -262,7 +328,9 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
         '',
     ).trim();
 
-    const parsedDate = raw.created_time ? new Date(raw.created_time) : new Date();
+    const parsedDate = raw.created_time
+      ? new Date(raw.created_time)
+      : new Date();
     const publishedAt = Number.isNaN(parsedDate.getTime())
       ? new Date()
       : parsedDate;
@@ -344,18 +412,14 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async fetchFacebookPosts(
+    graphVersion: string,
+    pageId: string,
     accessToken: string,
   ): Promise<NormalizedSocialPost[]> {
-    const version = this.getGraphVersion();
-    const pageId = this.getFacebookPageId();
-    if (!pageId) {
-      throw new Error('FACEBOOK_PAGE_ID is not configured');
-    }
-
     const fields =
       'id,message,created_time,full_picture,permalink_url,attachments';
     let nextUrl: string | null =
-      `https://graph.facebook.com/${encodeURIComponent(version)}/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
+      `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
 
     const collected: NormalizedSocialPost[] = [];
     let pageCount = 0;
@@ -378,18 +442,14 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async fetchInstagramPosts(
+    graphVersion: string,
+    igId: string,
     accessToken: string,
   ): Promise<NormalizedSocialPost[]> {
-    const version = this.getGraphVersion();
-    const igId = this.getInstagramBusinessId();
-    if (!igId) {
-      throw new Error('INSTAGRAM_BUSINESS_ID is not configured');
-    }
-
     const fields =
       'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}';
     let nextUrl: string | null =
-      `https://graph.facebook.com/${encodeURIComponent(version)}/${encodeURIComponent(igId)}/media?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
+      `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(igId)}/media?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
 
     const collected: NormalizedSocialPost[] = [];
     let pageCount = 0;
@@ -411,13 +471,17 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     return collected;
   }
 
-  private async upsertPosts(posts: NormalizedSocialPost[]): Promise<number> {
+  private async upsertPosts(
+    tenantId: Types.ObjectId,
+    posts: NormalizedSocialPost[],
+  ): Promise<number> {
     if (!posts.length) return 0;
 
     const syncedAt = new Date();
     const ops = posts.map((post) => ({
       updateOne: {
         filter: {
+          tenantId,
           platform: post.platform,
           originalPostId: post.originalPostId,
         },
@@ -434,6 +498,7 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
             isActive: true,
           },
           $setOnInsert: {
+            tenantId,
             platform: post.platform,
             originalPostId: post.originalPostId,
           },
@@ -446,57 +511,169 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     return posts.length;
   }
 
-  async syncAll(options: { trigger?: 'startup' | 'interval' | 'manual' } = {}) {
-    const trigger = options.trigger || 'manual';
+  private getStateKey(tenantId: Types.ObjectId | string): string {
+    return `tenant:${tenantId.toString()}`;
+  }
 
-    if (this.isSyncing) {
+  async syncAllDueTenants(
+    options: { trigger?: 'startup' | 'interval' | 'manual' } = {},
+  ) {
+    const trigger = options.trigger || 'interval';
+    const tenants = await this.tenantModel.find({
+      status: { $ne: 'suspended' },
+      'socialIntegration.enabled': true,
+    } as any);
+
+    const nowMs = Date.now();
+    const results: any[] = [];
+
+    for (const tenant of tenants) {
+      const tenantKey = tenant._id.toString();
+      const safe = sanitizeSocialIntegration(tenant.socialIntegration);
+      if (!safe.accessTokenConfigured || (!safe.facebookPageId && !safe.instagramBusinessId)) {
+        continue;
+      }
+
+      const lastTick = this.lastTickByTenant.get(tenantKey) || 0;
+      if (trigger === 'interval' && nowMs - lastTick < safe.syncIntervalMs) {
+        continue;
+      }
+
+      this.lastTickByTenant.set(tenantKey, nowMs);
+      const summary = await this.syncTenant(tenant, { trigger });
+      results.push(summary);
+    }
+
+    return results;
+  }
+
+  async syncTenantById(
+    tenantId: string,
+    options: { trigger?: 'startup' | 'interval' | 'manual'; ignoreDisabled?: boolean } = {},
+  ) {
+    const tenant = await this.tenantModel.findById(tenantId);
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+    return this.syncTenant(tenant, {
+      trigger: options.trigger || 'manual',
+      ignoreDisabled: options.ignoreDisabled ?? true,
+    });
+  }
+
+  async syncTenant(
+    tenant: TenantDocument,
+    options: {
+      trigger?: 'startup' | 'interval' | 'manual';
+      ignoreDisabled?: boolean;
+    } = {},
+  ) {
+    const trigger = options.trigger || 'manual';
+    const tenantIdStr = tenant._id.toString();
+    const stateKey = this.getStateKey(tenant._id);
+
+    if (this.syncingTenants.has(tenantIdStr)) {
       return {
         skipped: true,
+        tenantSlug: tenant.slug,
         reason: 'Synchronization is already in progress',
       };
     }
 
+    const rateLimitUntil = this.rateLimitUntilByTenant.get(tenantIdStr) || null;
     if (
       trigger === 'interval' &&
-      this.rateLimitUntil &&
-      Date.now() < this.rateLimitUntil.getTime()
+      rateLimitUntil &&
+      Date.now() < rateLimitUntil.getTime()
     ) {
       return {
         skipped: true,
+        tenantSlug: tenant.slug,
         reason: 'Rate limit backoff active; retaining cached posts',
-        rateLimitUntil: this.rateLimitUntil,
+        rateLimitUntil,
       };
     }
 
-    const accessToken = this.getAccessToken();
+    const rawSocial = (tenant.socialIntegration || {}) as Record<string, any>;
+    const safeSocial = sanitizeSocialIntegration(rawSocial);
+
+    if (!options.ignoreDisabled && !safeSocial.enabled) {
+      return {
+        skipped: true,
+        tenantSlug: tenant.slug,
+        reason: 'Social media sync is disabled for this tenant',
+      };
+    }
+
+    const accessToken = decryptSocialToken(
+      rawSocial.metaAccessTokenEncrypted,
+      this.getCryptoSeed(),
+    );
+
     if (!accessToken) {
-      const msg = 'META_ACCESS_TOKEN is not configured in backend .env';
+      const msg =
+        'Meta Page Access Token is not configured for this tenant.';
       await this.syncStateModel.findOneAndUpdate(
-        { key: 'default' },
+        { key: stateKey },
         {
           $set: {
+            tenantId: tenant._id,
             lastSyncCompletedAt: new Date(),
             lastError: msg,
           },
         },
         { upsert: true },
       );
-      return { skipped: true, reason: msg };
+      return { skipped: true, tenantSlug: tenant.slug, reason: msg };
     }
 
-    this.isSyncing = true;
+    if (!safeSocial.facebookPageId && !safeSocial.instagramBusinessId) {
+      const msg =
+        'Neither Facebook Page ID nor Instagram Business ID is configured for this tenant.';
+      await this.syncStateModel.findOneAndUpdate(
+        { key: stateKey },
+        {
+          $set: {
+            tenantId: tenant._id,
+            lastSyncCompletedAt: new Date(),
+            lastError: msg,
+          },
+        },
+        { upsert: true },
+      );
+      return { skipped: true, tenantSlug: tenant.slug, reason: msg };
+    }
+
+    this.syncingTenants.add(tenantIdStr);
     const startedAt = new Date();
+    this.lastTickByTenant.set(tenantIdStr, startedAt.getTime());
 
     try {
       await this.syncStateModel.findOneAndUpdate(
-        { key: 'default' },
-        { $set: { lastSyncStartedAt: startedAt } },
+        { key: stateKey },
+        { $set: { tenantId: tenant._id, lastSyncStartedAt: startedAt } },
         { upsert: true },
       );
 
+      const fbPromise = safeSocial.facebookPageId
+        ? this.fetchFacebookPosts(
+            safeSocial.graphVersion,
+            safeSocial.facebookPageId,
+            accessToken,
+          )
+        : Promise.resolve(null);
+
+      const igPromise = safeSocial.instagramBusinessId
+        ? this.fetchInstagramPosts(
+            safeSocial.graphVersion,
+            safeSocial.instagramBusinessId,
+            accessToken,
+          )
+        : Promise.resolve(null);
+
       const [fbResult, igResult] = await Promise.allSettled([
-        this.fetchFacebookPosts(accessToken),
-        this.fetchInstagramPosts(accessToken),
+        fbPromise,
+        igPromise,
       ]);
 
       const now = new Date();
@@ -520,13 +697,15 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       };
 
       if (fbResult.status === 'fulfilled') {
-        fbCount = await this.upsertPosts(fbResult.value);
-        facebookMetrics.lastSuccessAt = now;
-        facebookMetrics.fetchedCount = fbCount;
+        if (Array.isArray(fbResult.value)) {
+          fbCount = await this.upsertPosts(tenant._id, fbResult.value);
+          facebookMetrics.lastSuccessAt = now;
+          facebookMetrics.fetchedCount = fbCount;
+        }
       } else {
         const err: any = fbResult.reason;
         const msg = err?.isTokenError
-          ? 'Meta Page Access Token expired, invalid, or revoked (OAuth 190). Please update META_ACCESS_TOKEN.'
+          ? 'Meta Page Access Token expired, invalid, or revoked (OAuth 190). Please update this tenant token.'
           : this.sanitizeErrorMessage(err);
         facebookMetrics.lastError = msg;
         facebookMetrics.tokenValid = !err?.isTokenError;
@@ -535,13 +714,15 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (igResult.status === 'fulfilled') {
-        igCount = await this.upsertPosts(igResult.value);
-        instagramMetrics.lastSuccessAt = now;
-        instagramMetrics.fetchedCount = igCount;
+        if (Array.isArray(igResult.value)) {
+          igCount = await this.upsertPosts(tenant._id, igResult.value);
+          instagramMetrics.lastSuccessAt = now;
+          instagramMetrics.fetchedCount = igCount;
+        }
       } else {
         const err: any = igResult.reason;
         const msg = err?.isTokenError
-          ? 'Meta Page Access Token expired, invalid, or revoked (OAuth 190). Please update META_ACCESS_TOKEN.'
+          ? 'Meta Page Access Token expired, invalid, or revoked (OAuth 190). Please update this tenant token.'
           : this.sanitizeErrorMessage(err);
         instagramMetrics.lastError = msg;
         instagramMetrics.tokenValid = !err?.isTokenError;
@@ -549,26 +730,33 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
         errors.push(`Instagram: ${msg}`);
       }
 
+      let nextRateLimitUntil: Date | null = null;
       if (hitRateLimit) {
-        this.rateLimitUntil = new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS);
-      } else if (fbResult.status === 'fulfilled' || igResult.status === 'fulfilled') {
-        this.rateLimitUntil = null;
+        nextRateLimitUntil = new Date(Date.now() + RATE_LIMIT_COOLDOWN_MS);
+        this.rateLimitUntilByTenant.set(tenantIdStr, nextRateLimitUntil);
+      } else if (
+        (fbResult.status === 'fulfilled' && fbResult.value !== null) ||
+        (igResult.status === 'fulfilled' && igResult.value !== null)
+      ) {
+        this.rateLimitUntilByTenant.delete(tenantIdStr);
       }
 
-      const existingState = await this.syncStateModel.findOne({ key: 'default' });
+      const existingState = await this.syncStateModel.findOne({ key: stateKey });
       const anySuccess =
-        fbResult.status === 'fulfilled' || igResult.status === 'fulfilled';
+        (fbResult.status === 'fulfilled' && fbResult.value !== null) ||
+        (igResult.status === 'fulfilled' && igResult.value !== null);
 
       await this.syncStateModel.findOneAndUpdate(
-        { key: 'default' },
+        { key: stateKey },
         {
           $set: {
+            tenantId: tenant._id,
             lastSyncCompletedAt: now,
             lastSyncSuccessAt: anySuccess
               ? now
               : existingState?.lastSyncSuccessAt || null,
             lastError: errors.length > 0 ? errors.join(' | ') : null,
-            rateLimitUntil: this.rateLimitUntil,
+            rateLimitUntil: nextRateLimitUntil,
             facebook: {
               lastSuccessAt:
                 facebookMetrics.lastSuccessAt ||
@@ -576,7 +764,7 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
                 null,
               lastError: facebookMetrics.lastError,
               fetchedCount:
-                fbResult.status === 'fulfilled'
+                fbResult.status === 'fulfilled' && fbResult.value !== null
                   ? fbCount
                   : existingState?.facebook?.fetchedCount || 0,
               tokenValid: facebookMetrics.tokenValid,
@@ -588,7 +776,7 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
                 null,
               lastError: instagramMetrics.lastError,
               fetchedCount:
-                igResult.status === 'fulfilled'
+                igResult.status === 'fulfilled' && igResult.value !== null
                   ? igCount
                   : existingState?.instagram?.fetchedCount || 0,
               tokenValid: instagramMetrics.tokenValid,
@@ -600,16 +788,18 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
 
       if (errors.length > 0) {
         this.logger.warn(
-          `Social sync (${trigger}) partial/failed — FB: ${fbCount}, IG: ${igCount}. Errors: ${errors.join(' | ')}`,
+          `Social sync [${tenant.slug}] (${trigger}) partial/failed — FB: ${fbCount}, IG: ${igCount}. Errors: ${errors.join(' | ')}`,
         );
       } else {
         this.logger.log(
-          `Social sync (${trigger}) succeeded — FB: ${fbCount}, IG: ${igCount}`,
+          `Social sync [${tenant.slug}] (${trigger}) succeeded — FB: ${fbCount}, IG: ${igCount}`,
         );
       }
 
       return {
         skipped: false,
+        tenantId: tenantIdStr,
+        tenantSlug: tenant.slug,
         trigger,
         syncedAt: now,
         facebookCount: fbCount,
@@ -617,20 +807,24 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
         errors,
       };
     } finally {
-      this.isSyncing = false;
+      this.syncingTenants.delete(tenantIdStr);
     }
   }
 
-  async getPosts(query: QuerySocialPostsDto) {
+  async getPosts(tenant: TenantDocument, query: QuerySocialPostsDto) {
     const page = Math.max(1, Number(query.page || 1));
     const limit = Math.min(50, Math.max(1, Number(query.limit || 12)));
     const skip = (page - 1) * limit;
 
-    const filter: Record<string, unknown> = { isActive: true };
+    const filter: Record<string, unknown> = {
+      tenantId: tenant._id,
+      isActive: true,
+    };
     if (query.platform === 'facebook' || query.platform === 'instagram') {
       filter.platform = query.platform;
     }
 
+    const stateKey = this.getStateKey(tenant._id);
     const [items, total, syncState] = await Promise.all([
       this.postModel
         .find(filter)
@@ -640,8 +834,10 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
         .select('-__v')
         .lean(),
       this.postModel.countDocuments(filter),
-      this.syncStateModel.findOne({ key: 'default' }).lean(),
+      this.syncStateModel.findOne({ key: stateKey }).lean(),
     ]);
+
+    const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
 
     return {
       items,
@@ -650,33 +846,60 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
       limit,
       hasMore: skip + items.length < total,
       lastSyncedAt: syncState?.lastSyncSuccessAt || null,
+      tenantSlug: tenant.slug,
+      configured:
+        safeSocial.accessTokenConfigured &&
+        Boolean(safeSocial.facebookPageId || safeSocial.instagramBusinessId),
     };
   }
 
-  async getStatus() {
+  async getStatusForTenantId(tenantId: string) {
+    const tenant = await this.tenantModel.findById(tenantId);
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+    return this.getStatusForTenant(tenant);
+  }
+
+  async getStatusForTenant(tenant: TenantDocument) {
+    const tenantIdStr = tenant._id.toString();
+    const stateKey = this.getStateKey(tenant._id);
+    const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
+
     const [syncState, totalCount, fbCount, igCount] = await Promise.all([
-      this.syncStateModel.findOne({ key: 'default' }).lean(),
-      this.postModel.countDocuments({ isActive: true }),
+      this.syncStateModel.findOne({ key: stateKey }).lean(),
+      this.postModel.countDocuments({ tenantId: tenant._id, isActive: true }),
       this.postModel.countDocuments({
+        tenantId: tenant._id,
         isActive: true,
         platform: SocialPlatform.FACEBOOK,
       }),
       this.postModel.countDocuments({
+        tenantId: tenant._id,
         isActive: true,
         platform: SocialPlatform.INSTAGRAM,
       }),
     ]);
 
     return {
+      tenantId: tenantIdStr,
+      tenantSlug: tenant.slug,
       configured: {
-        graphVersion: this.getGraphVersion(),
-        facebookPageConfigured: Boolean(this.getFacebookPageId()),
-        instagramAccountConfigured: Boolean(this.getInstagramBusinessId()),
-        accessTokenConfigured: Boolean(this.getAccessToken()),
+        enabled: safeSocial.enabled,
+        graphVersion: safeSocial.graphVersion,
+        facebookPageId: safeSocial.facebookPageId,
+        instagramBusinessId: safeSocial.instagramBusinessId,
+        facebookPageConfigured: Boolean(safeSocial.facebookPageId),
+        instagramAccountConfigured: Boolean(safeSocial.instagramBusinessId),
+        accessTokenConfigured: safeSocial.accessTokenConfigured,
+        tokenHint: safeSocial.tokenHint,
       },
-      syncIntervalMs: this.getSyncIntervalMs(),
-      isSyncing: this.isSyncing,
-      rateLimitUntil: this.rateLimitUntil || syncState?.rateLimitUntil || null,
+      syncIntervalMs: safeSocial.syncIntervalMs,
+      isSyncing: this.syncingTenants.has(tenantIdStr),
+      rateLimitUntil:
+        this.rateLimitUntilByTenant.get(tenantIdStr) ||
+        syncState?.rateLimitUntil ||
+        null,
       counts: {
         total: totalCount,
         facebook: fbCount,

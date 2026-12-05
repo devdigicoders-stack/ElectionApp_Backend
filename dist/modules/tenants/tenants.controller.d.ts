@@ -1,9 +1,11 @@
 import { TenantsService } from './tenants.service';
-import { CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, UpdateBrandingDto, OnboardFullTenantDto } from './tenant.dto';
+import { CreateTenantDto, UpdateTenantDto, ImpersonateTenantDto, ExitImpersonationDto, UpdateBrandingDto, UpdateSocialIntegrationDto, OnboardFullTenantDto } from './tenant.dto';
 import { FeatureKey, UserRole } from '../../shared/types';
+import { SocialMediaService } from '../social-media/social-media.service';
 export declare class TenantsController {
     private tenantsService;
-    constructor(tenantsService: TenantsService);
+    private socialMediaService;
+    constructor(tenantsService: TenantsService, socialMediaService: SocialMediaService);
     create(dto: CreateTenantDto): Promise<import("./tenant.schema").TenantDocument>;
     onboardFull(dto: OnboardFullTenantDto, req: any): Promise<{
         message: string;
@@ -130,12 +132,10 @@ export declare class TenantsController {
             };
         };
     }>;
-    findAll(): Promise<(import("mongoose").Document<unknown, {}, import("./tenant.schema").TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+    findAll(): Promise<(import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {
         __v: number;
-    } & {
-        id: string;
     })[]>;
     getOnboardingStatus(id: string): Promise<{
         tenantId: import("mongoose").Types.ObjectId;
@@ -363,6 +363,38 @@ export declare class TenantsController {
             privacyPolicyContent?: string;
             termsContent?: string;
             socialLinks?: Record<string, string>;
+            heroTitle?: string;
+            heroHighlight?: string;
+            heroDescription?: string;
+            impactStats?: Array<{
+                label: string;
+                value: number;
+                prefix?: string;
+                suffix?: string;
+            }>;
+            schemes?: Array<{
+                id?: string;
+                title: string;
+                category?: string;
+                status?: string;
+                imageUrl?: string;
+                summary: string;
+                benefitsAndFees?: string;
+                officialUrl?: string;
+                eligibility?: string[];
+                documents?: string[];
+                process?: string[];
+            }>;
+        };
+        socialIntegration?: {
+            enabled?: boolean;
+            graphVersion?: string;
+            facebookPageId?: string;
+            instagramBusinessId?: string;
+            syncIntervalMs?: number;
+            metaAccessTokenEncrypted?: string | null;
+            accessTokenConfigured?: boolean;
+            tokenHint?: string | null;
         };
         settings: {
             registrationFields?: any[];
@@ -385,12 +417,10 @@ export declare class TenantsController {
         schema: import("mongoose").Schema;
         __v: number;
     }>;
-    findOne(id: string): Promise<import("mongoose").Document<unknown, {}, import("./tenant.schema").TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+    findOne(id: string): Promise<import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {
         __v: number;
-    } & {
-        id: string;
     }>;
     update(id: string, dto: UpdateTenantDto): Promise<(import("mongoose").Document<unknown, {}, import("./tenant.schema").TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
@@ -406,6 +436,78 @@ export declare class TenantsController {
     } & {
         id: string;
     }) | null>;
+    updateSocialIntegration(id: string, dto: UpdateSocialIntegrationDto): Promise<{
+        tenant: import("mongoose").Document<unknown, {}, import("./tenant.schema").TenantDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./tenant.schema").Tenant & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: import("mongoose").Types.ObjectId;
+        }> & {
+            __v: number;
+        } & {
+            id: string;
+        };
+        syncResult: any;
+    }>;
+    getSocialStatus(id: string): Promise<{
+        tenantId: string;
+        tenantSlug: string;
+        configured: {
+            enabled: boolean;
+            graphVersion: string;
+            facebookPageId: string;
+            instagramBusinessId: string;
+            facebookPageConfigured: boolean;
+            instagramAccountConfigured: boolean;
+            accessTokenConfigured: boolean;
+            tokenHint: string | null;
+        };
+        syncIntervalMs: number;
+        isSyncing: boolean;
+        rateLimitUntil: Date | null;
+        counts: {
+            total: number;
+            facebook: number;
+            instagram: number;
+        };
+        lastSyncStartedAt: Date | null;
+        lastSyncCompletedAt: Date | null;
+        lastSyncSuccessAt: Date | null;
+        lastError: string | null;
+        facebook: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+        instagram: import("../social-media/social-sync-state.schema").PlatformSyncMetrics | null;
+    }>;
+    triggerSocialSync(id: string): Promise<{
+        skipped: boolean;
+        tenantSlug: string;
+        reason: string;
+        rateLimitUntil?: undefined;
+        tenantId?: undefined;
+        trigger?: undefined;
+        syncedAt?: undefined;
+        facebookCount?: undefined;
+        instagramCount?: undefined;
+        errors?: undefined;
+    } | {
+        skipped: boolean;
+        tenantSlug: string;
+        reason: string;
+        rateLimitUntil: Date;
+        tenantId?: undefined;
+        trigger?: undefined;
+        syncedAt?: undefined;
+        facebookCount?: undefined;
+        instagramCount?: undefined;
+        errors?: undefined;
+    } | {
+        skipped: boolean;
+        tenantId: string;
+        tenantSlug: string;
+        trigger: "startup" | "interval" | "manual";
+        syncedAt: Date;
+        facebookCount: number;
+        instagramCount: number;
+        errors: string[];
+        reason?: undefined;
+        rateLimitUntil?: undefined;
+    }>;
     getFeatures(id: string): Promise<(import("mongoose").Document<unknown, {}, import("../features/tenant-feature.schema").TenantFeatureDocument, {}, import("mongoose").DefaultSchemaOptions> & import("../features/tenant-feature.schema").TenantFeature & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {

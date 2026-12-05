@@ -18,6 +18,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const tenant_feature_schema_1 = require("../features/tenant-feature.schema");
 const area_schema_1 = require("../areas/area.schema");
+const social_token_crypto_1 = require("../social-media/social-token.crypto");
 let PublicConfigService = class PublicConfigService {
     constructor(featureModel, areaLevelModel) {
         this.featureModel = featureModel;
@@ -44,6 +45,7 @@ let PublicConfigService = class PublicConfigService {
             logo: logo,
             logoUrl: logo,
         };
+        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
         return {
             tenant: {
                 id: tenant._id,
@@ -51,8 +53,15 @@ let PublicConfigService = class PublicConfigService {
                 name: tenant.name,
                 title: tenant.title || title || tenant.name,
                 status: tenant.status,
+                customDomain: tenant.customDomain || null,
             },
             branding: normalizedBranding,
+            socialIntegration: {
+                enabled: safeSocial.enabled,
+                accessTokenConfigured: safeSocial.accessTokenConfigured,
+                facebookConfigured: Boolean(safeSocial.facebookPageId),
+                instagramConfigured: Boolean(safeSocial.instagramBusinessId),
+            },
             registrationFields: tenant.settings?.registrationFields ?? [],
             enabledFeatures: features.map((f) => ({ key: f.featureKey, config: f.config })),
             areaLevels,

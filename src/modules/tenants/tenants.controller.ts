@@ -6,15 +6,20 @@ import {
   ImpersonateTenantDto,
   ExitImpersonationDto,
   UpdateBrandingDto,
+  UpdateSocialIntegrationDto,
   OnboardFullTenantDto,
 } from './tenant.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
 import { FeatureKey, UserRole } from '../../shared/types';
+import { SocialMediaService } from '../social-media/social-media.service';
 
 @Controller('super-admin/tenants')
 export class TenantsController {
-  constructor(private tenantsService: TenantsService) {}
+  constructor(
+    private tenantsService: TenantsService,
+    private socialMediaService: SocialMediaService,
+  ) {}
 
   /**
    * Step 1 (or Standard): Create Tenant
@@ -82,6 +87,33 @@ export class TenantsController {
   @Patch(':id/branding')
   updateBranding(@Param('id') id: string, @Body() branding: UpdateBrandingDto) {
     return this.tenantsService.updateBranding(id, branding);
+  }
+
+  @Patch(':id/social-integration')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  updateSocialIntegration(
+    @Param('id') id: string,
+    @Body() dto: UpdateSocialIntegrationDto,
+  ) {
+    return this.tenantsService.updateSocialIntegration(id, dto);
+  }
+
+  @Get(':id/social-status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  getSocialStatus(@Param('id') id: string) {
+    return this.socialMediaService.getStatusForTenantId(id);
+  }
+
+  @Post(':id/social-sync')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  triggerSocialSync(@Param('id') id: string) {
+    return this.socialMediaService.syncTenantById(id, {
+      trigger: 'manual',
+      ignoreDisabled: true,
+    });
   }
 
   @Get(':id/features')

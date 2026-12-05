@@ -14,7 +14,7 @@ export declare class TenantDomainController {
         isActive: boolean;
         isVerified: boolean;
         verifiedAt: Date | null;
-        verificationStatus: "pending" | "failed" | "unconfigured" | "verified";
+        verificationStatus: "unconfigured" | "pending" | "verified" | "failed";
         verificationToken: string | null;
         targetCname: string;
         dnsRecords: {

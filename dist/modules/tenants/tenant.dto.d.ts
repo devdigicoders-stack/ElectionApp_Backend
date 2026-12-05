@@ -3,6 +3,7 @@ export declare class CreateTenantDto {
     slug: string;
     name?: string;
     title?: string;
+    appName?: string;
     logo?: string;
     logoUrl?: string;
     leaderName?: string;
@@ -19,6 +20,7 @@ export declare class CreateTenantDto {
     customDomain?: string;
     branding?: Record<string, any>;
     settings?: Record<string, any>;
+    socialIntegration?: Record<string, any>;
 }
 export declare class UpdateTenantDto {
     name?: string;
@@ -37,6 +39,7 @@ export declare class UpdateTenantDto {
     isPublished?: boolean;
     branding?: Record<string, any>;
     settings?: Record<string, any>;
+    socialIntegration?: Record<string, any>;
 }
 export declare class UpdateBrandingDto {
     platformName?: string;
@@ -66,6 +69,37 @@ export declare class UpdateBrandingDto {
     privacyPolicyContent?: string;
     termsContent?: string;
     socialLinks?: Record<string, string>;
+    heroTitle?: string;
+    heroHighlight?: string;
+    heroDescription?: string;
+    impactStats?: Array<{
+        label: string;
+        value: number;
+        prefix?: string;
+        suffix?: string;
+    }>;
+    schemes?: Array<{
+        id?: string;
+        title: string;
+        category?: string;
+        status?: string;
+        imageUrl?: string;
+        summary: string;
+        benefitsAndFees?: string;
+        officialUrl?: string;
+        eligibility?: string[];
+        documents?: string[];
+        process?: string[];
+    }>;
+}
+export declare class UpdateSocialIntegrationDto {
+    enabled?: boolean;
+    graphVersion?: string;
+    facebookPageId?: string;
+    instagramBusinessId?: string;
+    metaAccessToken?: string;
+    syncIntervalMs?: number;
+    clearAccessToken?: boolean;
 }
 export declare class OnboardFullTenantDto extends CreateTenantDto {
     adminUser?: {

@@ -1,9 +1,10 @@
 import { SocialMediaService } from './social-media.service';
 import { QuerySocialPostsDto } from './social-media.dto';
+import { TenantRequest } from '../../common/middleware/tenant.middleware';
 export declare class SocialMediaController {
     private readonly socialMediaService;
     constructor(socialMediaService: SocialMediaService);
-    getPosts(query: QuerySocialPostsDto): Promise<{
+    getPosts(req: TenantRequest, query: QuerySocialPostsDto): Promise<{
         items: (import("./social-media-post.schema").SocialMediaPost & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
             _id: import("mongoose").Types.ObjectId;
         }> & {
@@ -14,13 +15,21 @@ export declare class SocialMediaController {
         limit: number;
         hasMore: boolean;
         lastSyncedAt: Date | null;
+        tenantSlug: string;
+        configured: boolean;
     }>;
-    getStatus(): Promise<{
+    getStatus(req: TenantRequest): Promise<{
+        tenantId: string;
+        tenantSlug: string;
         configured: {
+            enabled: boolean;
             graphVersion: string;
+            facebookPageId: string;
+            instagramBusinessId: string;
             facebookPageConfigured: boolean;
             instagramAccountConfigured: boolean;
             accessTokenConfigured: boolean;
+            tokenHint: string | null;
         };
         syncIntervalMs: number;
         isSyncing: boolean;
@@ -37,10 +46,12 @@ export declare class SocialMediaController {
         facebook: import("./social-sync-state.schema").PlatformSyncMetrics | null;
         instagram: import("./social-sync-state.schema").PlatformSyncMetrics | null;
     }>;
-    triggerSync(): Promise<{
+    triggerSync(req: TenantRequest): Promise<{
         skipped: boolean;
+        tenantSlug: string;
         reason: string;
         rateLimitUntil?: undefined;
+        tenantId?: undefined;
         trigger?: undefined;
         syncedAt?: undefined;
         facebookCount?: undefined;
@@ -48,8 +59,10 @@ export declare class SocialMediaController {
         errors?: undefined;
     } | {
         skipped: boolean;
+        tenantSlug: string;
         reason: string;
         rateLimitUntil: Date;
+        tenantId?: undefined;
         trigger?: undefined;
         syncedAt?: undefined;
         facebookCount?: undefined;
@@ -57,6 +70,8 @@ export declare class SocialMediaController {
         errors?: undefined;
     } | {
         skipped: boolean;
+        tenantId: string;
+        tenantSlug: string;
         trigger: "startup" | "interval" | "manual";
         syncedAt: Date;
         facebookCount: number;

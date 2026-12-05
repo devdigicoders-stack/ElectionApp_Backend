@@ -19,8 +19,13 @@ export class TenantMiddleware implements NestMiddleware {
     const headerTenantId = req.headers['x-tenant-id'] as string;
     const querySlug = req.query?.['tenant'] as string;
     const queryTenantId = req.query?.['tenantId'] as string;
+    const explicitDomainRaw =
+      (req.query?.['domain'] as string) ||
+      (req.headers['x-tenant-domain'] as string) ||
+      '';
+    const explicitDomain = explicitDomainRaw.toLowerCase().trim().split(':')[0];
 
-    const host = (req.hostname || '').toLowerCase().trim();
+    const host = (explicitDomain || req.hostname || '').toLowerCase().trim().split(':')[0];
     const isLocalhost = host === 'localhost' || host === '127.0.0.1';
     const isCloudHosting =
       host.endsWith('onrender.com') ||
@@ -44,7 +49,7 @@ export class TenantMiddleware implements NestMiddleware {
         subdomain = host.replace('.elelection.digicoders.in', '').split('.')[0];
       } else {
         const parts = host.split('.');
-        if (parts.length > 2) {
+        if (parts.length > 2 && !['www', 'api', 'app', 'admin'].includes(parts[0])) {
           subdomain = parts[0];
         }
       }

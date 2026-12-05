@@ -58,7 +58,7 @@ let AppModule = class AppModule {
             .forRoutes('*');
         consumer
             .apply(tenant_middleware_1.TenantMiddleware)
-            .exclude({ path: 'super-admin/(.*)', method: common_1.RequestMethod.ALL }, { path: 'auth/super-admin/(.*)', method: common_1.RequestMethod.ALL }, { path: 'plans', method: common_1.RequestMethod.GET }, { path: 'plans/(.*)', method: common_1.RequestMethod.GET }, { path: 'uploads/(.*)', method: common_1.RequestMethod.ALL }, { path: 'master-areas', method: common_1.RequestMethod.ALL }, { path: 'master-areas/(.*)', method: common_1.RequestMethod.ALL }, { path: 'payments/webhook', method: common_1.RequestMethod.ALL }, { path: 'public/inquiries', method: common_1.RequestMethod.ALL }, { path: 'api/social-media', method: common_1.RequestMethod.ALL }, { path: 'api/social-media/(.*)', method: common_1.RequestMethod.ALL })
+            .exclude({ path: 'super-admin/(.*)', method: common_1.RequestMethod.ALL }, { path: 'auth/super-admin/(.*)', method: common_1.RequestMethod.ALL }, { path: 'plans', method: common_1.RequestMethod.GET }, { path: 'plans/(.*)', method: common_1.RequestMethod.GET }, { path: 'uploads/(.*)', method: common_1.RequestMethod.ALL }, { path: 'master-areas', method: common_1.RequestMethod.ALL }, { path: 'master-areas/(.*)', method: common_1.RequestMethod.ALL }, { path: 'payments/webhook', method: common_1.RequestMethod.ALL }, { path: 'public/inquiries', method: common_1.RequestMethod.ALL })
             .forRoutes('*');
     }
 };

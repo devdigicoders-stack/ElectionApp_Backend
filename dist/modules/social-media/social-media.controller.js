@@ -23,38 +23,44 @@ let SocialMediaController = class SocialMediaController {
     constructor(socialMediaService) {
         this.socialMediaService = socialMediaService;
     }
-    getPosts(query) {
-        return this.socialMediaService.getPosts(query);
+    getPosts(req, query) {
+        return this.socialMediaService.getPosts(req.tenant, query);
     }
-    getStatus() {
-        return this.socialMediaService.getStatus();
+    getStatus(req) {
+        return this.socialMediaService.getStatusForTenant(req.tenant);
     }
-    triggerSync() {
-        return this.socialMediaService.syncAll({ trigger: 'manual' });
+    triggerSync(req) {
+        return this.socialMediaService.syncTenant(req.tenant, {
+            trigger: 'manual',
+            ignoreDisabled: true,
+        });
     }
 };
 exports.SocialMediaController = SocialMediaController;
 __decorate([
     (0, common_1.Get)('posts'),
-    __param(0, (0, common_1.Query)()),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [social_media_dto_1.QuerySocialPostsDto]),
+    __metadata("design:paramtypes", [Object, social_media_dto_1.QuerySocialPostsDto]),
     __metadata("design:returntype", void 0)
 ], SocialMediaController.prototype, "getPosts", null);
 __decorate([
     (0, common_1.Get)('status'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN, types_1.UserRole.LEADER, types_1.UserRole.ADMIN, types_1.UserRole.CONTENT_MANAGER),
+    __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], SocialMediaController.prototype, "getStatus", null);
 __decorate([
     (0, common_1.Post)('sync'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN, types_1.UserRole.LEADER, types_1.UserRole.ADMIN, types_1.UserRole.CONTENT_MANAGER),
+    __param(0, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], SocialMediaController.prototype, "triggerSync", null);
 exports.SocialMediaController = SocialMediaController = __decorate([

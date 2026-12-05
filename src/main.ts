@@ -70,6 +70,8 @@ async function bootstrap() {
       'x-tenant-slug',
       'X-Tenant',
       'x-tenant',
+      'X-Tenant-Domain',
+      'x-tenant-domain',
       'X-Requested-With',
       'Range',
       'Origin',

@@ -1,4 +1,4 @@
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 export type SocialSyncStateDocument = SocialSyncState & Document;
 export interface PlatformSyncMetrics {
     lastSuccessAt: Date | null;
@@ -8,6 +8,7 @@ export interface PlatformSyncMetrics {
 }
 export declare class SocialSyncState {
     key: string;
+    tenantId?: Types.ObjectId | null;
     lastSyncStartedAt: Date | null;
     lastSyncCompletedAt: Date | null;
     lastSyncSuccessAt: Date | null;
@@ -19,7 +20,7 @@ export declare class SocialSyncState {
 export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSyncState, import("mongoose").Model<SocialSyncState, any, any, any, any, any, SocialSyncState>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SocialSyncState, Document<unknown, {}, SocialSyncState, {
     id: string;
 }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-    _id: import("mongoose").Types.ObjectId;
+    _id: Types.ObjectId;
 } & {
     __v: number;
 }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -28,7 +29,16 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     key?: import("mongoose").SchemaDefinitionProperty<string, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    tenantId?: import("mongoose").SchemaDefinitionProperty<Types.ObjectId | null | undefined, SocialSyncState, Document<unknown, {}, SocialSyncState, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -37,7 +47,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     lastSyncStartedAt?: import("mongoose").SchemaDefinitionProperty<Date | null, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -46,7 +56,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     lastSyncCompletedAt?: import("mongoose").SchemaDefinitionProperty<Date | null, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -55,7 +65,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     lastSyncSuccessAt?: import("mongoose").SchemaDefinitionProperty<Date | null, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -64,7 +74,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     lastError?: import("mongoose").SchemaDefinitionProperty<string | null, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -73,7 +83,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     rateLimitUntil?: import("mongoose").SchemaDefinitionProperty<Date | null, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -82,7 +92,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     facebook?: import("mongoose").SchemaDefinitionProperty<PlatformSyncMetrics, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -91,7 +101,7 @@ export declare const SocialSyncStateSchema: import("mongoose").Schema<SocialSync
     instagram?: import("mongoose").SchemaDefinitionProperty<PlatformSyncMetrics, SocialSyncState, Document<unknown, {}, SocialSyncState, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialSyncState & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{

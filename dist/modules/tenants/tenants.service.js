@@ -70,6 +70,8 @@ const notifications_service_1 = require("../notifications/notifications.service"
 const system_alert_schema_1 = require("../notifications/system-alert.schema");
 const types_1 = require("../../shared/types");
 const registration_form_types_1 = require("../registration-form/registration-form.types");
+const social_media_service_1 = require("../social-media/social-media.service");
+const social_token_crypto_1 = require("../social-media/social-token.crypto");
 function saveBase64Image(base64Str, tenantSlug, prefix) {
     if (!base64Str || typeof base64Str !== 'string' || !base64Str.startsWith('data:image/')) {
         return base64Str;
@@ -121,6 +123,9 @@ function sanitizeBrandingImages(branding, slug) {
     if (result.splashScreenUrl && typeof result.splashScreenUrl === 'string' && result.splashScreenUrl.startsWith('data:image/')) {
         result.splashScreenUrl = saveBase64Image(result.splashScreenUrl, slug, 'splashScreenUrl');
     }
+    if (result.leaderPhotoUrl && typeof result.leaderPhotoUrl === 'string' && result.leaderPhotoUrl.startsWith('data:image/')) {
+        result.leaderPhotoUrl = saveBase64Image(result.leaderPhotoUrl, slug, 'leaderPhotoUrl');
+    }
     if (Array.isArray(result.splashScreens)) {
         result.splashScreens = result.splashScreens.map((screen, idx) => {
             if (screen && screen.mediaUrl && typeof screen.mediaUrl === 'string' && screen.mediaUrl.startsWith('data:image/')) {
@@ -135,7 +140,7 @@ function sanitizeBrandingImages(branding, slug) {
     return result;
 }
 let TenantsService = class TenantsService {
-    constructor(tenantModel, featureModel, adminUserModel, areaLevelModel, areaModel, userModel, complaintModel, volunteerModel, eventModel, pollModel, subscriptionModel, planModel, configService, auditLogsService, notificationsService) {
+    constructor(tenantModel, featureModel, adminUserModel, areaLevelModel, areaModel, userModel, complaintModel, volunteerModel, eventModel, pollModel, subscriptionModel, planModel, configService, auditLogsService, notificationsService, socialMediaService) {
         this.tenantModel = tenantModel;
         this.featureModel = featureModel;
         this.adminUserModel = adminUserModel;
@@ -151,6 +156,12 @@ let TenantsService = class TenantsService {
         this.configService = configService;
         this.auditLogsService = auditLogsService;
         this.notificationsService = notificationsService;
+        this.socialMediaService = socialMediaService;
+    }
+    getSocialCryptoSeed() {
+        return (this.configService.get('META_TOKEN_ENCRYPTION_KEY')?.trim() ||
+            this.configService.get('JWT_SECRET')?.trim() ||
+            '');
     }
     async onModuleInit() {
         try {
@@ -194,6 +205,7 @@ let TenantsService = class TenantsService {
         branding.primaryColor = branding.primaryColor || '#1a56db';
         branding.secondaryColor = branding.secondaryColor || '#f59e0b';
         const sanitizedBranding = sanitizeBrandingImages(branding, dto.slug.toLowerCase().trim());
+        const socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto.socialIntegration, null, this.getSocialCryptoSeed());
         const newTenant = new this.tenantModel({
             slug: dto.slug.toLowerCase().trim(),
             name: finalName,
@@ -207,6 +219,7 @@ let TenantsService = class TenantsService {
             electionType: dto.electionType || 'other',
             customDomain: dto.customDomain || undefined,
             branding: sanitizedBranding,
+            socialIntegration,
             settings: dto.settings || {
                 registrationFields: [
                     { key: 'name', label: 'Full Name', type: 'text', required: true },
@@ -280,7 +293,13 @@ let TenantsService = class TenantsService {
         catch (e) {
             console.warn('Could not record system alert for tenant creation:', e);
         }
-        return tenant;
+        if (this.socialMediaService &&
+            socialIntegration.enabled &&
+            socialIntegration.accessTokenConfigured &&
+            (socialIntegration.facebookPageId || socialIntegration.instagramBusinessId)) {
+            void this.socialMediaService.syncTenant(tenant, { trigger: 'manual' }).catch(() => { });
+        }
+        return (0, social_token_crypto_1.sanitizeTenantDoc)(tenant);
     }
     async onboardFull(dto, user, ip, userAgent) {
         const tenant = await this.create(dto);
@@ -516,18 +535,20 @@ let TenantsService = class TenantsService {
         };
     }
     async findAll() {
-        return this.tenantModel.find().select('-__v').sort({ createdAt: -1 });
+        const docs = await this.tenantModel.find().select('-__v').sort({ createdAt: -1 }).lean();
+        return docs.map((d) => (0, social_token_crypto_1.sanitizeTenantDoc)(d));
     }
     async findOne(id) {
-        const tenant = await this.tenantModel.findById(id);
-        if (!tenant)
-            throw new common_1.NotFoundException('Tenant not found');
-        return tenant;
-    }
-    async getFullProfile(id) {
         const tenant = await this.tenantModel.findById(id).lean();
         if (!tenant)
             throw new common_1.NotFoundException('Tenant not found');
+        return (0, social_token_crypto_1.sanitizeTenantDoc)(tenant);
+    }
+    async getFullProfile(id) {
+        const tenantRaw = await this.tenantModel.findById(id).lean();
+        if (!tenantRaw)
+            throw new common_1.NotFoundException('Tenant not found');
+        const tenant = (0, social_token_crypto_1.sanitizeTenantDoc)(tenantRaw);
         const tenantObjId = new mongoose_2.Types.ObjectId(id);
         const [admins, features, areaLevels, areas, subscription, plan, totalCitizens, totalVolunteers, totalComplaints, totalEvents, totalPolls,] = await Promise.all([
             this.adminUserModel.find({ tenantId: tenantObjId }).select('-password -__v').sort({ createdAt: -1 }).lean(),
@@ -627,8 +648,43 @@ let TenantsService = class TenantsService {
             }
             updateSet.branding = sanitizeBrandingImages(mergedBranding, existing.slug);
         }
+        if (dto.socialIntegration) {
+            updateSet.socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto.socialIntegration, existing.socialIntegration, this.getSocialCryptoSeed());
+        }
         const tenant = await this.tenantModel.findByIdAndUpdate(id, { $set: updateSet }, { new: true });
-        return tenant;
+        if (tenant &&
+            dto.socialIntegration &&
+            this.socialMediaService &&
+            tenant.socialIntegration?.enabled &&
+            tenant.socialIntegration?.accessTokenConfigured &&
+            (tenant.socialIntegration?.facebookPageId ||
+                tenant.socialIntegration?.instagramBusinessId)) {
+            void this.socialMediaService.syncTenant(tenant, { trigger: 'manual' }).catch(() => { });
+        }
+        return tenant ? (0, social_token_crypto_1.sanitizeTenantDoc)(tenant) : tenant;
+    }
+    async updateSocialIntegration(id, dto) {
+        const existing = await this.tenantModel.findById(id);
+        if (!existing)
+            throw new common_1.NotFoundException('Tenant not found');
+        const socialIntegration = (0, social_token_crypto_1.buildSocialIntegrationPayload)(dto, existing.socialIntegration, this.getSocialCryptoSeed());
+        const updated = await this.tenantModel.findByIdAndUpdate(id, { $set: { socialIntegration } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Tenant not found');
+        let syncResult = null;
+        if (this.socialMediaService &&
+            updated.socialIntegration?.accessTokenConfigured &&
+            (updated.socialIntegration?.facebookPageId ||
+                updated.socialIntegration?.instagramBusinessId)) {
+            syncResult = await this.socialMediaService.syncTenant(updated, {
+                trigger: 'manual',
+                ignoreDisabled: true,
+            });
+        }
+        return {
+            tenant: (0, social_token_crypto_1.sanitizeTenantDoc)(updated),
+            syncResult,
+        };
     }
     async updateBranding(id, branding) {
         const queryId = mongoose_2.Types.ObjectId.isValid(id) ? new mongoose_2.Types.ObjectId(id.toString()) : id;
@@ -657,7 +713,8 @@ let TenantsService = class TenantsService {
             updatePayload.title = title;
             updatePayload.name = title;
         }
-        return this.tenantModel.findByIdAndUpdate(queryId, { $set: updatePayload }, { new: true });
+        const updated = await this.tenantModel.findByIdAndUpdate(queryId, { $set: updatePayload }, { new: true });
+        return updated ? (0, social_token_crypto_1.sanitizeTenantDoc)(updated) : updated;
     }
     async toggleFeature(tenantId, featureKey, isEnabled) {
         const { Types } = await Promise.resolve().then(() => __importStar(require('mongoose')));
@@ -920,6 +977,7 @@ exports.TenantsService = TenantsService = __decorate([
     __param(9, (0, mongoose_1.InjectModel)(poll_schema_1.Poll.name)),
     __param(10, (0, mongoose_1.InjectModel)(subscription_schema_1.Subscription.name)),
     __param(11, (0, mongoose_1.InjectModel)(plan_schema_1.Plan.name)),
+    __param(15, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
@@ -934,6 +992,7 @@ exports.TenantsService = TenantsService = __decorate([
         mongoose_2.Model,
         config_1.ConfigService,
         audit_logs_service_1.AuditLogsService,
-        notifications_service_1.NotificationsService])
+        notifications_service_1.NotificationsService,
+        social_media_service_1.SocialMediaService])
 ], TenantsService);
 //# sourceMappingURL=tenants.service.js.map

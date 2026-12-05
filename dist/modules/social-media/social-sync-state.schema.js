@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SocialSyncStateSchema = exports.SocialSyncState = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 let SocialSyncState = class SocialSyncState {
 };
 exports.SocialSyncState = SocialSyncState;
@@ -18,6 +19,10 @@ __decorate([
     (0, mongoose_1.Prop)({ required: true, unique: true, default: 'default' }),
     __metadata("design:type", String)
 ], SocialSyncState.prototype, "key", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Tenant', index: true, default: null }),
+    __metadata("design:type", Object)
+], SocialSyncState.prototype, "tenantId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Date, default: null }),
     __metadata("design:type", Object)

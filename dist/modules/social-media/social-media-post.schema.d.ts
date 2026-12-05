@@ -1,4 +1,4 @@
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 export type SocialMediaPostDocument = SocialMediaPost & Document;
 export declare enum SocialPlatform {
     FACEBOOK = "facebook",
@@ -19,6 +19,7 @@ export interface SocialCarouselItem {
     thumbnailUrl?: string | null;
 }
 export declare class SocialMediaPost {
+    tenantId: Types.ObjectId;
     platform: SocialPlatform;
     originalPostId: string;
     mediaType: SocialMediaType;
@@ -34,16 +35,25 @@ export declare class SocialMediaPost {
 export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMediaPost, import("mongoose").Model<SocialMediaPost, any, any, any, any, any, SocialMediaPost>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
     id: string;
 }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-    _id: import("mongoose").Types.ObjectId;
+    _id: Types.ObjectId;
 } & {
     __v: number;
 }, "id"> & import("mongoose").HydratedDocumentOverrides<{
     id: string;
 }>, {
+    tenantId?: import("mongoose").SchemaDefinitionProperty<Types.ObjectId, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
     platform?: import("mongoose").SchemaDefinitionProperty<SocialPlatform, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -52,7 +62,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     originalPostId?: import("mongoose").SchemaDefinitionProperty<string, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -61,7 +71,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     mediaType?: import("mongoose").SchemaDefinitionProperty<SocialMediaType, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -70,7 +80,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     caption?: import("mongoose").SchemaDefinitionProperty<string, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -79,7 +89,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     mediaUrl?: import("mongoose").SchemaDefinitionProperty<string | null | undefined, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -88,7 +98,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     thumbnailUrl?: import("mongoose").SchemaDefinitionProperty<string | null | undefined, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -97,7 +107,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     carouselItems?: import("mongoose").SchemaDefinitionProperty<SocialCarouselItem[], SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -106,7 +116,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     permalink?: import("mongoose").SchemaDefinitionProperty<string, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -115,7 +125,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     publishedAt?: import("mongoose").SchemaDefinitionProperty<Date, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -124,7 +134,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     lastSyncedAt?: import("mongoose").SchemaDefinitionProperty<Date, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -133,7 +143,7 @@ export declare const SocialMediaPostSchema: import("mongoose").Schema<SocialMedi
     isActive?: import("mongoose").SchemaDefinitionProperty<boolean, SocialMediaPost, Document<unknown, {}, SocialMediaPost, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<SocialMediaPost & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{

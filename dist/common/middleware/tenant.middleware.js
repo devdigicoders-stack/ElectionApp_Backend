@@ -27,7 +27,11 @@ let TenantMiddleware = class TenantMiddleware {
         const headerTenantId = req.headers['x-tenant-id'];
         const querySlug = req.query?.['tenant'];
         const queryTenantId = req.query?.['tenantId'];
-        const host = (req.hostname || '').toLowerCase().trim();
+        const explicitDomainRaw = req.query?.['domain'] ||
+            req.headers['x-tenant-domain'] ||
+            '';
+        const explicitDomain = explicitDomainRaw.toLowerCase().trim().split(':')[0];
+        const host = (explicitDomain || req.hostname || '').toLowerCase().trim().split(':')[0];
         const isLocalhost = host === 'localhost' || host === '127.0.0.1';
         const isCloudHosting = host.endsWith('onrender.com') ||
             host.endsWith('vercel.app') ||
@@ -47,7 +51,7 @@ let TenantMiddleware = class TenantMiddleware {
             }
             else {
                 const parts = host.split('.');
-                if (parts.length > 2) {
+                if (parts.length > 2 && !['www', 'api', 'app', 'admin'].includes(parts[0])) {
                     subdomain = parts[0];
                 }
             }

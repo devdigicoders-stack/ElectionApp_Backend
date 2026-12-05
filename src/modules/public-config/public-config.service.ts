@@ -5,6 +5,8 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { TenantFeature, TenantFeatureDocument } from '../features/tenant-feature.schema';
 import { AreaLevel, AreaLevelDocument } from '../areas/area.schema';
 
+import { sanitizeSocialIntegration } from '../social-media/social-token.crypto';
+
 @Injectable()
 export class PublicConfigService {
   constructor(
@@ -37,6 +39,8 @@ export class PublicConfigService {
       logoUrl: logo,
     };
 
+    const safeSocial = sanitizeSocialIntegration(tenant.socialIntegration);
+
     return {
       tenant: {
         id: tenant._id,
@@ -44,8 +48,15 @@ export class PublicConfigService {
         name: tenant.name,
         title: tenant.title || title || tenant.name,
         status: tenant.status,
+        customDomain: tenant.customDomain || null,
       },
       branding: normalizedBranding,
+      socialIntegration: {
+        enabled: safeSocial.enabled,
+        accessTokenConfigured: safeSocial.accessTokenConfigured,
+        facebookConfigured: Boolean(safeSocial.facebookPageId),
+        instagramConfigured: Boolean(safeSocial.instagramBusinessId),
+      },
       // registration form config from tenant settings
       registrationFields: tenant.settings?.registrationFields ?? [],
       // which features are ON for this tenant

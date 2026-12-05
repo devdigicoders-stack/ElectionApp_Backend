@@ -29,15 +29,15 @@ __decorate([
     __metadata("design:type", String)
 ], Tenant.prototype, "title", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ unique: true, sparse: true }),
+    (0, mongoose_1.Prop)({ type: String, unique: true, sparse: true }),
     __metadata("design:type", String)
 ], Tenant.prototype, "customDomain", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: false }),
+    (0, mongoose_1.Prop)({ type: Boolean, default: false }),
     __metadata("design:type", Boolean)
 ], Tenant.prototype, "isCustomDomainVerified", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: null }),
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
     __metadata("design:type", Date)
 ], Tenant.prototype, "customDomainVerifiedAt", void 0);
 __decorate([
@@ -84,17 +84,33 @@ __decorate([
     __metadata("design:type", String)
 ], Tenant.prototype, "electionType", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: false }),
+    (0, mongoose_1.Prop)({ type: Boolean, default: false }),
     __metadata("design:type", Boolean)
 ], Tenant.prototype, "isPublished", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: types_1.TenantStatus.TRIAL, enum: Object.values(types_1.TenantStatus) }),
+    (0, mongoose_1.Prop)({ type: String, default: types_1.TenantStatus.TRIAL, enum: Object.values(types_1.TenantStatus) }),
     __metadata("design:type", String)
 ], Tenant.prototype, "status", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object, default: {} }),
     __metadata("design:type", Object)
 ], Tenant.prototype, "branding", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: Object,
+        default: () => ({
+            enabled: false,
+            graphVersion: 'v27.0',
+            facebookPageId: '',
+            instagramBusinessId: '',
+            syncIntervalMs: 60000,
+            metaAccessTokenEncrypted: null,
+            accessTokenConfigured: false,
+            tokenHint: null,
+        }),
+    }),
+    __metadata("design:type", Object)
+], Tenant.prototype, "socialIntegration", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object, default: {} }),
     __metadata("design:type", Object)
@@ -104,15 +120,15 @@ __decorate([
     __metadata("design:type", mongoose_2.Types.ObjectId)
 ], Tenant.prototype, "planId", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: null }),
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
     __metadata("design:type", Date)
 ], Tenant.prototype, "trialEndsAt", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: null }),
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
     __metadata("design:type", Date)
 ], Tenant.prototype, "subscriptionStartsAt", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: null }),
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
     __metadata("design:type", Date)
 ], Tenant.prototype, "subscriptionEndsAt", void 0);
 exports.Tenant = Tenant = __decorate([

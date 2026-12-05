@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SocialMediaPostSchema = exports.SocialMediaPost = exports.SocialMediaType = exports.SocialPlatform = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 var SocialPlatform;
 (function (SocialPlatform) {
     SocialPlatform["FACEBOOK"] = "facebook";
@@ -28,6 +29,10 @@ var SocialMediaType;
 let SocialMediaPost = class SocialMediaPost {
 };
 exports.SocialMediaPost = SocialMediaPost;
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Tenant', required: true, index: true }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], SocialMediaPost.prototype, "tenantId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
         type: String,
@@ -96,7 +101,12 @@ exports.SocialMediaPost = SocialMediaPost = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true, collection: 'social_media_posts' })
 ], SocialMediaPost);
 exports.SocialMediaPostSchema = mongoose_1.SchemaFactory.createForClass(SocialMediaPost);
-exports.SocialMediaPostSchema.index({ platform: 1, originalPostId: 1 }, { unique: true });
-exports.SocialMediaPostSchema.index({ isActive: 1, platform: 1, publishedAt: -1 });
-exports.SocialMediaPostSchema.index({ isActive: 1, publishedAt: -1 });
+exports.SocialMediaPostSchema.index({ tenantId: 1, platform: 1, originalPostId: 1 }, { unique: true });
+exports.SocialMediaPostSchema.index({
+    tenantId: 1,
+    isActive: 1,
+    platform: 1,
+    publishedAt: -1,
+});
+exports.SocialMediaPostSchema.index({ tenantId: 1, isActive: 1, publishedAt: -1 });
 //# sourceMappingURL=social-media-post.schema.js.map

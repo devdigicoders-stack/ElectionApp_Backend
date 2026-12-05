@@ -10,12 +10,19 @@ export declare class PublicConfigController {
             name: string;
             title: any;
             status: import("../../shared/types").TenantStatus;
+            customDomain: string | null;
         };
         branding: {
             title: any;
             platformName: any;
             logo: any;
             logoUrl: any;
+        };
+        socialIntegration: {
+            enabled: boolean;
+            accessTokenConfigured: boolean;
+            facebookConfigured: boolean;
+            instagramConfigured: boolean;
         };
         registrationFields: any[];
         enabledFeatures: {

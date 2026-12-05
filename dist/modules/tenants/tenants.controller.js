@@ -16,11 +16,14 @@ exports.TenantsController = void 0;
 const common_1 = require("@nestjs/common");
 const tenants_service_1 = require("./tenants.service");
 const tenant_dto_1 = require("./tenant.dto");
+const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const types_1 = require("../../shared/types");
+const social_media_service_1 = require("../social-media/social-media.service");
 let TenantsController = class TenantsController {
-    constructor(tenantsService) {
+    constructor(tenantsService, socialMediaService) {
         this.tenantsService = tenantsService;
+        this.socialMediaService = socialMediaService;
     }
     create(dto) {
         return this.tenantsService.create(dto);
@@ -48,6 +51,18 @@ let TenantsController = class TenantsController {
     }
     updateBranding(id, branding) {
         return this.tenantsService.updateBranding(id, branding);
+    }
+    updateSocialIntegration(id, dto) {
+        return this.tenantsService.updateSocialIntegration(id, dto);
+    }
+    getSocialStatus(id) {
+        return this.socialMediaService.getStatusForTenantId(id);
+    }
+    triggerSocialSync(id) {
+        return this.socialMediaService.syncTenantById(id, {
+            trigger: 'manual',
+            ignoreDisabled: true,
+        });
     }
     getFeatures(id) {
         return this.tenantsService.getFeatures(id);
@@ -155,6 +170,34 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], TenantsController.prototype, "updateBranding", null);
 __decorate([
+    (0, common_1.Patch)(':id/social-integration'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, tenant_dto_1.UpdateSocialIntegrationDto]),
+    __metadata("design:returntype", void 0)
+], TenantsController.prototype, "updateSocialIntegration", null);
+__decorate([
+    (0, common_1.Get)(':id/social-status'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], TenantsController.prototype, "getSocialStatus", null);
+__decorate([
+    (0, common_1.Post)(':id/social-sync'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], TenantsController.prototype, "triggerSocialSync", null);
+__decorate([
     (0, common_1.Get)(':id/features'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -245,6 +288,7 @@ __decorate([
 ], TenantsController.prototype, "getImpersonationHistory", null);
 exports.TenantsController = TenantsController = __decorate([
     (0, common_1.Controller)('super-admin/tenants'),
-    __metadata("design:paramtypes", [tenants_service_1.TenantsService])
+    __metadata("design:paramtypes", [tenants_service_1.TenantsService,
+        social_media_service_1.SocialMediaService])
 ], TenantsController);
 //# sourceMappingURL=tenants.controller.js.map

@@ -1,13 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ConfigService } from '@nestjs/config';
+import { Types } from 'mongoose';
 import { SocialMediaService } from './social-media.service';
 import { SocialMediaType, SocialPlatform } from './social-media-post.schema';
+import {
+  buildSocialIntegrationPayload,
+  decryptSocialToken,
+  encryptSocialToken,
+  sanitizeSocialIntegration,
+} from './social-token.crypto';
 
-describe('SocialMediaService', () => {
+describe('SocialMediaService (Multi-Tenant)', () => {
   let service: SocialMediaService;
   let mockPostModel: any;
   let mockSyncStateModel: any;
+  let mockTenantModel: any;
   let mockConfigService: Partial<ConfigService>;
+  let sampleTenant: any;
+  const cryptoSeed = 'unit-test-jwt-secret-key';
+  const samplePlainToken = 'EAA_TEST_TOKEN_SECRET_1234567890';
 
   beforeEach(() => {
     const findChain = {
@@ -31,11 +42,32 @@ describe('SocialMediaService', () => {
       findOneAndUpdate: vi.fn().mockResolvedValue({}),
     };
 
+    sampleTenant = {
+      _id: new Types.ObjectId('66a000000000000000000001'),
+      slug: 'rahulgandhi',
+      socialIntegration: buildSocialIntegrationPayload(
+        {
+          enabled: true,
+          graphVersion: 'v27.0',
+          facebookPageId: '1497857683412721',
+          instagramBusinessId: '17841437907719838',
+          metaAccessToken: samplePlainToken,
+          syncIntervalMs: 60000,
+        },
+        null,
+        cryptoSeed,
+      ),
+    };
+
+    mockTenantModel = {
+      find: vi.fn().mockResolvedValue([sampleTenant]),
+      findById: vi.fn().mockResolvedValue(sampleTenant),
+      findOne: vi.fn().mockResolvedValue(sampleTenant),
+    };
+
     const envMap: Record<string, string> = {
+      JWT_SECRET: cryptoSeed,
       META_GRAPH_VERSION: 'v27.0',
-      FACEBOOK_PAGE_ID: '1497857683412721',
-      INSTAGRAM_BUSINESS_ID: '17841437907719838',
-      META_ACCESS_TOKEN: 'EAA_TEST_TOKEN_SECRET_1234567890',
       SOCIAL_SYNC_INTERVAL: '60000',
     };
 
@@ -46,12 +78,25 @@ describe('SocialMediaService', () => {
     service = new SocialMediaService(
       mockPostModel,
       mockSyncStateModel,
+      mockTenantModel,
       mockConfigService as ConfigService,
     );
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('encrypts and decrypts tenant Meta access tokens safely and strips encrypted secrets in views', () => {
+    const encrypted = encryptSocialToken(samplePlainToken, cryptoSeed);
+    expect(encrypted).not.toContain(samplePlainToken);
+    expect(decryptSocialToken(encrypted, cryptoSeed)).toBe(samplePlainToken);
+
+    const safeView = sanitizeSocialIntegration(sampleTenant.socialIntegration);
+    expect(safeView.accessTokenConfigured).toBe(true);
+    expect(safeView.tokenHint).toBe('...7890');
+    expect((safeView as any).metaAccessTokenEncrypted).toBeUndefined();
+    expect(JSON.stringify(safeView)).not.toContain(samplePlainToken);
   });
 
   it('normalizes Facebook image, video, and carousel album posts accurately', () => {
@@ -161,7 +206,7 @@ describe('SocialMediaService', () => {
     expect(igCarousel?.carouselItems).toHaveLength(2);
   });
 
-  it('redacts Meta access tokens from error messages and status responses', () => {
+  it('redacts Meta access tokens from error messages', () => {
     const sanitized = service.sanitizeErrorMessage(
       'Request failed for https://graph.facebook.com/v27.0?access_token=EAAsecretTokenValue12345 with Bearer EAAanotherSecretToken999',
     );
@@ -169,7 +214,7 @@ describe('SocialMediaService', () => {
     expect(sanitized).not.toContain('EAAanotherSecretToken999');
   });
 
-  it('prevents overlapping sync runs and retains cached data on Meta errors', async () => {
+  it('prevents overlapping sync runs per tenant and retains cached data on Meta errors', async () => {
     let resolveFetch!: (val: any) => void;
     const pendingFetch = new Promise((resolve) => {
       resolveFetch = resolve;
@@ -180,10 +225,11 @@ describe('SocialMediaService', () => {
       vi.fn().mockImplementation(() => pendingFetch),
     );
 
-    const firstSync = service.syncAll({ trigger: 'manual' });
-    const secondSync = await service.syncAll({ trigger: 'manual' });
+    const firstSync = service.syncTenant(sampleTenant, { trigger: 'manual' });
+    const secondSync = await service.syncTenant(sampleTenant, { trigger: 'manual' });
     expect(secondSync).toEqual({
       skipped: true,
+      tenantSlug: 'rahulgandhi',
       reason: 'Synchronization is already in progress',
     });
 
@@ -204,11 +250,19 @@ describe('SocialMediaService', () => {
     expect(mockPostModel.bulkWrite).not.toHaveBeenCalled();
   });
 
-  it('never leaks META_ACCESS_TOKEN in getStatus response', async () => {
-    const status = await service.getStatus();
+  it('scopes getPosts and getStatusForTenant strictly by tenantId without exposing tokens', async () => {
+    await service.getPosts(sampleTenant, { platform: 'all', page: 1, limit: 6 });
+    expect(mockPostModel.find).toHaveBeenCalledWith({
+      tenantId: sampleTenant._id,
+      isActive: true,
+    });
+
+    const status = await service.getStatusForTenant(sampleTenant);
+    expect(status.tenantSlug).toBe('rahulgandhi');
     expect(status.configured.accessTokenConfigured).toBe(true);
+    expect(JSON.stringify(status)).not.toContain(samplePlainToken);
     expect(JSON.stringify(status)).not.toContain(
-      'EAA_TEST_TOKEN_SECRET_1234567890',
+      sampleTenant.socialIntegration.metaAccessTokenEncrypted,
     );
   });
 });

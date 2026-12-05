@@ -60,6 +60,38 @@ export declare class Tenant {
         privacyPolicyContent?: string;
         termsContent?: string;
         socialLinks?: Record<string, string>;
+        heroTitle?: string;
+        heroHighlight?: string;
+        heroDescription?: string;
+        impactStats?: Array<{
+            label: string;
+            value: number;
+            prefix?: string;
+            suffix?: string;
+        }>;
+        schemes?: Array<{
+            id?: string;
+            title: string;
+            category?: string;
+            status?: string;
+            imageUrl?: string;
+            summary: string;
+            benefitsAndFees?: string;
+            officialUrl?: string;
+            eligibility?: string[];
+            documents?: string[];
+            process?: string[];
+        }>;
+    };
+    socialIntegration?: {
+        enabled?: boolean;
+        graphVersion?: string;
+        facebookPageId?: string;
+        instagramBusinessId?: string;
+        syncIntervalMs?: number;
+        metaAccessTokenEncrypted?: string | null;
+        accessTokenConfigured?: boolean;
+        tokenHint?: string | null;
     };
     settings: {
         registrationFields?: any[];
@@ -266,7 +298,47 @@ export declare const TenantSchema: import("mongoose").Schema<Tenant, import("mon
         privacyPolicyContent?: string;
         termsContent?: string;
         socialLinks?: Record<string, string>;
+        heroTitle?: string;
+        heroHighlight?: string;
+        heroDescription?: string;
+        impactStats?: Array<{
+            label: string;
+            value: number;
+            prefix?: string;
+            suffix?: string;
+        }>;
+        schemes?: Array<{
+            id?: string;
+            title: string;
+            category?: string;
+            status?: string;
+            imageUrl?: string;
+            summary: string;
+            benefitsAndFees?: string;
+            officialUrl?: string;
+            eligibility?: string[];
+            documents?: string[];
+            process?: string[];
+        }>;
     }, Tenant, Document<unknown, {}, Tenant, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    socialIntegration?: import("mongoose").SchemaDefinitionProperty<{
+        enabled?: boolean;
+        graphVersion?: string;
+        facebookPageId?: string;
+        instagramBusinessId?: string;
+        syncIntervalMs?: number;
+        metaAccessTokenEncrypted?: string | null;
+        accessTokenConfigured?: boolean;
+        tokenHint?: string | null;
+    } | undefined, Tenant, Document<unknown, {}, Tenant, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
         _id: Types.ObjectId;
