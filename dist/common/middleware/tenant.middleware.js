@@ -79,21 +79,32 @@ let TenantMiddleware = class TenantMiddleware {
                 throw new common_1.BadRequestException(`Tenant not found for "tenantId": "${queryTenantId}". Provide a valid 24-character ObjectId or tenant slug.`);
             }
         }
-        else if (headerSlug) {
-            tenant = await this.tenantModel.findOne({ slug: headerSlug.toLowerCase().trim() });
+        else if (headerSlug && headerSlug.trim()) {
+            const cleanSlug = headerSlug.toLowerCase().trim();
+            tenant = await this.tenantModel.findOne({ slug: cleanSlug });
+            if (!tenant) {
+                throw new common_1.NotFoundException(`Tenant not found for slug "${cleanSlug}".`);
+            }
         }
-        else if (querySlug) {
-            tenant = await this.tenantModel.findOne({ slug: querySlug.toLowerCase().trim() });
+        else if (querySlug && querySlug.trim()) {
+            const cleanSlug = querySlug.toLowerCase().trim();
+            tenant = await this.tenantModel.findOne({ slug: cleanSlug });
+            if (!tenant) {
+                throw new common_1.NotFoundException(`Tenant not found for slug "${cleanSlug}".`);
+            }
         }
         else if (subdomain) {
             tenant = await this.tenantModel.findOne({
                 $or: [{ customDomain: host }, { slug: subdomain.toLowerCase() }],
             });
+            if (!tenant) {
+                throw new common_1.NotFoundException(`Tenant not found for subdomain "${subdomain.toLowerCase()}".`);
+            }
         }
         else {
             tenant = await this.tenantModel.findOne({ customDomain: host });
         }
-        if (!tenant && (isLocalhost || isCloudHosting || isBaseApiDomain)) {
+        if (!tenant && !headerSlug && !querySlug && !subdomain && (isLocalhost || isCloudHosting || isBaseApiDomain)) {
             const defaultSlug = (process.env.DEFAULT_TENANT_SLUG || 'demo').toLowerCase().trim();
             tenant = (await this.tenantModel.findOne({ slug: defaultSlug })) || (await this.tenantModel.findOne({ status: types_1.TenantStatus.ACTIVE }));
         }
