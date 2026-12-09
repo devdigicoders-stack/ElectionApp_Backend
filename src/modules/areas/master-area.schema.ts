@@ -11,7 +11,12 @@ export type AreaLevelType =
   | 'block'
   | 'panchayat'
   | 'gram'
-  | 'ward';
+  | 'ward'
+  | 'municipal_body'
+  | 'zone'
+  | 'mohalla'
+  | 'street'
+  | 'booth';
 
 @Schema({ timestamps: true })
 export class MasterArea {
@@ -23,9 +28,29 @@ export class MasterArea {
 
   @Prop({
     required: true,
-    enum: ['state', 'lok_sabha', 'district', 'vidhan_sabha', 'block', 'panchayat', 'gram', 'ward'],
+    enum: [
+      'state',
+      'lok_sabha',
+      'district',
+      'vidhan_sabha',
+      'block',
+      'panchayat',
+      'gram',
+      'ward',
+      'municipal_body',
+      'zone',
+      'mohalla',
+      'street',
+      'booth',
+    ],
   })
   levelType: AreaLevelType;
+
+  @Prop({ default: null, trim: true })
+  nameHindi?: string;
+
+  @Prop({ default: null, trim: true })
+  municipalBodyType?: string;
 
   // Level 1: State has no parent
   // Level 2: Lok Sabha belongs to State
