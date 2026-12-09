@@ -152,15 +152,28 @@ export class AuthService {
   }
 
   async adminLogin(dto: AdminLoginDto, tenant: TenantDocument) {
-    const admin = await this.adminUserModel
-      .findOne({
-        $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
-        email: dto.email,
-        isActive: true,
-      })
-      .select('+passwordHash');
+    let resolvedTenant = tenant;
+    let admin = tenant
+      ? await this.adminUserModel
+          .findOne({
+            $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+            email: dto.email,
+            isActive: true,
+          })
+          .select('+passwordHash')
+      : null;
 
-    if (!admin) throw new UnauthorizedException('Invalid credentials');
+    if (!admin) {
+      admin = await this.adminUserModel
+        .findOne({ email: dto.email, isActive: true })
+        .select('+passwordHash');
+      if (admin && admin.tenantId) {
+        const foundTenant = await this.adminUserModel.db.model<TenantDocument>('Tenant').findById(admin.tenantId);
+        if (foundTenant) resolvedTenant = foundTenant;
+      }
+    }
+
+    if (!admin || !resolvedTenant) throw new UnauthorizedException('Invalid credentials');
 
     const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
     if (!isValid) throw new UnauthorizedException('Invalid credentials');
@@ -171,7 +184,7 @@ export class AuthService {
 
     const token = this.jwtService.sign({
       sub: admin._id,
-      tenantId: tenant._id,
+      tenantId: resolvedTenant._id,
       role: admin.role,
       department: admin.department || staffDepts[0] || '',
       departments: staffDepts,
@@ -186,15 +199,14 @@ export class AuthService {
         role: admin.role,
         department: admin.department || staffDepts[0] || '',
         departments: staffDepts,
+        tenantSlug: resolvedTenant.slug,
       },
-      tenant: tenant
-        ? {
-            id: tenant._id,
-            name: tenant.name,
-            slug: tenant.slug,
-            branding: tenant.branding,
-          }
-        : undefined,
+      tenant: {
+        id: resolvedTenant._id,
+        name: resolvedTenant.name,
+        slug: resolvedTenant.slug,
+        branding: resolvedTenant.branding,
+      },
     };
   }
 
