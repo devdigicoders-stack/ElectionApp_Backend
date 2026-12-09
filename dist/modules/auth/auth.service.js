@@ -169,14 +169,27 @@ let AuthService = AuthService_1 = class AuthService {
         return { token, isNewUser, user };
     }
     async adminLogin(dto, tenant) {
-        const admin = await this.adminUserModel
-            .findOne({
-            $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
-            email: dto.email,
-            isActive: true,
-        })
-            .select('+passwordHash');
-        if (!admin)
+        let resolvedTenant = tenant;
+        let admin = tenant
+            ? await this.adminUserModel
+                .findOne({
+                $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+                email: dto.email,
+                isActive: true,
+            })
+                .select('+passwordHash')
+            : null;
+        if (!admin) {
+            admin = await this.adminUserModel
+                .findOne({ email: dto.email, isActive: true })
+                .select('+passwordHash');
+            if (admin && admin.tenantId) {
+                const foundTenant = await this.adminUserModel.db.model('Tenant').findById(admin.tenantId);
+                if (foundTenant)
+                    resolvedTenant = foundTenant;
+            }
+        }
+        if (!admin || !resolvedTenant)
             throw new common_1.UnauthorizedException('Invalid credentials');
         const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
         if (!isValid)
@@ -186,7 +199,7 @@ let AuthService = AuthService_1 = class AuthService {
             : (admin.department ? [admin.department] : []);
         const token = this.jwtService.sign({
             sub: admin._id,
-            tenantId: tenant._id,
+            tenantId: resolvedTenant._id,
             role: admin.role,
             department: admin.department || staffDepts[0] || '',
             departments: staffDepts,
@@ -200,15 +213,14 @@ let AuthService = AuthService_1 = class AuthService {
                 role: admin.role,
                 department: admin.department || staffDepts[0] || '',
                 departments: staffDepts,
+                tenantSlug: resolvedTenant.slug,
             },
-            tenant: tenant
-                ? {
-                    id: tenant._id,
-                    name: tenant.name,
-                    slug: tenant.slug,
-                    branding: tenant.branding,
-                }
-                : undefined,
+            tenant: {
+                id: resolvedTenant._id,
+                name: resolvedTenant.name,
+                slug: resolvedTenant.slug,
+                branding: resolvedTenant.branding,
+            },
         };
     }
     async superAdminLogin(dto) {

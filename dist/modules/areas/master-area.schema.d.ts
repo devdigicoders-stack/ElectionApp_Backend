@@ -1,10 +1,12 @@
 import { Document, Types } from 'mongoose';
 export type MasterAreaDocument = MasterArea & Document;
-export type AreaLevelType = 'state' | 'lok_sabha' | 'district' | 'vidhan_sabha' | 'block' | 'panchayat' | 'gram' | 'ward';
+export type AreaLevelType = 'state' | 'lok_sabha' | 'district' | 'vidhan_sabha' | 'block' | 'panchayat' | 'gram' | 'ward' | 'municipal_body' | 'zone' | 'mohalla' | 'street' | 'booth';
 export declare class MasterArea {
     name: string;
     code?: string;
     levelType: AreaLevelType;
+    nameHindi?: string;
+    municipalBodyType?: string;
     stateId?: Types.ObjectId | null;
     lokSabhaId?: Types.ObjectId | null;
     districtId?: Types.ObjectId | null;
@@ -45,6 +47,24 @@ export declare const MasterAreaSchema: import("mongoose").Schema<MasterArea, imp
         id: string;
     }>> | undefined;
     levelType?: import("mongoose").SchemaDefinitionProperty<AreaLevelType, MasterArea, Document<unknown, {}, MasterArea, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<MasterArea & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    nameHindi?: import("mongoose").SchemaDefinitionProperty<string | undefined, MasterArea, Document<unknown, {}, MasterArea, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<MasterArea & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    municipalBodyType?: import("mongoose").SchemaDefinitionProperty<string | undefined, MasterArea, Document<unknown, {}, MasterArea, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<MasterArea & {
         _id: Types.ObjectId;

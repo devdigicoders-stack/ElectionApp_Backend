@@ -37,6 +37,7 @@ export declare class AuthService {
             role: string;
             department: any;
             departments: any;
+            tenantSlug: string;
         };
         tenant: {
             id: import("mongoose").Types.ObjectId;
@@ -93,7 +94,7 @@ export declare class AuthService {
                     process?: string[];
                 }>;
             };
-        } | undefined;
+        };
     }>;
     superAdminLogin(dto: AdminLoginDto): Promise<{
         token: string;

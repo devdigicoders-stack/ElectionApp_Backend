@@ -26,10 +26,32 @@ __decorate([
 __decorate([
     (0, mongoose_1.Prop)({
         required: true,
-        enum: ['state', 'lok_sabha', 'district', 'vidhan_sabha', 'block', 'panchayat', 'gram', 'ward'],
+        enum: [
+            'state',
+            'lok_sabha',
+            'district',
+            'vidhan_sabha',
+            'block',
+            'panchayat',
+            'gram',
+            'ward',
+            'municipal_body',
+            'zone',
+            'mohalla',
+            'street',
+            'booth',
+        ],
     }),
     __metadata("design:type", String)
 ], MasterArea.prototype, "levelType", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: null, trim: true }),
+    __metadata("design:type", String)
+], MasterArea.prototype, "nameHindi", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: null, trim: true }),
+    __metadata("design:type", String)
+], MasterArea.prototype, "municipalBodyType", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'MasterArea', default: null }),
     __metadata("design:type", Object)

@@ -98,6 +98,8 @@ export declare class MasterAreasService {
                             name: string;
                             code?: string;
                             levelType: AreaLevelType;
+                            nameHindi?: string;
+                            municipalBodyType?: string;
                             stateId?: Types.ObjectId | null;
                             lokSabhaId?: Types.ObjectId | null;
                             districtId?: Types.ObjectId | null;
@@ -124,6 +126,8 @@ export declare class MasterAreasService {
                         name: string;
                         code?: string;
                         levelType: AreaLevelType;
+                        nameHindi?: string;
+                        municipalBodyType?: string;
                         stateId?: Types.ObjectId | null;
                         lokSabhaId?: Types.ObjectId | null;
                         districtId?: Types.ObjectId | null;
@@ -150,6 +154,8 @@ export declare class MasterAreasService {
                     name: string;
                     code?: string;
                     levelType: AreaLevelType;
+                    nameHindi?: string;
+                    municipalBodyType?: string;
                     stateId?: Types.ObjectId | null;
                     lokSabhaId?: Types.ObjectId | null;
                     districtId?: Types.ObjectId | null;
@@ -176,6 +182,8 @@ export declare class MasterAreasService {
                 name: string;
                 code?: string;
                 levelType: AreaLevelType;
+                nameHindi?: string;
+                municipalBodyType?: string;
                 stateId?: Types.ObjectId | null;
                 lokSabhaId?: Types.ObjectId | null;
                 districtId?: Types.ObjectId | null;
@@ -202,6 +210,8 @@ export declare class MasterAreasService {
             name: string;
             code?: string;
             levelType: AreaLevelType;
+            nameHindi?: string;
+            municipalBodyType?: string;
             stateId?: Types.ObjectId | null;
             lokSabhaId?: Types.ObjectId | null;
             districtId?: Types.ObjectId | null;
@@ -228,6 +238,8 @@ export declare class MasterAreasService {
         name: string;
         code?: string;
         levelType: AreaLevelType;
+        nameHindi?: string;
+        municipalBodyType?: string;
         stateId?: Types.ObjectId | null;
         lokSabhaId?: Types.ObjectId | null;
         districtId?: Types.ObjectId | null;

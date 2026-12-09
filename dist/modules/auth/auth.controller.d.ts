@@ -27,6 +27,7 @@ export declare class AuthController {
             role: string;
             department: any;
             departments: any;
+            tenantSlug: string;
         };
         tenant: {
             id: import("mongoose").Types.ObjectId;
@@ -83,7 +84,7 @@ export declare class AuthController {
                     process?: string[];
                 }>;
             };
-        } | undefined;
+        };
     }>;
     superAdminLogin(dto: AdminLoginDto): Promise<{
         token: string;

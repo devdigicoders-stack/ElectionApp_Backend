@@ -73,6 +73,8 @@ export declare class MasterAreasController {
                             name: string;
                             code?: string;
                             levelType: AreaLevelType;
+                            nameHindi?: string;
+                            municipalBodyType?: string;
                             stateId?: import("mongoose").Types.ObjectId | null;
                             lokSabhaId?: import("mongoose").Types.ObjectId | null;
                             districtId?: import("mongoose").Types.ObjectId | null;
@@ -99,6 +101,8 @@ export declare class MasterAreasController {
                         name: string;
                         code?: string;
                         levelType: AreaLevelType;
+                        nameHindi?: string;
+                        municipalBodyType?: string;
                         stateId?: import("mongoose").Types.ObjectId | null;
                         lokSabhaId?: import("mongoose").Types.ObjectId | null;
                         districtId?: import("mongoose").Types.ObjectId | null;
@@ -125,6 +129,8 @@ export declare class MasterAreasController {
                     name: string;
                     code?: string;
                     levelType: AreaLevelType;
+                    nameHindi?: string;
+                    municipalBodyType?: string;
                     stateId?: import("mongoose").Types.ObjectId | null;
                     lokSabhaId?: import("mongoose").Types.ObjectId | null;
                     districtId?: import("mongoose").Types.ObjectId | null;
@@ -151,6 +157,8 @@ export declare class MasterAreasController {
                 name: string;
                 code?: string;
                 levelType: AreaLevelType;
+                nameHindi?: string;
+                municipalBodyType?: string;
                 stateId?: import("mongoose").Types.ObjectId | null;
                 lokSabhaId?: import("mongoose").Types.ObjectId | null;
                 districtId?: import("mongoose").Types.ObjectId | null;
@@ -177,6 +185,8 @@ export declare class MasterAreasController {
             name: string;
             code?: string;
             levelType: AreaLevelType;
+            nameHindi?: string;
+            municipalBodyType?: string;
             stateId?: import("mongoose").Types.ObjectId | null;
             lokSabhaId?: import("mongoose").Types.ObjectId | null;
             districtId?: import("mongoose").Types.ObjectId | null;
@@ -203,6 +213,8 @@ export declare class MasterAreasController {
         name: string;
         code?: string;
         levelType: AreaLevelType;
+        nameHindi?: string;
+        municipalBodyType?: string;
         stateId?: import("mongoose").Types.ObjectId | null;
         lokSabhaId?: import("mongoose").Types.ObjectId | null;
         districtId?: import("mongoose").Types.ObjectId | null;

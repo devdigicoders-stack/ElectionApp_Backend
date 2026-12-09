@@ -51,7 +51,7 @@ let TenantMiddleware = class TenantMiddleware {
             }
             else {
                 const parts = host.split('.');
-                if (parts.length > 2 && !['www', 'api', 'app', 'admin'].includes(parts[0])) {
+                if (parts.length > 2 && !['www', 'api', 'app', 'admin', 'pwa'].includes(parts[0])) {
                     subdomain = parts[0];
                 }
             }
