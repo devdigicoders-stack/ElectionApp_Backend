@@ -1,9 +1,5 @@
-import { Injectable, Logger, OnModuleInit, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import Parser from 'rss-parser';
-import * as cron from 'node-cron';
-import { GlobalNews, GlobalNewsDocument, RssSource, RssSourceDocument } from './global-news.schema';
 
 export const NEWS_CATEGORIES = [
   'All News', 'Latest News', 'Breaking News', 'World News', 'National News',
@@ -23,29 +19,14 @@ const GOOGLE_NEWS_TOPIC_MAP: Record<string, string> = {
   'Health': 'HEALTH',
 };
 
+const DEFAULT_NEWS_IMAGE = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&auto=format&fit=crop&q=80';
+
 @Injectable()
-export class GlobalNewsService implements OnModuleInit {
+export class GlobalNewsService {
   private readonly logger = new Logger(GlobalNewsService.name);
   private readonly parser = new Parser({ timeout: 10000 });
-  private isSyncing = false;
-  private lastSyncAt: Date | null = null;
-
-  constructor(
-    @InjectModel(GlobalNews.name) private newsModel: Model<GlobalNewsDocument>,
-    @InjectModel(RssSource.name) private sourceModel: Model<RssSourceDocument>,
-  ) {}
-
-  onModuleInit() {
-    // Immediate non-blocking sync on startup
-    this.syncAllSources().catch((err) => this.logger.warn(`Initial RSS sync warning: ${err?.message}`));
-
-    // 60-second background cron job with overlap guard
-    cron.schedule('*/1 * * * *', () => {
-      if (!this.isSyncing) {
-        this.syncAllSources().catch((err) => this.logger.warn(`Cron RSS sync warning: ${err?.message}`));
-      }
-    });
-  }
+  private cache = new Map<string, { ts: number; items: any[] }>();
+  private readonly CACHE_TTL_MS = 60 * 1000;
 
   private buildGoogleNewsUrl(opts: { category?: string; query?: string; language?: string; country?: string }) {
     const lang = opts.language || 'en';
@@ -66,36 +47,15 @@ export class GlobalNewsService implements OnModuleInit {
     return `https://news.google.com/rss?hl=${hl}&gl=${country}&ceid=${ceid}`;
   }
 
-  private normalizeUrl(url: string): string {
-    try {
-      const u = new URL(url);
-      u.searchParams.delete('utm_source');
-      u.searchParams.delete('utm_medium');
-      u.searchParams.delete('utm_campaign');
-      return u.toString();
-    } catch {
-      return (url || '').trim();
+  private async fetchLiveFeed(opts: { category?: string; query?: string; language?: string; country?: string }) {
+    const url = this.buildGoogleNewsUrl(opts);
+    const cached = this.cache.get(url);
+    if (cached && Date.now() - cached.ts < this.CACHE_TTL_MS) {
+      return cached.items;
     }
-  }
 
-  async fetchAndSaveFeed(
-    feedUrl: string,
-    meta: { category: string; country: string; language: string; state?: string; district?: string; city?: string },
-  ) {
-    const feed = await this.parser.parseURL(feedUrl);
-    const items = feed?.items || [];
-    let inserted = 0;
-
-    for (const item of items.slice(0, 25)) {
-      const title = (item.title || '').trim();
-      const articleUrl = this.normalizeUrl(item.link || '');
-      const guid = (item.guid || articleUrl || title).trim();
-      if (!title || !articleUrl || !guid) continue;
-
-      const exists = await this.newsModel.exists({ $or: [{ guid }, { articleUrl }] });
-      if (exists) continue;
-
-      const sourceName = (item as any)?.source?._ || (item as any)?.creator || feed.title || 'Google News';
+    const feed = await this.parser.parseURL(url);
+    const items = (feed?.items || []).slice(0, 30).map((item, idx) => {
       const rawContent = item.content || '';
       const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
       const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
@@ -104,81 +64,36 @@ export class GlobalNewsService implements OnModuleInit {
         (item as any)?.['media:content']?.$?.url ||
         (item as any)?.['media:thumbnail']?.$?.url ||
         (imgMatch ? imgMatch[1] : '') ||
-        '';
+        DEFAULT_NEWS_IMAGE;
 
-      await this.newsModel.create({
-        title,
+      const articleUrl = (item.link || '').trim();
+      return {
+        _id: Buffer.from(item.guid || articleUrl || `${idx}-${item.title}`).toString('base64url').slice(0, 24),
+        title: (item.title || '').trim(),
         description: rawDesc.slice(0, 500),
         imageUrl,
+        coverImageUrl: imageUrl,
         articleUrl,
-        sourceName,
+        sourceName: (item as any)?.source?._ || (item as any)?.creator || feed.title || 'Google News',
         sourceUrl: feed.link || 'https://news.google.com',
-        category: meta.category,
-        country: meta.country,
-        state: meta.state || '',
-        district: meta.district || '',
-        city: meta.city || '',
-        language: meta.language,
+        category: opts.category || 'Latest News',
+        country: (opts.country || 'IN').toUpperCase(),
+        language: opts.language || 'en',
         publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
-        fetchedAt: new Date(),
-        guid,
-        isBreaking: meta.category === 'Breaking News',
-        isFeatured: false,
-      });
-      inserted += 1;
-    }
-    return inserted;
+        isBreaking: opts.category === 'Breaking News',
+        isFeatured: idx === 0,
+        status: 'published',
+      };
+    });
+
+    this.cache.set(url, { ts: Date.now(), items });
+    return items;
   }
 
   async syncAllSources() {
-    if (this.isSyncing) return { skipped: true, message: 'Sync already in progress' };
-    this.isSyncing = true;
-    let totalInserted = 0;
-
-    try {
-      const priorityFeeds = [
-        { category: 'Latest News', country: 'IN', language: 'hi' },
-        { category: 'Latest News', country: 'IN', language: 'en' },
-        { category: 'Breaking News', country: 'IN', language: 'hi', query: 'Breaking News India' },
-        { category: 'Politics', country: 'IN', language: 'hi' },
-        { category: 'National News', country: 'IN', language: 'en' },
-        { category: 'World News', country: 'US', language: 'en' },
-        { category: 'Sports', country: 'IN', language: 'en' },
-        { category: 'Business', country: 'IN', language: 'en' },
-        { category: 'Technology', country: 'IN', language: 'en' },
-      ];
-
-      for (const feed of priorityFeeds) {
-        try {
-          const url = this.buildGoogleNewsUrl(feed);
-          totalInserted += await this.fetchAndSaveFeed(url, feed);
-        } catch (err: any) {
-          this.logger.warn(`Feed failed (${feed.category}/${feed.language}): ${err?.message}`);
-        }
-      }
-
-      const customSources = await this.sourceModel.find({ isEnabled: true });
-      for (const src of customSources) {
-        try {
-          totalInserted += await this.fetchAndSaveFeed(src.url, {
-            category: src.category,
-            country: src.country,
-            language: src.language,
-          });
-          src.lastSyncedAt = new Date();
-          src.lastError = '';
-          await src.save();
-        } catch (err: any) {
-          src.lastError = err?.message || 'Sync failed';
-          await src.save();
-        }
-      }
-
-      this.lastSyncAt = new Date();
-      return { success: true, totalInserted, lastSyncAt: this.lastSyncAt };
-    } finally {
-      this.isSyncing = false;
-    }
+    this.cache.clear();
+    const items = await this.fetchLiveFeed({ category: 'Latest News', country: 'IN', language: 'en' });
+    return { success: true, totalFetched: items.length, mode: 'live-direct-rss' };
   }
 
   async findAll(query: {
@@ -195,34 +110,32 @@ export class GlobalNewsService implements OnModuleInit {
   }) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
-    const filter: any = { isHidden: { $ne: true } };
+    const locationQuery = [query.city, query.district, query.state].filter(Boolean).join(' ');
+    const searchQuery = [query.q, locationQuery].filter(Boolean).join(' ').trim() || undefined;
 
-    if (query.category && query.category !== 'All News') filter.category = query.category;
-    if (query.language) filter.language = query.language;
-    if (query.country && query.country !== 'Worldwide') filter.country = query.country.toUpperCase();
-    if (query.state) filter.state = new RegExp(query.state, 'i');
-    if (query.district) filter.district = new RegExp(query.district, 'i');
-    if (query.city) filter.city = new RegExp(query.city, 'i');
-    if (query.isBreaking) filter.isBreaking = true;
-    if (query.q) {
-      filter.$or = [
-        { title: new RegExp(query.q, 'i') },
-        { description: new RegExp(query.q, 'i') },
-      ];
+    let items: any[] = [];
+    try {
+      items = await this.fetchLiveFeed({
+        category: query.isBreaking ? 'Breaking News' : query.category,
+        query: searchQuery,
+        language: query.language || 'en',
+        country: query.country === 'Worldwide' ? 'US' : query.country || 'IN',
+      });
+    } catch (err: any) {
+      this.logger.warn(`Live RSS fetch warning: ${err?.message}`);
     }
 
-    const [items, total] = await Promise.all([
-      this.newsModel.find(filter).sort({ publishedAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
-      this.newsModel.countDocuments(filter),
-    ]);
-
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const total = items.length;
+    const paged = items.slice((page - 1) * limit, page * limit);
+    return { items: paged, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
   }
 
   async findById(id: string) {
-    const doc = await this.newsModel.findById(id).lean();
-    if (!doc) throw new NotFoundException('News article not found');
-    return doc;
+    for (const entry of this.cache.values()) {
+      const found = entry.items.find((i) => i._id === id);
+      if (found) return found;
+    }
+    throw new NotFoundException('News article not found');
   }
 
   getCategories() {
@@ -230,14 +143,6 @@ export class GlobalNewsService implements OnModuleInit {
   }
 
   async getStats() {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const [totalNews, todaysNews, breakingNews, sources] = await Promise.all([
-      this.newsModel.countDocuments({ isHidden: { $ne: true } }),
-      this.newsModel.countDocuments({ isHidden: { $ne: true }, createdAt: { $gte: startOfDay } }),
-      this.newsModel.countDocuments({ isHidden: { $ne: true }, isBreaking: true }),
-      this.sourceModel.find().lean(),
-    ]);
-    return { totalNews, todaysNews, breakingNews, lastSyncAt: this.lastSyncAt, sources };
+    return { totalNews: 0, todaysNews: 0, breakingNews: 0, mode: 'live-direct-rss', sources: [] };
   }
 }
