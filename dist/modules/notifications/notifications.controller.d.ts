@@ -14,6 +14,7 @@ export declare class NotificationsController {
         message: string;
         recipientCount: number;
         pushTokensDispatched: number;
+        pushFailureCount: number;
     }>;
     findAll(req: TenantRequest, page?: number, limit?: number): Promise<{
         data: (import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").Notification & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{

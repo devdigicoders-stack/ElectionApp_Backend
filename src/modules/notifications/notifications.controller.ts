@@ -71,9 +71,10 @@ export class NotificationsController {
     return this.notificationsService.remove(req.tenant, id);
   }
 
-  // Register FCM Token for logged-in Citizen / User / Admin or Guest
+  // Register FCM Token for logged-in citizens, users, and admins
   // NOTE: @SetMetadata overrides class-level FeatureGuard — FCM token registration must never be feature-gated
   @Post('register-token')
+  @UseGuards(JwtAuthGuard)
   @SetMetadata(FEATURE_KEY, null)
   registerToken(@Req() req: any, @Body('token') token: string) {
     const userId = req.user?.sub || req.user?._id;

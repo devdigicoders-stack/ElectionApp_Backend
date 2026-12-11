@@ -1,5 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import Parser from 'rss-parser';
+import { NotificationsService } from '../notifications/notifications.service';
+import { GlobalNews, GlobalNewsDocument } from './global-news.schema';
 
 export const NEWS_CATEGORIES = [
   'All News', 'Latest News', 'Breaking News', 'World News', 'National News',
@@ -19,14 +23,38 @@ const GOOGLE_NEWS_TOPIC_MAP: Record<string, string> = {
   'Health': 'HEALTH',
 };
 
-const DEFAULT_NEWS_IMAGE = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&auto=format&fit=crop&q=80';
-
 @Injectable()
-export class GlobalNewsService {
+export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(GlobalNewsService.name);
   private readonly parser = new Parser({ timeout: 10000 });
   private cache = new Map<string, { ts: number; items: any[] }>();
-  private readonly CACHE_TTL_MS = 60 * 1000;
+  private readonly CACHE_TTL_MS = 30 * 1000;
+  private readonly POLL_INTERVAL_MS = 60 * 1000;
+  private syncTimer: NodeJS.Timeout | null = null;
+  private syncInProgress = false;
+
+  constructor(
+    @InjectModel(GlobalNews.name)
+    private readonly globalNewsModel: Model<GlobalNewsDocument>,
+    private readonly notificationsService: NotificationsService,
+  ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test') return;
+
+    void this.syncLatestNews();
+    this.syncTimer = setInterval(() => {
+      void this.syncLatestNews();
+    }, this.POLL_INTERVAL_MS);
+    this.syncTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.syncTimer) {
+      clearInterval(this.syncTimer);
+      this.syncTimer = null;
+    }
+  }
 
   private buildGoogleNewsUrl(opts: { category?: string; query?: string; language?: string; country?: string }) {
     const lang = opts.language || 'en';
@@ -63,12 +91,13 @@ export class GlobalNewsService {
         (item as any)?.enclosure?.url ||
         (item as any)?.['media:content']?.$?.url ||
         (item as any)?.['media:thumbnail']?.$?.url ||
-        (imgMatch ? imgMatch[1] : '') ||
-        DEFAULT_NEWS_IMAGE;
+        (imgMatch ? imgMatch[1] : '');
 
       const articleUrl = (item.link || '').trim();
+      const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
       return {
-        _id: Buffer.from(item.guid || articleUrl || `${idx}-${item.title}`).toString('base64url').slice(0, 24),
+        _id: Buffer.from(guid).toString('base64url').slice(0, 24),
+        guid,
         title: (item.title || '').trim(),
         description: rawDesc.slice(0, 500),
         imageUrl,
@@ -92,8 +121,100 @@ export class GlobalNewsService {
 
   async syncAllSources() {
     this.cache.clear();
-    const items = await this.fetchLiveFeed({ category: 'Latest News', country: 'IN', language: 'en' });
-    return { success: true, totalFetched: items.length, mode: 'live-direct-rss' };
+    const result = await this.syncLatestNews(true);
+    return { success: true, ...result, mode: 'live-direct-rss' };
+  }
+
+  private async syncLatestNews(throwOnError = false) {
+    if (this.syncInProgress) {
+      return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+    }
+
+    this.syncInProgress = true;
+    try {
+      const items = await this.fetchLiveFeed({
+        category: 'Latest News',
+        country: 'IN',
+        language: 'en',
+      });
+      const validItems = items.filter((item) => item.title && item.articleUrl && item.guid);
+      if (!validItems.length) {
+        return { totalFetched: items.length, newArticles: 0, pushSuccessCount: 0 };
+      }
+
+      const hadBaseline = Boolean(await this.globalNewsModel.exists({}));
+      const guids = validItems.map((item) => item.guid);
+      const existing = await this.globalNewsModel
+        .find({ guid: { $in: guids } })
+        .select('guid')
+        .lean();
+      const existingGuids = new Set(existing.map((item: any) => item.guid));
+      const newItems = validItems.filter((item) => !existingGuids.has(item.guid));
+      const fetchedAt = new Date();
+
+      await this.globalNewsModel.bulkWrite(
+        validItems.map((item) => ({
+          updateOne: {
+            filter: { guid: item.guid },
+            update: {
+              $set: {
+                title: item.title,
+                description: item.description,
+                imageUrl: item.imageUrl,
+                articleUrl: item.articleUrl,
+                sourceName: item.sourceName,
+                sourceUrl: item.sourceUrl,
+                category: item.category,
+                country: item.country,
+                language: item.language,
+                publishedAt: item.publishedAt,
+                fetchedAt,
+                guid: item.guid,
+                isBreaking: item.isBreaking,
+                isFeatured: item.isFeatured,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+
+      let pushSuccessCount = 0;
+      if (hadBaseline && newItems.length) {
+        const pushResults = await Promise.all(
+          newItems.slice(0, 5).map((item) =>
+            this.notificationsService.sendGlobalNewsPush({
+              id: item._id,
+              title: item.title,
+              description: item.description,
+              imageUrl: item.imageUrl,
+              articleUrl: item.articleUrl,
+              category: item.category,
+            }),
+          ),
+        );
+        pushSuccessCount = pushResults.reduce(
+          (total, result) => total + result.successCount,
+          0,
+        );
+        this.logger.log(
+          `Global RSS sync found ${newItems.length} new articles; delivered ${pushSuccessCount} push notifications.`,
+        );
+      }
+
+      return {
+        totalFetched: items.length,
+        newArticles: newItems.length,
+        pushSuccessCount,
+      };
+    } catch (err: any) {
+      this.logger.warn(`Global RSS sync warning: ${err?.message}`);
+      if (throwOnError) throw err;
+      return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+    } finally {
+      this.syncInProgress = false;
+    }
   }
 
   async findAll(query: {

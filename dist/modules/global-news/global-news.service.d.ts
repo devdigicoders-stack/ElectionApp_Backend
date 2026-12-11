@@ -1,16 +1,31 @@
+import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Model } from 'mongoose';
+import { NotificationsService } from '../notifications/notifications.service';
+import { GlobalNewsDocument } from './global-news.schema';
 export declare const NEWS_CATEGORIES: string[];
-export declare class GlobalNewsService {
+export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
+    private readonly globalNewsModel;
+    private readonly notificationsService;
     private readonly logger;
     private readonly parser;
     private cache;
     private readonly CACHE_TTL_MS;
+    private readonly POLL_INTERVAL_MS;
+    private syncTimer;
+    private syncInProgress;
+    constructor(globalNewsModel: Model<GlobalNewsDocument>, notificationsService: NotificationsService);
+    onModuleInit(): void;
+    onModuleDestroy(): void;
     private buildGoogleNewsUrl;
     private fetchLiveFeed;
     syncAllSources(): Promise<{
-        success: boolean;
-        totalFetched: number;
         mode: string;
+        totalFetched: number;
+        newArticles: number;
+        pushSuccessCount: number;
+        success: boolean;
     }>;
+    private syncLatestNews;
     findAll(query: {
         category?: string;
         language?: string;

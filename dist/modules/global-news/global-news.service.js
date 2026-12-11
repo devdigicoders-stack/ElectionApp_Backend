@@ -5,6 +5,12 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
     else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -12,7 +18,11 @@ var GlobalNewsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GlobalNewsService = exports.NEWS_CATEGORIES = void 0;
 const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 const rss_parser_1 = __importDefault(require("rss-parser"));
+const notifications_service_1 = require("../notifications/notifications.service");
+const global_news_schema_1 = require("./global-news.schema");
 exports.NEWS_CATEGORIES = [
     'All News', 'Latest News', 'Breaking News', 'World News', 'National News',
     'Politics', 'Sports', 'Business', 'Finance', 'Technology', 'Entertainment',
@@ -29,13 +39,32 @@ const GOOGLE_NEWS_TOPIC_MAP = {
     'Science': 'SCIENCE',
     'Health': 'HEALTH',
 };
-const DEFAULT_NEWS_IMAGE = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&auto=format&fit=crop&q=80';
 let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
-    constructor() {
+    constructor(globalNewsModel, notificationsService) {
+        this.globalNewsModel = globalNewsModel;
+        this.notificationsService = notificationsService;
         this.logger = new common_1.Logger(GlobalNewsService_1.name);
         this.parser = new rss_parser_1.default({ timeout: 10000 });
         this.cache = new Map();
-        this.CACHE_TTL_MS = 60 * 1000;
+        this.CACHE_TTL_MS = 30 * 1000;
+        this.POLL_INTERVAL_MS = 60 * 1000;
+        this.syncTimer = null;
+        this.syncInProgress = false;
+    }
+    onModuleInit() {
+        if (process.env.NODE_ENV === 'test')
+            return;
+        void this.syncLatestNews();
+        this.syncTimer = setInterval(() => {
+            void this.syncLatestNews();
+        }, this.POLL_INTERVAL_MS);
+        this.syncTimer.unref();
+    }
+    onModuleDestroy() {
+        if (this.syncTimer) {
+            clearInterval(this.syncTimer);
+            this.syncTimer = null;
+        }
     }
     buildGoogleNewsUrl(opts) {
         const lang = opts.language || 'en';
@@ -68,11 +97,12 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             const imageUrl = item?.enclosure?.url ||
                 item?.['media:content']?.$?.url ||
                 item?.['media:thumbnail']?.$?.url ||
-                (imgMatch ? imgMatch[1] : '') ||
-                DEFAULT_NEWS_IMAGE;
+                (imgMatch ? imgMatch[1] : '');
             const articleUrl = (item.link || '').trim();
+            const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
             return {
-                _id: Buffer.from(item.guid || articleUrl || `${idx}-${item.title}`).toString('base64url').slice(0, 24),
+                _id: Buffer.from(guid).toString('base64url').slice(0, 24),
+                guid,
                 title: (item.title || '').trim(),
                 description: rawDesc.slice(0, 500),
                 imageUrl,
@@ -94,8 +124,85 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
     }
     async syncAllSources() {
         this.cache.clear();
-        const items = await this.fetchLiveFeed({ category: 'Latest News', country: 'IN', language: 'en' });
-        return { success: true, totalFetched: items.length, mode: 'live-direct-rss' };
+        const result = await this.syncLatestNews(true);
+        return { success: true, ...result, mode: 'live-direct-rss' };
+    }
+    async syncLatestNews(throwOnError = false) {
+        if (this.syncInProgress) {
+            return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+        }
+        this.syncInProgress = true;
+        try {
+            const items = await this.fetchLiveFeed({
+                category: 'Latest News',
+                country: 'IN',
+                language: 'en',
+            });
+            const validItems = items.filter((item) => item.title && item.articleUrl && item.guid);
+            if (!validItems.length) {
+                return { totalFetched: items.length, newArticles: 0, pushSuccessCount: 0 };
+            }
+            const hadBaseline = Boolean(await this.globalNewsModel.exists({}));
+            const guids = validItems.map((item) => item.guid);
+            const existing = await this.globalNewsModel
+                .find({ guid: { $in: guids } })
+                .select('guid')
+                .lean();
+            const existingGuids = new Set(existing.map((item) => item.guid));
+            const newItems = validItems.filter((item) => !existingGuids.has(item.guid));
+            const fetchedAt = new Date();
+            await this.globalNewsModel.bulkWrite(validItems.map((item) => ({
+                updateOne: {
+                    filter: { guid: item.guid },
+                    update: {
+                        $set: {
+                            title: item.title,
+                            description: item.description,
+                            imageUrl: item.imageUrl,
+                            articleUrl: item.articleUrl,
+                            sourceName: item.sourceName,
+                            sourceUrl: item.sourceUrl,
+                            category: item.category,
+                            country: item.country,
+                            language: item.language,
+                            publishedAt: item.publishedAt,
+                            fetchedAt,
+                            guid: item.guid,
+                            isBreaking: item.isBreaking,
+                            isFeatured: item.isFeatured,
+                        },
+                    },
+                    upsert: true,
+                },
+            })), { ordered: false });
+            let pushSuccessCount = 0;
+            if (hadBaseline && newItems.length) {
+                const pushResults = await Promise.all(newItems.slice(0, 5).map((item) => this.notificationsService.sendGlobalNewsPush({
+                    id: item._id,
+                    title: item.title,
+                    description: item.description,
+                    imageUrl: item.imageUrl,
+                    articleUrl: item.articleUrl,
+                    category: item.category,
+                })));
+                pushSuccessCount = pushResults.reduce((total, result) => total + result.successCount, 0);
+                this.logger.log(`Global RSS sync found ${newItems.length} new articles; delivered ${pushSuccessCount} push notifications.`);
+            }
+            return {
+                totalFetched: items.length,
+                newArticles: newItems.length,
+                pushSuccessCount,
+            };
+        }
+        catch (err) {
+            this.logger.warn(`Global RSS sync warning: ${err?.message}`);
+            if (throwOnError)
+                throw err;
+            return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+        }
+        finally {
+            this.syncInProgress = false;
+        }
     }
     async findAll(query) {
         const page = Math.max(1, Number(query.page) || 1);
@@ -135,6 +242,9 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
 };
 exports.GlobalNewsService = GlobalNewsService;
 exports.GlobalNewsService = GlobalNewsService = GlobalNewsService_1 = __decorate([
-    (0, common_1.Injectable)()
+    (0, common_1.Injectable)(),
+    __param(0, (0, mongoose_1.InjectModel)(global_news_schema_1.GlobalNews.name)),
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        notifications_service_1.NotificationsService])
 ], GlobalNewsService);
 //# sourceMappingURL=global-news.service.js.map

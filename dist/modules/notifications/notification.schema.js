@@ -41,7 +41,7 @@ __decorate([
     __metadata("design:type", String)
 ], Notification.prototype, "channel", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ required: true, enum: Object.values(types_1.NotificationTarget) }),
+    (0, mongoose_1.Prop)({ type: String, required: true, enum: Object.values(types_1.NotificationTarget) }),
     __metadata("design:type", String)
 ], Notification.prototype, "target", void 0);
 __decorate([

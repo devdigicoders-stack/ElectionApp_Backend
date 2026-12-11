@@ -12,12 +12,14 @@ const mongoose_1 = require("@nestjs/mongoose");
 const global_news_schema_1 = require("./global-news.schema");
 const global_news_service_1 = require("./global-news.service");
 const global_news_controller_1 = require("./global-news.controller");
+const notifications_module_1 = require("../notifications/notifications.module");
 let GlobalNewsModule = class GlobalNewsModule {
 };
 exports.GlobalNewsModule = GlobalNewsModule;
 exports.GlobalNewsModule = GlobalNewsModule = __decorate([
     (0, common_1.Module)({
         imports: [
+            notifications_module_1.NotificationsModule,
             mongoose_1.MongooseModule.forFeature([
                 { name: global_news_schema_1.GlobalNews.name, schema: global_news_schema_1.GlobalNewsSchema },
                 { name: global_news_schema_1.RssSource.name, schema: global_news_schema_1.RssSourceSchema },

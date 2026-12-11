@@ -101,7 +101,8 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         }
         const isPushChannel = !notification.channel || notification.channel === 'push' || notification.channel === 'both';
         let tokensPushed = 0;
-        if (isPushChannel && this.firebaseService.isReady()) {
+        let pushFailureCount = 0;
+        if (isPushChannel) {
             try {
                 const [usersWithTokens, adminsWithTokens] = await Promise.all([
                     userIds.length > 0 ? this.userModel.find({ _id: { $in: userIds } }).select('fcmTokens') : [],
@@ -118,9 +119,7 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
                     }
                 }
                 if (fcmTokens.length > 0) {
-                    tokensPushed = fcmTokens.length;
-                    this.firebaseService
-                        .sendMulticastPush(fcmTokens, {
+                    const result = await this.firebaseService.sendMulticastPush(fcmTokens, {
                         title: notification.title,
                         body: notification.body,
                         imageUrl: notification.imageUrl || undefined,
@@ -129,13 +128,13 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
                             tenantId: tenant._id.toString(),
                             click_action: notification.linkUrl || '/notifications',
                         },
-                    })
-                        .then((res) => {
-                        this.logger.log(`FCM Multicast push dispatched to ${res.successCount}/${fcmTokens.length} devices.`);
-                    })
-                        .catch((err) => {
-                        this.logger.error(`FCM Multicast error: ${err.message}`);
                     });
+                    tokensPushed = result.successCount;
+                    pushFailureCount = result.failureCount;
+                    this.logger.log(`FCM Multicast push dispatched to ${result.successCount}/${fcmTokens.length} devices.`);
+                }
+                else {
+                    this.logger.warn(`Notification ${notification._id} has no registered FCM tokens for its recipients.`);
                 }
             }
             catch (fcmErr) {
@@ -149,6 +148,7 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
             message: 'Notification sent',
             recipientCount: userIds.length,
             pushTokensDispatched: tokensPushed,
+            pushFailureCount,
         };
     }
     async findAll(tenant, page = 1, limit = 20) {
@@ -321,11 +321,16 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
             adminUsersQuery = { tenantId: { $in: matchedTenantIds } };
         }
         const targetAdmins = await this.adminUserModel.find(adminUsersQuery).select('_id email fcmTokens');
-        const recipientCount = targetAdmins.length || matchedTenants.length || 1;
+        const targetUsers = targetAudience === platform_broadcast_schema_1.BroadcastTarget.SYSTEM_STAFF
+            ? []
+            : await this.userModel
+                .find({ tenantId: { $in: matchedTenantIds }, isActive: true })
+                .select('_id fcmTokens');
+        const recipientCount = targetAdmins.length + targetUsers.length;
         const fcmTokens = [];
-        for (const admin of targetAdmins) {
-            if (Array.isArray(admin.fcmTokens)) {
-                for (const tok of admin.fcmTokens) {
+        for (const target of [...targetAdmins, ...targetUsers]) {
+            if (Array.isArray(target.fcmTokens)) {
+                for (const tok of target.fcmTokens) {
                     if (tok && !fcmTokens.includes(tok)) {
                         fcmTokens.push(tok);
                     }
@@ -425,15 +430,52 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         if (!token || token.trim().length < 10) {
             return { success: false, message: 'Invalid FCM token' };
         }
+        if (!userId) {
+            return { success: false, message: 'An authenticated user is required to register an FCM token' };
+        }
         const cleanToken = token.trim();
-        if (userId) {
-            const objectId = mongoose_2.Types.ObjectId.isValid(userId) ? new mongoose_2.Types.ObjectId(userId) : userId;
-            await Promise.all([
-                this.userModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
-                this.adminUserModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
-            ]);
+        const objectId = mongoose_2.Types.ObjectId.isValid(userId) ? new mongoose_2.Types.ObjectId(userId) : userId;
+        const [user, adminUser] = await Promise.all([
+            this.userModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
+            this.adminUserModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
+        ]);
+        if (!user && !adminUser) {
+            return { success: false, message: 'Authenticated account was not found' };
         }
         return { success: true, message: 'FCM push token registered successfully' };
+    }
+    async sendGlobalNewsPush(article) {
+        const [users, admins] = await Promise.all([
+            this.userModel
+                .find({ isActive: true, 'fcmTokens.0': { $exists: true } })
+                .select('fcmTokens')
+                .lean(),
+            this.adminUserModel
+                .find({ 'fcmTokens.0': { $exists: true } })
+                .select('fcmTokens')
+                .lean(),
+        ]);
+        const tokens = [...users, ...admins]
+            .flatMap((account) => account.fcmTokens || [])
+            .filter((token) => typeof token === 'string' && token.trim().length > 10)
+            .map((token) => token.trim());
+        const uniqueTokens = [...new Set(tokens)];
+        if (!uniqueTokens.length) {
+            return { tokensTargeted: 0, successCount: 0, failureCount: 0 };
+        }
+        const result = await this.firebaseService.sendMulticastPush(uniqueTokens, {
+            title: article.title.slice(0, 120),
+            body: (article.description || article.category || 'Read the latest news').slice(0, 240),
+            imageUrl: article.imageUrl || undefined,
+            data: {
+                type: 'global_news',
+                articleId: article.id,
+                articleUrl: article.articleUrl,
+                category: article.category,
+                actionUrl: '/latest-updates',
+            },
+        });
+        return { tokensTargeted: uniqueTokens.length, ...result };
     }
     async testFcm(targetToken) {
         let tokenToUse = targetToken;

@@ -41,6 +41,7 @@ export declare class NotificationsService {
         message: string;
         recipientCount: number;
         pushTokensDispatched: number;
+        pushFailureCount: number;
     }>;
     findAll(tenant: TenantDocument, page?: number, limit?: number): Promise<{
         data: (import("mongoose").Document<unknown, {}, NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & Notification & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
@@ -170,6 +171,18 @@ export declare class NotificationsService {
     registerFcmToken(userId: string | undefined | null, token: string): Promise<{
         success: boolean;
         message: string;
+    }>;
+    sendGlobalNewsPush(article: {
+        id: string;
+        title: string;
+        description?: string;
+        imageUrl?: string;
+        articleUrl: string;
+        category: string;
+    }): Promise<{
+        tokensTargeted: number;
+        successCount: number;
+        failureCount: number;
     }>;
     testFcm(targetToken?: string): Promise<{
         success: boolean;

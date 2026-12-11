@@ -75,9 +75,11 @@ export declare class GlobalNewsController {
     }>;
     findById(id: string): Promise<any>;
     sync(): Promise<{
-        success: boolean;
-        totalFetched: number;
         mode: string;
+        totalFetched: number;
+        newArticles: number;
+        pushSuccessCount: number;
+        success: boolean;
     }>;
     updateStatus(id: string, body: {
         status?: string;

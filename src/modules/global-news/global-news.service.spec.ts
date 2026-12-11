@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
+
+import { GlobalNewsService } from './global-news.service';
+
+describe('GlobalNewsService RSS notifications', () => {
+  it('persists an initial baseline and pushes only newly discovered articles', async () => {
+    const storedGuids = new Set<string>();
+    let feedItems = [
+      {
+        guid: 'article-1',
+        title: 'Existing headline',
+        link: 'https://news.example/article-1',
+        contentSnippet: 'Existing summary',
+        pubDate: '2026-06-01T10:00:00Z',
+      },
+    ];
+    const globalNewsModel = {
+      exists: vi.fn(async () => storedGuids.size > 0),
+      find: vi.fn((query: any) => ({
+        select: () => ({
+          lean: async () =>
+            query.guid.$in
+              .filter((guid: string) => storedGuids.has(guid))
+              .map((guid: string) => ({ guid })),
+        }),
+      })),
+      bulkWrite: vi.fn(async (operations: any[]) => {
+        operations.forEach((operation) =>
+          storedGuids.add(operation.updateOne.filter.guid),
+        );
+      }),
+    };
+    const notificationsService = {
+      sendGlobalNewsPush: vi.fn().mockResolvedValue({
+        tokensTargeted: 2,
+        successCount: 2,
+        failureCount: 0,
+      }),
+    };
+    const service = new GlobalNewsService(
+      globalNewsModel as any,
+      notificationsService as any,
+    );
+    vi.spyOn((service as any).parser, 'parseURL').mockImplementation(async () => ({
+      title: 'Google News',
+      link: 'https://news.google.com',
+      items: feedItems,
+    }));
+
+    const initialSync = await service.syncAllSources();
+    expect(initialSync.totalFetched).toBe(1);
+    expect(notificationsService.sendGlobalNewsPush).not.toHaveBeenCalled();
+
+    feedItems = [
+      ...feedItems,
+      {
+        guid: 'article-2',
+        title: 'New headline',
+        link: 'https://news.example/article-2',
+        contentSnippet: 'New summary',
+        pubDate: '2026-06-01T10:01:00Z',
+      },
+    ];
+    const nextSync = await service.syncAllSources();
+
+    expect(nextSync.newArticles).toBe(1);
+    expect(nextSync.pushSuccessCount).toBe(2);
+    expect(notificationsService.sendGlobalNewsPush).toHaveBeenCalledTimes(1);
+    expect(notificationsService.sendGlobalNewsPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: expect.any(String),
+        title: 'New headline',
+        articleUrl: 'https://news.example/article-2',
+      }),
+    );
+  });
+});

@@ -25,7 +25,7 @@ export class Notification {
   @Prop({ default: 'push' })
   channel?: string;
 
-  @Prop({ required: true, enum: Object.values(NotificationTarget) })
+  @Prop({ type: String, required: true, enum: Object.values(NotificationTarget) })
   target: NotificationTarget;
 
   @Prop({ type: Types.ObjectId, ref: 'Area', default: null })
