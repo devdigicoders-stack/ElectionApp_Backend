@@ -753,7 +753,7 @@ let TenantsService = class TenantsService {
             tenant.socialIntegration?.accessTokenConfigured &&
             (tenant.socialIntegration?.facebookPageId ||
                 tenant.socialIntegration?.instagramBusinessId)) {
-            void this.socialMediaService.syncTenant(tenant, { trigger: 'manual' }).catch(() => { });
+            await this.socialMediaService.syncTenant(tenant, { trigger: 'manual' });
         }
         return tenant ? (0, social_token_crypto_1.sanitizeTenantDoc)(tenant) : tenant;
     }

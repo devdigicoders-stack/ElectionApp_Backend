@@ -87,6 +87,7 @@ describe('SocialMediaService (Multi-Tenant)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('encrypts and decrypts tenant Meta access tokens safely and strips encrypted secrets in views', () => {
@@ -164,6 +165,70 @@ describe('SocialMediaService (Multi-Tenant)', () => {
     });
     expect(fbAlbum?.mediaType).toBe(SocialMediaType.CAROUSEL_ALBUM);
     expect(fbAlbum?.carouselItems).toHaveLength(2);
+  });
+
+  it('requests nested Facebook attachment media so synced posts retain images and videos', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({
+        data: [
+          {
+            id: 'fb_nested_image',
+            permalink_url: 'https://www.facebook.com/posts/image',
+            attachments: {
+              data: [
+                {
+                  type: 'photo',
+                  media: { image: { src: 'https://fbcdn.example/nested.jpg' } },
+                },
+              ],
+            },
+          },
+          {
+            id: 'fb_nested_video',
+            permalink_url: 'https://www.facebook.com/posts/video',
+            attachments: {
+              data: [
+                {
+                  type: 'video_inline',
+                  media: {
+                    source: 'https://fbcdn.example/nested.mp4',
+                    image: { src: 'https://fbcdn.example/nested-thumb.jpg' },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const fetchFacebookPosts = Reflect.get(
+      service,
+      'fetchFacebookPosts',
+    ) as (
+      graphVersion: string,
+      pageId: string,
+      accessToken: string,
+    ) => Promise<any[]>;
+    const posts = await fetchFacebookPosts.call(
+      service,
+      'v27.0',
+      'test-page',
+      samplePlainToken,
+    );
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(requestUrl.searchParams.get('fields')).toContain(
+      'attachments{media,type,url,description,title,target,subattachments{media,type,url,target}}',
+    );
+    expect(posts[0].mediaUrl).toBe('https://fbcdn.example/nested.jpg');
+    expect(posts[1].mediaUrl).toBe('https://fbcdn.example/nested.mp4');
+    expect(posts[1].thumbnailUrl).toBe(
+      'https://fbcdn.example/nested-thumb.jpg',
+    );
   });
 
   it('normalizes Instagram IMAGE, REEL, and CAROUSEL_ALBUM items', () => {

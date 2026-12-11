@@ -172,8 +172,13 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         const attachmentType = String(primaryAttachment?.type || '').toLowerCase();
         const attachmentVideoSrc = primaryAttachment?.media?.source || null;
         const attachmentImageSrc = primaryAttachment?.media?.image?.src || null;
-        if (carouselItems.length > 1) {
-            mediaType = social_media_post_schema_1.SocialMediaType.CAROUSEL_ALBUM;
+        if (carouselItems.length > 0) {
+            mediaType =
+                carouselItems.length > 1
+                    ? social_media_post_schema_1.SocialMediaType.CAROUSEL_ALBUM
+                    : carouselItems[0].mediaType === 'VIDEO'
+                        ? social_media_post_schema_1.SocialMediaType.VIDEO
+                        : social_media_post_schema_1.SocialMediaType.IMAGE;
             mediaUrl = carouselItems[0].mediaUrl;
             thumbnailUrl = carouselItems[0].thumbnailUrl || raw.full_picture || null;
         }
@@ -269,8 +274,8 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         };
     }
     async fetchFacebookPosts(graphVersion, pageId, accessToken) {
-        const fields = 'id,message,created_time,full_picture,permalink_url,attachments';
-        let nextUrl = `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
+        const fields = 'id,message,created_time,full_picture,permalink_url,attachments{media,type,url,description,title,target,subattachments{media,type,url,target}}';
+        let nextUrl = `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(pageId)}/posts?${new URLSearchParams({ fields, limit: String(PAGE_FETCH_LIMIT) })}`;
         const collected = [];
         let pageCount = 0;
         while (nextUrl && pageCount < MAX_PAGES_PER_SYNC) {

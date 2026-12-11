@@ -846,7 +846,7 @@ export class TenantsService implements OnModuleInit {
       (tenant.socialIntegration?.facebookPageId ||
         tenant.socialIntegration?.instagramBusinessId)
     ) {
-      void this.socialMediaService.syncTenant(tenant, { trigger: 'manual' }).catch(() => {});
+      await this.socialMediaService.syncTenant(tenant, { trigger: 'manual' });
     }
     return tenant ? sanitizeTenantDoc(tenant) : tenant;
   }

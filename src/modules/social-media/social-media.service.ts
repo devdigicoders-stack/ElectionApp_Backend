@@ -253,8 +253,13 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     const attachmentVideoSrc = primaryAttachment?.media?.source || null;
     const attachmentImageSrc = primaryAttachment?.media?.image?.src || null;
 
-    if (carouselItems.length > 1) {
-      mediaType = SocialMediaType.CAROUSEL_ALBUM;
+    if (carouselItems.length > 0) {
+      mediaType =
+        carouselItems.length > 1
+          ? SocialMediaType.CAROUSEL_ALBUM
+          : carouselItems[0].mediaType === 'VIDEO'
+            ? SocialMediaType.VIDEO
+            : SocialMediaType.IMAGE;
       mediaUrl = carouselItems[0].mediaUrl;
       thumbnailUrl = carouselItems[0].thumbnailUrl || raw.full_picture || null;
     } else if (attachmentVideoSrc || attachmentType.includes('video')) {
@@ -366,9 +371,11 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     accessToken: string,
   ): Promise<NormalizedSocialPost[]> {
     const fields =
-      'id,message,created_time,full_picture,permalink_url,attachments';
+      'id,message,created_time,full_picture,permalink_url,attachments{media,type,url,description,title,target,subattachments{media,type,url,target}}';
     let nextUrl: string | null =
-      `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=${PAGE_FETCH_LIMIT}`;
+      `https://graph.facebook.com/${encodeURIComponent(graphVersion)}/${encodeURIComponent(pageId)}/posts?${new URLSearchParams(
+        { fields, limit: String(PAGE_FETCH_LIMIT) },
+      )}`;
 
     const collected: NormalizedSocialPost[] = [];
     let pageCount = 0;
