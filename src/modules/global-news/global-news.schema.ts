@@ -27,6 +27,9 @@ export class GlobalNews {
   @Prop({ default: 'Latest News', index: true })
   category: string;
 
+  @Prop({ type: [String], default: [], index: true })
+  categories: string[];
+
   @Prop({ default: 'IN', index: true })
   country: string;
 
@@ -65,6 +68,7 @@ export const GlobalNewsSchema = SchemaFactory.createForClass(GlobalNews);
 GlobalNewsSchema.index({ guid: 1 }, { unique: true });
 GlobalNewsSchema.index({ articleUrl: 1 });
 GlobalNewsSchema.index({ category: 1, language: 1, publishedAt: -1 });
+GlobalNewsSchema.index({ categories: 1, language: 1, publishedAt: -1 });
 GlobalNewsSchema.index({ title: 'text', description: 'text' });
 
 @Schema({ timestamps: true })

@@ -18,6 +18,7 @@ export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy 
     onModuleDestroy(): void;
     private buildGoogleNewsUrl;
     private fetchLiveFeed;
+    private persistItems;
     syncAllSources(): Promise<{
         mode: string;
         totalFetched: number;
@@ -43,6 +44,7 @@ export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy 
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findById(id: string): Promise<any>;
     getCategories(): string[];

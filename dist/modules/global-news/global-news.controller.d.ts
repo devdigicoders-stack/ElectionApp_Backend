@@ -8,6 +8,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findLatest(query: any): Promise<{
         items: any[];
@@ -15,6 +16,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findBreaking(query: any): Promise<{
         items: any[];
@@ -22,6 +24,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     getCategories(): string[];
     getStats(): Promise<{
@@ -37,6 +40,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findByCountry(country: string, query: any): Promise<{
         items: any[];
@@ -44,6 +48,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findByState(state: string, query: any): Promise<{
         items: any[];
@@ -51,6 +56,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findByDistrict(district: string, query: any): Promise<{
         items: any[];
@@ -58,6 +64,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findByCity(city: string, query: any): Promise<{
         items: any[];
@@ -65,6 +72,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     search(q: string, query: any): Promise<{
         items: any[];
@@ -72,6 +80,7 @@ export declare class GlobalNewsController {
         page: number;
         limit: number;
         totalPages: number;
+        hasMore: boolean;
     }>;
     findById(id: string): Promise<any>;
     sync(): Promise<{

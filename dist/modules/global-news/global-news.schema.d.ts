@@ -9,6 +9,7 @@ export declare class GlobalNews {
     sourceName: string;
     sourceUrl: string;
     category: string;
+    categories: string[];
     country: string;
     state: string;
     district: string;
@@ -85,6 +86,15 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
         id: string;
     }>> | undefined;
     category?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: import("mongoose").Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    categories?: import("mongoose").SchemaDefinitionProperty<string[], GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
         _id: import("mongoose").Types.ObjectId;

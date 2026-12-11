@@ -43,6 +43,10 @@ __decorate([
     __metadata("design:type", String)
 ], GlobalNews.prototype, "category", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: [String], default: [], index: true }),
+    __metadata("design:type", Array)
+], GlobalNews.prototype, "categories", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: 'IN', index: true }),
     __metadata("design:type", String)
 ], GlobalNews.prototype, "country", void 0);
@@ -93,6 +97,7 @@ exports.GlobalNewsSchema = mongoose_1.SchemaFactory.createForClass(GlobalNews);
 exports.GlobalNewsSchema.index({ guid: 1 }, { unique: true });
 exports.GlobalNewsSchema.index({ articleUrl: 1 });
 exports.GlobalNewsSchema.index({ category: 1, language: 1, publishedAt: -1 });
+exports.GlobalNewsSchema.index({ categories: 1, language: 1, publishedAt: -1 });
 exports.GlobalNewsSchema.index({ title: 'text', description: 'text' });
 let RssSource = class RssSource {
 };

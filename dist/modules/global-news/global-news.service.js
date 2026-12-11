@@ -29,7 +29,7 @@ exports.NEWS_CATEGORIES = [
     'Health', 'Education', 'Science', 'Crime', 'Environment', 'Lifestyle',
     'Agriculture', 'Automobile', 'State News', 'District News', 'Local News',
 ];
-const RSS_FEED_ITEM_LIMIT = 100;
+const RSS_FEED_REQUEST_SIZE = 100;
 const GOOGLE_NEWS_TOPIC_MAP = {
     'World News': 'WORLD',
     'National News': 'NATION',
@@ -76,7 +76,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             hl,
             gl: country,
             ceid,
-            num: String(RSS_FEED_ITEM_LIMIT),
+            num: String(RSS_FEED_REQUEST_SIZE),
         });
         if (opts.query) {
             params.set('q', opts.query);
@@ -99,9 +99,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             return cached.items;
         }
         const feed = await this.parser.parseURL(url);
-        const items = (feed?.items || [])
-            .slice(0, RSS_FEED_ITEM_LIMIT)
-            .map((item, idx) => {
+        const items = (feed?.items || []).map((item, idx) => {
             const rawContent = item.content || '';
             const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
             const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
@@ -133,6 +131,45 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
         this.cache.set(url, { ts: Date.now(), items });
         return items;
     }
+    async persistItems(items, location = {}) {
+        if (!items.length)
+            return;
+        const fetchedAt = new Date();
+        await this.globalNewsModel.bulkWrite(items
+            .filter((item) => item.title && item.articleUrl && item.guid)
+            .map((item) => ({
+            updateOne: {
+                filter: { guid: item.guid },
+                update: {
+                    $set: {
+                        title: item.title,
+                        description: item.description,
+                        imageUrl: item.imageUrl,
+                        articleUrl: item.articleUrl,
+                        sourceName: item.sourceName,
+                        sourceUrl: item.sourceUrl,
+                        country: item.country,
+                        language: item.language,
+                        state: location.state || item.state || '',
+                        district: location.district || item.district || '',
+                        city: location.city || item.city || '',
+                        publishedAt: item.publishedAt,
+                        fetchedAt,
+                        guid: item.guid,
+                        isBreaking: item.isBreaking,
+                        isFeatured: item.isFeatured,
+                    },
+                    $setOnInsert: {
+                        category: item.category || 'Latest News',
+                    },
+                    $addToSet: {
+                        categories: item.category || 'Latest News',
+                    },
+                },
+                upsert: true,
+            },
+        })), { ordered: false });
+    }
     async syncAllSources() {
         this.cache.clear();
         const result = await this.syncLatestNews(true);
@@ -161,31 +198,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
                 .lean();
             const existingGuids = new Set(existing.map((item) => item.guid));
             const newItems = validItems.filter((item) => !existingGuids.has(item.guid));
-            const fetchedAt = new Date();
-            await this.globalNewsModel.bulkWrite(validItems.map((item) => ({
-                updateOne: {
-                    filter: { guid: item.guid },
-                    update: {
-                        $set: {
-                            title: item.title,
-                            description: item.description,
-                            imageUrl: item.imageUrl,
-                            articleUrl: item.articleUrl,
-                            sourceName: item.sourceName,
-                            sourceUrl: item.sourceUrl,
-                            category: item.category,
-                            country: item.country,
-                            language: item.language,
-                            publishedAt: item.publishedAt,
-                            fetchedAt,
-                            guid: item.guid,
-                            isBreaking: item.isBreaking,
-                            isFeatured: item.isFeatured,
-                        },
-                    },
-                    upsert: true,
-                },
-            })), { ordered: false });
+            await this.persistItems(validItems);
             let pushSuccessCount = 0;
             if (hadBaseline && newItems.length) {
                 const pushResults = await Promise.all(newItems.slice(0, 5).map((item) => this.notificationsService.sendGlobalNewsPush({
@@ -220,21 +233,68 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
         const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
         const locationQuery = [query.city, query.district, query.state].filter(Boolean).join(' ');
         const searchQuery = [query.q, locationQuery].filter(Boolean).join(' ').trim() || undefined;
-        let items = [];
+        let liveItems = [];
         try {
-            items = await this.fetchLiveFeed({
+            liveItems = await this.fetchLiveFeed({
                 category: query.isBreaking ? 'Breaking News' : query.category,
                 query: searchQuery,
                 language: query.language || 'en',
                 country: query.country === 'Worldwide' ? 'US' : query.country || 'IN',
             });
+            await this.persistItems(liveItems, {
+                state: query.state,
+                district: query.district,
+                city: query.city,
+            });
         }
         catch (err) {
             this.logger.warn(`Live RSS fetch warning: ${err?.message}`);
         }
-        const total = items.length;
-        const paged = items.slice((page - 1) * limit, page * limit);
-        return { items: paged, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
+        const filter = { isHidden: { $ne: true } };
+        if (query.category && query.category !== 'All') {
+            filter.$or = [
+                { category: query.category },
+                { categories: query.category },
+            ];
+        }
+        filter.country = query.country === 'Worldwide'
+            ? 'US'
+            : (query.country || 'IN').toUpperCase();
+        filter.language = query.language || 'en';
+        if (query.state)
+            filter.state = query.state;
+        if (query.district)
+            filter.district = query.district;
+        if (query.city)
+            filter.city = query.city;
+        if (query.isBreaking)
+            filter.isBreaking = true;
+        if (searchQuery)
+            filter.$text = { $search: searchQuery };
+        const [items, total] = await Promise.all([
+            this.globalNewsModel
+                .find(filter)
+                .sort({ publishedAt: -1, _id: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            this.globalNewsModel.countDocuments(filter),
+        ]);
+        const totalPages = Math.ceil(total / limit) || 1;
+        const selectedCategory = query.isBreaking
+            ? 'Breaking News'
+            : query.category;
+        const responseItems = selectedCategory && selectedCategory !== 'All'
+            ? items.map((item) => ({ ...item, category: selectedCategory }))
+            : items;
+        return {
+            items: responseItems,
+            total,
+            page,
+            limit,
+            totalPages,
+            hasMore: page < totalPages,
+        };
     }
     async findById(id) {
         for (const entry of this.cache.values()) {
@@ -242,6 +302,12 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             if (found)
                 return found;
         }
+        const filter = mongoose_2.Types.ObjectId.isValid(id)
+            ? { _id: new mongoose_2.Types.ObjectId(id) }
+            : { guid: id };
+        const found = await this.globalNewsModel.findOne(filter).lean();
+        if (found)
+            return found;
         throw new common_1.NotFoundException('News article not found');
     }
     getCategories() {

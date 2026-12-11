@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import Parser from 'rss-parser';
 import { NotificationsService } from '../notifications/notifications.service';
 import { GlobalNews, GlobalNewsDocument } from './global-news.schema';
@@ -12,7 +12,7 @@ export const NEWS_CATEGORIES = [
   'Agriculture', 'Automobile', 'State News', 'District News', 'Local News',
 ];
 
-const RSS_FEED_ITEM_LIMIT = 100;
+const RSS_FEED_REQUEST_SIZE = 100;
 
 const GOOGLE_NEWS_TOPIC_MAP: Record<string, string> = {
   'World News': 'WORLD',
@@ -67,7 +67,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
       hl,
       gl: country,
       ceid,
-      num: String(RSS_FEED_ITEM_LIMIT),
+      num: String(RSS_FEED_REQUEST_SIZE),
     });
 
     if (opts.query) {
@@ -93,9 +93,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const feed = await this.parser.parseURL(url);
-    const items = (feed?.items || [])
-      .slice(0, RSS_FEED_ITEM_LIMIT)
-      .map((item, idx) => {
+    const items = (feed?.items || []).map((item, idx) => {
         const rawContent = item.content || '';
         const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
         const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
@@ -131,6 +129,52 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     return items;
   }
 
+  private async persistItems(
+    items: any[],
+    location: { state?: string; district?: string; city?: string } = {},
+  ) {
+    if (!items.length) return;
+
+    const fetchedAt = new Date();
+    await this.globalNewsModel.bulkWrite(
+      items
+        .filter((item) => item.title && item.articleUrl && item.guid)
+        .map((item) => ({
+          updateOne: {
+            filter: { guid: item.guid },
+            update: {
+              $set: {
+                title: item.title,
+                description: item.description,
+                imageUrl: item.imageUrl,
+                articleUrl: item.articleUrl,
+                sourceName: item.sourceName,
+                sourceUrl: item.sourceUrl,
+                country: item.country,
+                language: item.language,
+                state: location.state || item.state || '',
+                district: location.district || item.district || '',
+                city: location.city || item.city || '',
+                publishedAt: item.publishedAt,
+                fetchedAt,
+                guid: item.guid,
+                isBreaking: item.isBreaking,
+                isFeatured: item.isFeatured,
+              },
+              $setOnInsert: {
+                category: item.category || 'Latest News',
+              },
+              $addToSet: {
+                categories: item.category || 'Latest News',
+              },
+            },
+            upsert: true,
+          },
+        })),
+      { ordered: false },
+    );
+  }
+
   async syncAllSources() {
     this.cache.clear();
     const result = await this.syncLatestNews(true);
@@ -162,35 +206,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
         .lean();
       const existingGuids = new Set(existing.map((item: any) => item.guid));
       const newItems = validItems.filter((item) => !existingGuids.has(item.guid));
-      const fetchedAt = new Date();
-
-      await this.globalNewsModel.bulkWrite(
-        validItems.map((item) => ({
-          updateOne: {
-            filter: { guid: item.guid },
-            update: {
-              $set: {
-                title: item.title,
-                description: item.description,
-                imageUrl: item.imageUrl,
-                articleUrl: item.articleUrl,
-                sourceName: item.sourceName,
-                sourceUrl: item.sourceUrl,
-                category: item.category,
-                country: item.country,
-                language: item.language,
-                publishedAt: item.publishedAt,
-                fetchedAt,
-                guid: item.guid,
-                isBreaking: item.isBreaking,
-                isFeatured: item.isFeatured,
-              },
-            },
-            upsert: true,
-          },
-        })),
-        { ordered: false },
-      );
+      await this.persistItems(validItems);
 
       let pushSuccessCount = 0;
       if (hadBaseline && newItems.length) {
@@ -246,21 +262,65 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     const locationQuery = [query.city, query.district, query.state].filter(Boolean).join(' ');
     const searchQuery = [query.q, locationQuery].filter(Boolean).join(' ').trim() || undefined;
 
-    let items: any[] = [];
+    let liveItems: any[] = [];
     try {
-      items = await this.fetchLiveFeed({
+      liveItems = await this.fetchLiveFeed({
         category: query.isBreaking ? 'Breaking News' : query.category,
         query: searchQuery,
         language: query.language || 'en',
         country: query.country === 'Worldwide' ? 'US' : query.country || 'IN',
       });
+      await this.persistItems(liveItems, {
+        state: query.state,
+        district: query.district,
+        city: query.city,
+      });
     } catch (err: any) {
       this.logger.warn(`Live RSS fetch warning: ${err?.message}`);
     }
 
-    const total = items.length;
-    const paged = items.slice((page - 1) * limit, page * limit);
-    return { items: paged, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
+    const filter: Record<string, any> = { isHidden: { $ne: true } };
+    if (query.category && query.category !== 'All') {
+      filter.$or = [
+        { category: query.category },
+        { categories: query.category },
+      ];
+    }
+    filter.country = query.country === 'Worldwide'
+      ? 'US'
+      : (query.country || 'IN').toUpperCase();
+    filter.language = query.language || 'en';
+    if (query.state) filter.state = query.state;
+    if (query.district) filter.district = query.district;
+    if (query.city) filter.city = query.city;
+    if (query.isBreaking) filter.isBreaking = true;
+    if (searchQuery) filter.$text = { $search: searchQuery };
+
+    const [items, total] = await Promise.all([
+      this.globalNewsModel
+        .find(filter)
+        .sort({ publishedAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.globalNewsModel.countDocuments(filter),
+    ]);
+    const totalPages = Math.ceil(total / limit) || 1;
+    const selectedCategory = query.isBreaking
+      ? 'Breaking News'
+      : query.category;
+    const responseItems =
+      selectedCategory && selectedCategory !== 'All'
+        ? items.map((item: any) => ({ ...item, category: selectedCategory }))
+        : items;
+    return {
+      items: responseItems,
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore: page < totalPages,
+    };
   }
 
   async findById(id: string) {
@@ -268,6 +328,13 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
       const found = entry.items.find((i) => i._id === id);
       if (found) return found;
     }
+
+    const filter = Types.ObjectId.isValid(id)
+      ? { _id: new Types.ObjectId(id) }
+      : { guid: id };
+    const found = await this.globalNewsModel.findOne(filter).lean();
+    if (found) return found;
+
     throw new NotFoundException('News article not found');
   }
 
