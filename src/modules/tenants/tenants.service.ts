@@ -971,11 +971,10 @@ export class TenantsService implements OnModuleInit {
     if (!tenant) throw new NotFoundException('Tenant not found');
 
     const exists = await this.adminUserModel.findOne({
-      $or: [{ tenantId: tenantObjectId }, { tenantId: tenantId }],
       email: emailLower,
     });
     if (exists) {
-      throw new ConflictException(`An admin user with email "${data.email}" already exists for this tenant.`);
+      throw new ConflictException(`An admin user with email "${data.email}" already exists on a tenant.`);
     }
 
     try {

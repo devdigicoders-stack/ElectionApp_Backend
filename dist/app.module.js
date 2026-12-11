@@ -43,6 +43,7 @@ const subscriptions_module_1 = require("./modules/subscriptions/subscriptions.mo
 const audit_logs_module_1 = require("./modules/audit-logs/audit-logs.module");
 const usage_module_1 = require("./modules/usage/usage.module");
 const news_module_1 = require("./modules/news/news.module");
+const global_news_module_1 = require("./modules/global-news/global-news.module");
 const registration_form_module_1 = require("./modules/registration-form/registration-form.module");
 const citizen_dashboard_module_1 = require("./modules/citizen-dashboard/citizen-dashboard.module");
 const payments_module_1 = require("./modules/payments/payments.module");
@@ -108,6 +109,7 @@ exports.AppModule = AppModule = __decorate([
             audit_logs_module_1.AuditLogsModule,
             usage_module_1.UsageModule,
             news_module_1.NewsModule,
+            global_news_module_1.GlobalNewsModule,
             registration_form_module_1.RegistrationFormModule,
             citizen_dashboard_module_1.CitizenDashboardModule,
             payments_module_1.PaymentsModule,

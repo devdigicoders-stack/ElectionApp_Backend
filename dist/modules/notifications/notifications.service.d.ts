@@ -8,6 +8,7 @@ import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { PlatformBroadcast, PlatformBroadcastDocument } from './platform-broadcast.schema';
 import { SystemAlert, SystemAlertDocument, AlertType, AlertCategory } from './system-alert.schema';
 import { FirebaseService } from './firebase.service';
+import { NotificationTarget } from '../../shared/types';
 export declare class NotificationsService {
     private notificationModel;
     private readModel;
@@ -28,6 +29,14 @@ export declare class NotificationsService {
     } & {
         id: string;
     }>;
+    sendQuickPush(tenant: TenantDocument, params: {
+        title: string;
+        body: string;
+        type?: string;
+        target?: NotificationTarget;
+        targetUserId?: string;
+        data?: Record<string, any>;
+    }): Promise<void>;
     send(tenant: TenantDocument, id: string): Promise<{
         message: string;
         recipientCount: number;

@@ -8,6 +8,7 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { ComplaintStatus, ComplaintPriority } from '../../shared/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
 import { User, UserDocument } from '../users/user.schema';
 import {
@@ -34,6 +35,7 @@ export class ComplaintsService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @Optional() private auditLogsService?: AuditLogsService,
     @Optional() private firebaseService?: FirebaseService,
+    @Optional() private notificationsService?: NotificationsService,
   ) {}
 
   /**

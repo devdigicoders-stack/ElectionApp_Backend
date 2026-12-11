@@ -43,6 +43,25 @@ export class NotificationsService {
     return this.notificationModel.create(payload);
   }
 
+  async sendQuickPush(
+    tenant: TenantDocument,
+    params: { title: string; body: string; type?: string; target?: NotificationTarget; targetUserId?: string; data?: Record<string, any> },
+  ) {
+    try {
+      const notif = await this.create(tenant, {
+        title: params.title,
+        body: params.body,
+        type: params.type || 'general',
+        target: params.target || NotificationTarget.ALL,
+        targetUserId: params.targetUserId,
+        data: params.data || {},
+      });
+      await this.send(tenant, notif._id.toString());
+    } catch (_) {
+      // Non-blocking: push failure should not break main API flow
+    }
+  }
+
   async send(tenant: TenantDocument, id: string) {
     const objectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : id;
     const tenantObjectId = Types.ObjectId.isValid(tenant._id) ? new Types.ObjectId(tenant._id) : tenant._id;

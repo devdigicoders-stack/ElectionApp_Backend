@@ -36,6 +36,7 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { UsageModule } from './modules/usage/usage.module';
 import { NewsModule } from './modules/news/news.module';
+import { GlobalNewsModule } from './modules/global-news/global-news.module';
 import { RegistrationFormModule } from './modules/registration-form/registration-form.module';
 import { CitizenDashboardModule } from './modules/citizen-dashboard/citizen-dashboard.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -96,6 +97,7 @@ import { SocialMediaModule } from './modules/social-media/social-media.module';
     AuditLogsModule,
     UsageModule,
     NewsModule,
+    GlobalNewsModule,
     RegistrationFormModule,
     CitizenDashboardModule,
     PaymentsModule,

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
@@ -14,6 +14,7 @@ import { TenantFeature, TenantFeatureSchema } from '../features/tenant-feature.s
 import { AdminUser, AdminUserSchema } from '../admin-users/admin-user.schema';
 import { Tenant, TenantSchema } from '../tenants/tenant.schema';
 
+@Global()
 @Module({
   imports: [
     MongooseModule.forFeature([

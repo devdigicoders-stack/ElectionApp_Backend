@@ -2,9 +2,11 @@ import { Model, Types } from 'mongoose';
 import { Work, WorkDocument } from './work.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { WorkStatus } from '../../shared/types';
+import { NotificationsService } from '../notifications/notifications.service';
 export declare class WorksService {
     private workModel;
-    constructor(workModel: Model<WorkDocument>);
+    private notificationsService;
+    constructor(workModel: Model<WorkDocument>, notificationsService: NotificationsService);
     private toObjectId;
     create(tenant: TenantDocument, data: any): Promise<import("mongoose").Document<unknown, {}, WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;

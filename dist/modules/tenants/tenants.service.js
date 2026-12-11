@@ -837,11 +837,10 @@ let TenantsService = class TenantsService {
         if (!tenant)
             throw new common_1.NotFoundException('Tenant not found');
         const exists = await this.adminUserModel.findOne({
-            $or: [{ tenantId: tenantObjectId }, { tenantId: tenantId }],
             email: emailLower,
         });
         if (exists) {
-            throw new common_1.ConflictException(`An admin user with email "${data.email}" already exists for this tenant.`);
+            throw new common_1.ConflictException(`An admin user with email "${data.email}" already exists on a tenant.`);
         }
         try {
             const passwordHash = await bcrypt.hash(data.password, 10);

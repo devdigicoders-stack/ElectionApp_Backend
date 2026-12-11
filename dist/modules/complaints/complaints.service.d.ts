@@ -6,6 +6,7 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { ComplaintStatus, ComplaintPriority } from '../../shared/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { UserDocument } from '../users/user.schema';
 import { CreateComplaintDto, QueryComplaintsDto, AssignComplaintDto, UpdatePriorityDto, AddRemarkDto, ResolveComplaintDto, CloseComplaintDto, RejectComplaintDto, CreateCategoryDto, UpdateCategoryDto, TogglePublicComplaintDto, QueryPublicComplaintsDto } from './complaints.dto';
@@ -16,7 +17,8 @@ export declare class ComplaintsService {
     private userModel;
     private auditLogsService?;
     private firebaseService?;
-    constructor(complaintModel: Model<ComplaintDocument>, categoryModel: Model<ComplaintCategoryDocument>, adminUserModel: Model<AdminUserDocument>, userModel: Model<UserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined);
+    private notificationsService?;
+    constructor(complaintModel: Model<ComplaintDocument>, categoryModel: Model<ComplaintCategoryDocument>, adminUserModel: Model<AdminUserDocument>, userModel: Model<UserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined, notificationsService?: NotificationsService | undefined);
     private generateNumber;
     private pushToAdmins;
     private pushToCitizen;

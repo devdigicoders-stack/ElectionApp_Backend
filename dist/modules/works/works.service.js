@@ -17,15 +17,24 @@ const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const work_schema_1 = require("./work.schema");
+const notifications_service_1 = require("../notifications/notifications.service");
 let WorksService = class WorksService {
-    constructor(workModel) {
+    constructor(workModel, notificationsService) {
         this.workModel = workModel;
+        this.notificationsService = notificationsService;
     }
     toObjectId(id) {
         return (0, mongoose_2.isValidObjectId)(id) ? new mongoose_2.Types.ObjectId(id) : id;
     }
     async create(tenant, data) {
-        return this.workModel.create({ tenantId: tenant._id, ...data });
+        const created = await this.workModel.create({ tenantId: tenant._id, ...data });
+        this.notificationsService.sendQuickPush(tenant, {
+            title: 'नया विकास कार्य (New Work Added)',
+            body: created.title || 'नया विकास कार्य जोड़ा गया है।',
+            type: 'work',
+            data: { workId: created._id.toString() },
+        });
+        return created;
     }
     async findAll(tenant, filters) {
         const { status, areaId, category, page = 1, limit = 20 } = filters;
@@ -81,6 +90,7 @@ exports.WorksService = WorksService;
 exports.WorksService = WorksService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        notifications_service_1.NotificationsService])
 ], WorksService);
 //# sourceMappingURL=works.service.js.map

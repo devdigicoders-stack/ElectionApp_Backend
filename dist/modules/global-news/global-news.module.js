@@ -1,0 +1,31 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.GlobalNewsModule = void 0;
+const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const global_news_schema_1 = require("./global-news.schema");
+const global_news_service_1 = require("./global-news.service");
+const global_news_controller_1 = require("./global-news.controller");
+let GlobalNewsModule = class GlobalNewsModule {
+};
+exports.GlobalNewsModule = GlobalNewsModule;
+exports.GlobalNewsModule = GlobalNewsModule = __decorate([
+    (0, common_1.Module)({
+        imports: [
+            mongoose_1.MongooseModule.forFeature([
+                { name: global_news_schema_1.GlobalNews.name, schema: global_news_schema_1.GlobalNewsSchema },
+                { name: global_news_schema_1.RssSource.name, schema: global_news_schema_1.RssSourceSchema },
+            ]),
+        ],
+        controllers: [global_news_controller_1.GlobalNewsController],
+        providers: [global_news_service_1.GlobalNewsService],
+        exports: [global_news_service_1.GlobalNewsService],
+    })
+], GlobalNewsModule);
+//# sourceMappingURL=global-news.module.js.map

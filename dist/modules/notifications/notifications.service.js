@@ -50,6 +50,21 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         };
         return this.notificationModel.create(payload);
     }
+    async sendQuickPush(tenant, params) {
+        try {
+            const notif = await this.create(tenant, {
+                title: params.title,
+                body: params.body,
+                type: params.type || 'general',
+                target: params.target || types_1.NotificationTarget.ALL,
+                targetUserId: params.targetUserId,
+                data: params.data || {},
+            });
+            await this.send(tenant, notif._id.toString());
+        }
+        catch (_) {
+        }
+    }
     async send(tenant, id) {
         const objectId = mongoose_2.Types.ObjectId.isValid(id) ? new mongoose_2.Types.ObjectId(id) : id;
         const tenantObjectId = mongoose_2.Types.ObjectId.isValid(tenant._id) ? new mongoose_2.Types.ObjectId(tenant._id) : tenant._id;

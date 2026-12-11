@@ -21,16 +21,18 @@ const complaint_category_schema_1 = require("./complaint-category.schema");
 const types_1 = require("../../shared/types");
 const audit_logs_service_1 = require("../audit-logs/audit-logs.service");
 const firebase_service_1 = require("../notifications/firebase.service");
+const notifications_service_1 = require("../notifications/notifications.service");
 const admin_user_schema_1 = require("../admin-users/admin-user.schema");
 const user_schema_1 = require("../users/user.schema");
 let ComplaintsService = class ComplaintsService {
-    constructor(complaintModel, categoryModel, adminUserModel, userModel, auditLogsService, firebaseService) {
+    constructor(complaintModel, categoryModel, adminUserModel, userModel, auditLogsService, firebaseService, notificationsService) {
         this.complaintModel = complaintModel;
         this.categoryModel = categoryModel;
         this.adminUserModel = adminUserModel;
         this.userModel = userModel;
         this.auditLogsService = auditLogsService;
         this.firebaseService = firebaseService;
+        this.notificationsService = notificationsService;
     }
     async generateNumber(tenantId) {
         const year = new Date().getFullYear();
@@ -987,11 +989,13 @@ exports.ComplaintsService = ComplaintsService = __decorate([
     __param(3, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(4, (0, common_1.Optional)()),
     __param(5, (0, common_1.Optional)()),
+    __param(6, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         audit_logs_service_1.AuditLogsService,
-        firebase_service_1.FirebaseService])
+        firebase_service_1.FirebaseService,
+        notifications_service_1.NotificationsService])
 ], ComplaintsService);
 //# sourceMappingURL=complaints.service.js.map

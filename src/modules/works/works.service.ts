@@ -4,17 +4,28 @@ import { Model, Types, isValidObjectId } from 'mongoose';
 import { Work, WorkDocument } from './work.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { WorkStatus } from '../../shared/types';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class WorksService {
-  constructor(@InjectModel(Work.name) private workModel: Model<WorkDocument>) {}
+  constructor(
+    @InjectModel(Work.name) private workModel: Model<WorkDocument>,
+    private notificationsService: NotificationsService,
+  ) {}
 
   private toObjectId(id: string) {
     return isValidObjectId(id) ? new Types.ObjectId(id) : id;
   }
 
   async create(tenant: TenantDocument, data: any) {
-    return this.workModel.create({ tenantId: tenant._id, ...data });
+    const created = await this.workModel.create({ tenantId: tenant._id, ...data });
+    this.notificationsService.sendQuickPush(tenant, {
+      title: 'नया विकास कार्य (New Work Added)',
+      body: created.title || 'नया विकास कार्य जोड़ा गया है।',
+      type: 'work',
+      data: { workId: created._id.toString() },
+    });
+    return created;
   }
 
   async findAll(tenant: TenantDocument, filters: { status?: WorkStatus; areaId?: string; category?: string; page?: number; limit?: number }) {
