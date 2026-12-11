@@ -333,6 +333,114 @@ describe('SocialMediaService (Multi-Tenant)', () => {
     );
   });
 
+  it('returns tenant-scoped proxy URLs instead of expiring Meta CDN URLs', async () => {
+    const postId = new Types.ObjectId('66a000000000000000000010');
+    const staleMediaUrl =
+      'https://scontent-kul2-1.cdninstagram.com/expired-image.jpg?oe=old';
+    const post = {
+      _id: postId,
+      tenantId: sampleTenant._id,
+      platform: SocialPlatform.INSTAGRAM,
+      originalPostId: 'ig_media_1',
+      mediaType: SocialMediaType.IMAGE,
+      mediaUrl: staleMediaUrl,
+      thumbnailUrl: staleMediaUrl,
+      carouselItems: [],
+    };
+    const queryChain = {
+      sort: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValue([post]),
+    };
+    mockPostModel.find.mockReturnValue(queryChain);
+    mockPostModel.countDocuments.mockResolvedValue(1);
+
+    const result = await service.getPosts(sampleTenant, {
+      platform: 'all',
+      page: 1,
+      limit: 6,
+    });
+
+    expect(result.items[0].mediaUrl).toBe(
+      `/api/social-media/media/${postId}?tenant=rahulgandhi&slot=media`,
+    );
+    expect(result.items[0].thumbnailUrl).toBe(
+      `/api/social-media/media/${postId}?tenant=rahulgandhi&slot=thumbnail`,
+    );
+    expect(result.items[0].mediaUrl).not.toContain('cdninstagram.com');
+  });
+
+  it('refreshes an expired Instagram CDN URL through Graph API and streams the fresh media', async () => {
+    const postId = new Types.ObjectId('66a000000000000000000011');
+    const expiredUrl =
+      'https://scontent-kul2-1.cdninstagram.com/expired-image.jpg?oe=old';
+    const freshUrl =
+      'https://scontent-kul2-1.cdninstagram.com/fresh-image.jpg?oe=new';
+    let storedPost: any = {
+      _id: postId,
+      tenantId: sampleTenant._id,
+      platform: SocialPlatform.INSTAGRAM,
+      originalPostId: 'ig_media_2',
+      mediaType: SocialMediaType.IMAGE,
+      mediaUrl: expiredUrl,
+      thumbnailUrl: expiredUrl,
+      carouselItems: [],
+    };
+    mockPostModel.findOne = vi.fn().mockImplementation(() => ({
+      lean: vi.fn().mockResolvedValue(storedPost),
+    }));
+    mockPostModel.bulkWrite.mockImplementation(async (operations: any[]) => {
+      storedPost = {
+        ...storedPost,
+        ...operations[0].updateOne.update.$set,
+      };
+      return { ok: 1 };
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('', { status: 403 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              id: 'ig_media_2',
+              media_type: 'IMAGE',
+              media_url: freshUrl,
+              thumbnail_url: freshUrl,
+              permalink: 'https://www.instagram.com/p/ABC123/',
+              timestamp: '2026-12-05T07:08:19+0000',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response('fresh image bytes', {
+            status: 200,
+            headers: { 'content-type': 'image/jpeg' },
+          }),
+        ),
+    );
+
+    const result = await service.getMediaStream(
+      sampleTenant,
+      postId.toString(),
+      'media',
+    );
+    const chunks: Buffer[] = [];
+    for await (const chunk of result.stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+
+    expect(result.status).toBe(200);
+    expect(result.contentType).toBe('image/jpeg');
+    expect(Buffer.concat(chunks).toString()).toBe('fresh image bytes');
+    expect(storedPost.mediaUrl).toBe(freshUrl);
+  });
+
   it('returns empty feed when social integration is disabled or removed and purges stale posts on update', async () => {
     const disabledTenant = {
       ...sampleTenant,

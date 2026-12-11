@@ -1,3 +1,4 @@
+import { Response } from 'express';
 import { SocialMediaService } from './social-media.service';
 import { QuerySocialPostsDto } from './social-media.dto';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
@@ -5,11 +6,7 @@ export declare class SocialMediaController {
     private readonly socialMediaService;
     constructor(socialMediaService: SocialMediaService);
     getPosts(req: TenantRequest, query: QuerySocialPostsDto): Promise<{
-        items: (import("./social-media-post.schema").SocialMediaPost & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        items: any[];
         total: number;
         page: number;
         limit: number;
@@ -19,6 +16,7 @@ export declare class SocialMediaController {
         configured: boolean;
         enabled: boolean;
     }>;
+    getMedia(req: TenantRequest, postId: string, res: Response, slot?: 'media' | 'thumbnail', carouselIndex?: string): Promise<void>;
     getStatus(req: TenantRequest): Promise<{
         tenantId: string;
         tenantSlug: string;

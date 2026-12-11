@@ -1,7 +1,8 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
-import { SocialCarouselItem, SocialMediaPost, SocialMediaPostDocument, SocialMediaType, SocialPlatform } from './social-media-post.schema';
+import { Readable } from 'node:stream';
+import { SocialCarouselItem, SocialMediaPostDocument, SocialMediaType, SocialPlatform } from './social-media-post.schema';
 import { PlatformSyncMetrics, SocialSyncStateDocument } from './social-sync-state.schema';
 import { QuerySocialPostsDto } from './social-media.dto';
 import { TenantDocument } from '../tenants/tenant.schema';
@@ -26,6 +27,7 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private readonly syncingTenants;
     private readonly lastTickByTenant;
     private readonly rateLimitUntilByTenant;
+    private readonly refreshingPosts;
     constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, configService: ConfigService);
     onModuleInit(): void;
     onModuleDestroy(): void;
@@ -35,6 +37,18 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private bootstrapAndStartScheduler;
     sanitizeErrorMessage(input: unknown): string;
     private fetchGraphPage;
+    private fetchMediaUrl;
+    private mediaUrlForPost;
+    private refreshPostMedia;
+    private fetchAndStoreFreshPostMedia;
+    getMediaStream(tenant: TenantDocument, postId: string, slot: 'media' | 'thumbnail', carouselIndexValue?: string, range?: string): Promise<{
+        stream: Readable;
+        status: number;
+        contentType?: string;
+        contentLength?: string;
+        contentRange?: string;
+        acceptRanges?: string;
+    }>;
     normalizeFacebookPost(raw: any): NormalizedSocialPost | null;
     normalizeInstagramPost(raw: any): NormalizedSocialPost | null;
     private fetchFacebookPosts;
@@ -120,11 +134,7 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     }>;
     purgeTenantPosts(tenantId: Types.ObjectId | string, platforms?: SocialPlatform[]): Promise<number>;
     getPosts(tenant: TenantDocument, query: QuerySocialPostsDto): Promise<{
-        items: (SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        items: any[];
         total: number;
         page: number;
         limit: number;

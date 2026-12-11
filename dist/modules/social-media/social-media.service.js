@@ -18,6 +18,7 @@ const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
+const node_stream_1 = require("node:stream");
 const social_media_post_schema_1 = require("./social-media-post.schema");
 const social_sync_state_schema_1 = require("./social-sync-state.schema");
 const tenant_schema_1 = require("../tenants/tenant.schema");
@@ -40,6 +41,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         this.syncingTenants = new Set();
         this.lastTickByTenant = new Map();
         this.rateLimitUntilByTenant = new Map();
+        this.refreshingPosts = new Map();
     }
     onModuleInit() {
         const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
@@ -136,6 +138,149 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         finally {
             clearTimeout(timeout);
         }
+    }
+    async fetchMediaUrl(url, platform, range) {
+        let parsedUrl;
+        try {
+            parsedUrl = new URL(url);
+        }
+        catch {
+            throw new common_1.BadGatewayException('Invalid social media asset URL');
+        }
+        const host = parsedUrl.hostname.toLowerCase();
+        const isAllowedHost = host.endsWith('.cdninstagram.com') ||
+            host === 'cdninstagram.com' ||
+            host.endsWith('.fbcdn.net') ||
+            host === 'fbcdn.net' ||
+            host.endsWith('.fbcdn.com') ||
+            host === 'fbcdn.com';
+        if (parsedUrl.protocol !== 'https:' || !isAllowedHost) {
+            throw new common_1.BadGatewayException('Unsupported social media asset host');
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+        const headers = {
+            Accept: '*/*',
+            'User-Agent': 'Mozilla/5.0 (compatible; ElectionDemoMediaProxy/1.0)',
+            Referer: platform === social_media_post_schema_1.SocialPlatform.INSTAGRAM
+                ? 'https://www.instagram.com/'
+                : 'https://www.facebook.com/',
+        };
+        if (range)
+            headers.Range = range;
+        try {
+            return await fetch(url, {
+                method: 'GET',
+                headers,
+                signal: controller.signal,
+            });
+        }
+        finally {
+            clearTimeout(timeout);
+        }
+    }
+    mediaUrlForPost(post, slot, carouselIndex) {
+        if (carouselIndex !== undefined) {
+            const item = post.carouselItems?.[carouselIndex];
+            if (!item)
+                return null;
+            return slot === 'thumbnail'
+                ? item.thumbnailUrl ||
+                    (item.mediaType === 'IMAGE' ? item.mediaUrl : null)
+                : item.mediaUrl || null;
+        }
+        if (slot === 'thumbnail') {
+            return (post.thumbnailUrl ||
+                (post.mediaType === social_media_post_schema_1.SocialMediaType.IMAGE ? post.mediaUrl : null));
+        }
+        return post.mediaUrl || null;
+    }
+    async refreshPostMedia(tenant, post) {
+        const refreshKey = `${tenant._id}:${post._id}`;
+        const pending = this.refreshingPosts.get(refreshKey);
+        if (pending)
+            return pending;
+        const refresh = this.fetchAndStoreFreshPostMedia(tenant, post).finally(() => {
+            this.refreshingPosts.delete(refreshKey);
+        });
+        this.refreshingPosts.set(refreshKey, refresh);
+        return refresh;
+    }
+    async fetchAndStoreFreshPostMedia(tenant, post) {
+        const rawSocial = (tenant.socialIntegration || {});
+        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(rawSocial);
+        const accessToken = (0, social_token_crypto_1.decryptSocialToken)(rawSocial.metaAccessTokenEncrypted, this.getCryptoSeed());
+        if (!safeSocial.enabled || !accessToken) {
+            throw new common_1.ForbiddenException('Social media integration is not configured');
+        }
+        const fields = post.platform === social_media_post_schema_1.SocialPlatform.INSTAGRAM
+            ? 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}'
+            : 'id,message,created_time,full_picture,permalink_url,attachments{media,type,url,description,title,target,subattachments{media,type,url,target}}';
+        const graphUrl = new URL(`https://graph.facebook.com/${encodeURIComponent(safeSocial.graphVersion)}/${encodeURIComponent(post.originalPostId)}`);
+        graphUrl.searchParams.set('fields', fields);
+        const rawPost = await this.fetchGraphPage(graphUrl.toString(), accessToken);
+        const normalized = post.platform === social_media_post_schema_1.SocialPlatform.INSTAGRAM
+            ? this.normalizeInstagramPost(rawPost)
+            : this.normalizeFacebookPost(rawPost);
+        if (!normalized) {
+            throw new common_1.BadGatewayException('Meta did not return refreshed post media');
+        }
+        await this.upsertPosts(tenant._id, [normalized]);
+        return this.postModel
+            .findOne({
+            tenantId: tenant._id,
+            platform: post.platform,
+            originalPostId: post.originalPostId,
+            isActive: true,
+        })
+            .lean();
+    }
+    async getMediaStream(tenant, postId, slot, carouselIndexValue, range) {
+        if (!mongoose_2.Types.ObjectId.isValid(postId)) {
+            throw new common_1.BadRequestException('Invalid social post ID');
+        }
+        if (slot !== 'media' && slot !== 'thumbnail') {
+            throw new common_1.BadRequestException('Invalid media variant');
+        }
+        const postFilter = {
+            _id: new mongoose_2.Types.ObjectId(postId),
+            tenantId: tenant._id,
+            isActive: true,
+        };
+        let post = await this.postModel.findOne(postFilter).lean();
+        if (!post)
+            throw new common_1.NotFoundException('Social post not found');
+        const parsedCarouselIndex = carouselIndexValue && /^\d+$/.test(carouselIndexValue)
+            ? Number(carouselIndexValue)
+            : undefined;
+        let mediaUrl = this.mediaUrlForPost(post, slot, parsedCarouselIndex);
+        if (!mediaUrl)
+            throw new common_1.NotFoundException('Social media asset not found');
+        let response = await this.fetchMediaUrl(mediaUrl, post.platform, range);
+        if (response.status === 403 || response.status === 404) {
+            await response.body?.cancel();
+            const refreshedPost = await this.refreshPostMedia(tenant, post);
+            if (!refreshedPost) {
+                throw new common_1.NotFoundException('Refreshed social post is unavailable');
+            }
+            const refreshedMediaUrl = this.mediaUrlForPost(refreshedPost, slot, parsedCarouselIndex);
+            if (!refreshedMediaUrl) {
+                throw new common_1.NotFoundException('Refreshed media is unavailable');
+            }
+            response = await this.fetchMediaUrl(refreshedMediaUrl, refreshedPost.platform, range);
+        }
+        if (!response.ok || !response.body) {
+            await response.body?.cancel();
+            throw new common_1.BadGatewayException(`Social media provider returned HTTP ${response.status}`);
+        }
+        return {
+            stream: node_stream_1.Readable.fromWeb(response.body),
+            status: response.status,
+            contentType: response.headers.get('content-type') || undefined,
+            contentLength: response.headers.get('content-length') || undefined,
+            contentRange: response.headers.get('content-range') || undefined,
+            acceptRanges: response.headers.get('accept-ranges') || undefined,
+        };
     }
     normalizeFacebookPost(raw) {
         if (!raw?.id || !raw?.permalink_url)
@@ -690,8 +835,37 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             this.postModel.countDocuments(filter),
             this.syncStateModel.findOne({ key: stateKey }).lean(),
         ]);
+        const mediaProxyUrl = (postId, slot, carouselIndex) => {
+            const params = new URLSearchParams({
+                tenant: tenant.slug,
+                slot,
+            });
+            if (carouselIndex !== undefined) {
+                params.set('carouselIndex', String(carouselIndex));
+            }
+            return `/api/social-media/media/${encodeURIComponent(postId)}?${params.toString()}`;
+        };
+        const postsWithProxyMedia = items.map((post) => {
+            const postId = post._id.toString();
+            return {
+                ...post,
+                mediaUrl: post.mediaUrl ? mediaProxyUrl(postId, 'media') : null,
+                thumbnailUrl: post.thumbnailUrl
+                    ? mediaProxyUrl(postId, 'thumbnail')
+                    : null,
+                carouselItems: (post.carouselItems || []).map((item, index) => ({
+                    ...item,
+                    mediaUrl: item.mediaUrl
+                        ? mediaProxyUrl(postId, 'media', index)
+                        : null,
+                    thumbnailUrl: item.thumbnailUrl
+                        ? mediaProxyUrl(postId, 'thumbnail', index)
+                        : null,
+                })),
+            };
+        });
         return {
-            items,
+            items: postsWithProxyMedia,
             total,
             page,
             limit,

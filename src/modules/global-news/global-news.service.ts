@@ -12,6 +12,8 @@ export const NEWS_CATEGORIES = [
   'Agriculture', 'Automobile', 'State News', 'District News', 'Local News',
 ];
 
+const RSS_FEED_ITEM_LIMIT = 100;
+
 const GOOGLE_NEWS_TOPIC_MAP: Record<string, string> = {
   'World News': 'WORLD',
   'National News': 'NATION',
@@ -61,18 +63,26 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     const country = (opts.country || 'IN').toUpperCase();
     const ceid = `${country}:${lang}`;
     const hl = `${lang}-${country}`;
+    const params = new URLSearchParams({
+      hl,
+      gl: country,
+      ceid,
+      num: String(RSS_FEED_ITEM_LIMIT),
+    });
 
     if (opts.query) {
-      return `https://news.google.com/rss/search?q=${encodeURIComponent(opts.query)}&hl=${hl}&gl=${country}&ceid=${ceid}`;
+      params.set('q', opts.query);
+      return `https://news.google.com/rss/search?${params.toString()}`;
     }
     const topic = opts.category ? GOOGLE_NEWS_TOPIC_MAP[opts.category] : null;
     if (topic) {
-      return `https://news.google.com/rss/headlines/section/topic/${topic}?hl=${hl}&gl=${country}&ceid=${ceid}`;
+      return `https://news.google.com/rss/headlines/section/topic/${topic}?${params.toString()}`;
     }
     if (opts.category && opts.category !== 'All News' && opts.category !== 'Latest News') {
-      return `https://news.google.com/rss/search?q=${encodeURIComponent(opts.category)}&hl=${hl}&gl=${country}&ceid=${ceid}`;
+      params.set('q', opts.category);
+      return `https://news.google.com/rss/search?${params.toString()}`;
     }
-    return `https://news.google.com/rss?hl=${hl}&gl=${country}&ceid=${ceid}`;
+    return `https://news.google.com/rss?${params.toString()}`;
   }
 
   private async fetchLiveFeed(opts: { category?: string; query?: string; language?: string; country?: string }) {
@@ -83,37 +93,39 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const feed = await this.parser.parseURL(url);
-    const items = (feed?.items || []).slice(0, 30).map((item, idx) => {
-      const rawContent = item.content || '';
-      const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
-      const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
-      const imageUrl =
-        (item as any)?.enclosure?.url ||
-        (item as any)?.['media:content']?.$?.url ||
-        (item as any)?.['media:thumbnail']?.$?.url ||
-        (imgMatch ? imgMatch[1] : '');
+    const items = (feed?.items || [])
+      .slice(0, RSS_FEED_ITEM_LIMIT)
+      .map((item, idx) => {
+        const rawContent = item.content || '';
+        const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
+        const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const imageUrl =
+          (item as any)?.enclosure?.url ||
+          (item as any)?.['media:content']?.$?.url ||
+          (item as any)?.['media:thumbnail']?.$?.url ||
+          (imgMatch ? imgMatch[1] : '');
 
-      const articleUrl = (item.link || '').trim();
-      const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
-      return {
-        _id: Buffer.from(guid).toString('base64url').slice(0, 24),
-        guid,
-        title: (item.title || '').trim(),
-        description: rawDesc.slice(0, 500),
-        imageUrl,
-        coverImageUrl: imageUrl,
-        articleUrl,
-        sourceName: (item as any)?.source?._ || (item as any)?.creator || feed.title || 'Google News',
-        sourceUrl: feed.link || 'https://news.google.com',
-        category: opts.category || 'Latest News',
-        country: (opts.country || 'IN').toUpperCase(),
-        language: opts.language || 'en',
-        publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
-        isBreaking: opts.category === 'Breaking News',
-        isFeatured: idx === 0,
-        status: 'published',
-      };
-    });
+        const articleUrl = (item.link || '').trim();
+        const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
+        return {
+          _id: Buffer.from(guid).toString('base64url').slice(0, 24),
+          guid,
+          title: (item.title || '').trim(),
+          description: rawDesc.slice(0, 500),
+          imageUrl,
+          coverImageUrl: imageUrl,
+          articleUrl,
+          sourceName: (item as any)?.source?._ || (item as any)?.creator || feed.title || 'Google News',
+          sourceUrl: feed.link || 'https://news.google.com',
+          category: opts.category || 'Latest News',
+          country: (opts.country || 'IN').toUpperCase(),
+          language: opts.language || 'en',
+          publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
+          isBreaking: opts.category === 'Breaking News',
+          isFeatured: idx === 0,
+          status: 'published',
+        };
+      });
 
     this.cache.set(url, { ts: Date.now(), items });
     return items;

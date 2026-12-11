@@ -7,6 +7,27 @@ vi.mock('../notifications/notifications.service', () => ({
 import { GlobalNewsService } from './global-news.service';
 
 describe('GlobalNewsService RSS notifications', () => {
+  it('fetches and pages through more than 30 live articles', async () => {
+    const service = new GlobalNewsService({} as any, {} as any);
+    const items = Array.from({ length: 75 }, (_, index) => ({
+      guid: `article-${index + 1}`,
+      title: `Headline ${index + 1}`,
+      link: `https://news.example/article-${index + 1}`,
+    }));
+    const parseURL = vi.spyOn((service as any).parser, 'parseURL').mockImplementation(async (url: string) => {
+      expect(new URL(url).searchParams.get('num')).toBe('100');
+      return { title: 'Google News', link: 'https://news.google.com', items };
+    });
+
+    const firstPage = await service.findAll({ limit: 50 });
+    const secondPage = await service.findAll({ page: 2, limit: 50 });
+
+    expect(parseURL).toHaveBeenCalledTimes(1);
+    expect(firstPage.total).toBe(75);
+    expect(firstPage.items).toHaveLength(50);
+    expect(secondPage.items).toHaveLength(25);
+  });
+
   it('persists an initial baseline and pushes only newly discovered articles', async () => {
     const storedGuids = new Set<string>();
     let feedItems = [
