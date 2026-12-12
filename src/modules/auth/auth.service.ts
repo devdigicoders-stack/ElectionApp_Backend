@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JwtService } from '@nestjs/jwt';
@@ -100,13 +100,18 @@ export class AuthService {
 
     const smsSent = await this.sendOtpSms(dto.mobile, code);
 
+    if (!smsSent && process.env.NODE_ENV === 'production') {
+      await this.otpModel.deleteMany({ tenantId: tenant._id, mobile: dto.mobile });
+      throw new ServiceUnavailableException('OTP SMS could not be sent. Please try again later.');
+    }
+
     if (!smsSent && process.env.NODE_ENV !== 'production') {
       this.logger.log(`OTP for ${dto.mobile}: ${code}`);
     }
 
     return {
       message: 'OTP sent successfully',
-      ...(smsSent ? {} : { devOtp: code }),
+      ...(!smsSent && process.env.NODE_ENV !== 'production' ? { devOtp: code } : {}),
     };
   }
 
