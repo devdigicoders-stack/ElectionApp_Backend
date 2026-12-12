@@ -16,6 +16,7 @@ const firebase_service_1 = require("./firebase.service");
 const notification_schema_1 = require("./notification.schema");
 const platform_broadcast_schema_1 = require("./platform-broadcast.schema");
 const system_alert_schema_1 = require("./system-alert.schema");
+const push_device_schema_1 = require("./push-device.schema");
 const user_schema_1 = require("../users/user.schema");
 const membership_schema_1 = require("../membership/membership.schema");
 const volunteer_schema_1 = require("../volunteers/volunteer.schema");
@@ -34,6 +35,7 @@ exports.NotificationsModule = NotificationsModule = __decorate([
                 { name: notification_schema_1.NotificationRead.name, schema: notification_schema_1.NotificationReadSchema },
                 { name: platform_broadcast_schema_1.PlatformBroadcast.name, schema: platform_broadcast_schema_1.PlatformBroadcastSchema },
                 { name: system_alert_schema_1.SystemAlert.name, schema: system_alert_schema_1.SystemAlertSchema },
+                { name: push_device_schema_1.PushDevice.name, schema: push_device_schema_1.PushDeviceSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
                 { name: membership_schema_1.Membership.name, schema: membership_schema_1.MembershipSchema },
                 { name: volunteer_schema_1.Volunteer.name, schema: volunteer_schema_1.VolunteerSchema },

@@ -5,6 +5,8 @@ export declare class GlobalNews {
     title: string;
     description: string;
     imageUrl: string;
+    videoUrl: string;
+    mediaType: string;
     articleUrl: string;
     sourceName: string;
     sourceUrl: string;
@@ -50,6 +52,24 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
         id: string;
     }>> | undefined;
     imageUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: import("mongoose").Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    videoUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: import("mongoose").Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    mediaType?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
         _id: import("mongoose").Types.ObjectId;

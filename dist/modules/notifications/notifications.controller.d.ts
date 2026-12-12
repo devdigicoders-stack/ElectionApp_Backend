@@ -59,6 +59,18 @@ export declare class NotificationsController {
     } & {
         id: string;
     }) | null>;
+    markAllRead(req: TenantRequest & {
+        user: any;
+    }): Promise<{
+        success: boolean;
+        markedCount: number;
+    }>;
+    deleteAllForUser(req: TenantRequest & {
+        user: any;
+    }): Promise<{
+        success: boolean;
+        deletedCount: number;
+    }>;
     remove(req: TenantRequest, id: string): Promise<{
         success: boolean;
         message: string;
@@ -73,10 +85,15 @@ export declare class NotificationsController {
         message: string;
         tokenCount: number;
     }>;
+    registerDeviceToken(req: TenantRequest, token: string, platform?: string, firebaseProjectId?: string): Promise<{
+        success: boolean;
+        message: string;
+    }>;
     debugTokens(req: any): Promise<{
         userId: any;
         userTokens: string[];
         adminTokens: string[];
+        deviceTokenCount: number;
         hasTokens: boolean;
     }>;
     testPush(req: any, token?: string): Promise<{

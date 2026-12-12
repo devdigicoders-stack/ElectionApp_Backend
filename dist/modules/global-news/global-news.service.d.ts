@@ -9,6 +9,7 @@ export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy 
     private readonly logger;
     private readonly parser;
     private cache;
+    private articleMediaCache;
     private readonly CACHE_TTL_MS;
     private readonly POLL_INTERVAL_MS;
     private syncTimer;
@@ -17,6 +18,12 @@ export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy 
     onModuleInit(): void;
     onModuleDestroy(): void;
     private buildGoogleNewsUrl;
+    private mediaFieldUrl;
+    private resolveWebUrl;
+    private readHtmlAttributes;
+    private extractPageMedia;
+    private fetchGoogleArticleMedia;
+    private enrichGoogleArticleMedia;
     private fetchLiveFeed;
     private persistItems;
     syncAllSources(): Promise<{

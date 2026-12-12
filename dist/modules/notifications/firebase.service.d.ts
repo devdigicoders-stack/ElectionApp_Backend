@@ -3,6 +3,7 @@ import { App } from 'firebase-admin/app';
 export declare class FirebaseService implements OnModuleInit {
     private readonly logger;
     private firebaseApp;
+    private firebaseApps;
     private isInitialized;
     onModuleInit(): void;
     private initFirebase;
@@ -18,6 +19,7 @@ export declare class FirebaseService implements OnModuleInit {
         body: string;
         data?: Record<string, string>;
         imageUrl?: string;
+        iconUrl?: string;
     }): Promise<{
         successCount: number;
         failureCount: number;
@@ -27,6 +29,7 @@ export declare class FirebaseService implements OnModuleInit {
         body: string;
         data?: Record<string, string>;
         imageUrl?: string;
+        iconUrl?: string;
     }): Promise<{
         success: boolean;
         messageId?: string;

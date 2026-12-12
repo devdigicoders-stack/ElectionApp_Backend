@@ -37,6 +37,14 @@ __decorate([
     __metadata("design:type", String)
 ], Notification.prototype, "linkUrl", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: null, index: true }),
+    __metadata("design:type", String)
+], Notification.prototype, "category", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: undefined }),
+    __metadata("design:type", String)
+], Notification.prototype, "sourceId", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: 'push' }),
     __metadata("design:type", String)
 ], Notification.prototype, "channel", void 0);
@@ -65,6 +73,7 @@ exports.Notification = Notification = __decorate([
 ], Notification);
 exports.NotificationSchema = mongoose_1.SchemaFactory.createForClass(Notification);
 exports.NotificationSchema.index({ tenantId: 1, createdAt: -1 });
+exports.NotificationSchema.index({ tenantId: 1, sourceId: 1 }, { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } });
 let NotificationRead = class NotificationRead {
 };
 exports.NotificationRead = NotificationRead;

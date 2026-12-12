@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationsController = void 0;
 const common_1 = require("@nestjs/common");
+const throttler_1 = require("@nestjs/throttler");
 const mongoose_1 = require("mongoose");
 const notifications_service_1 = require("./notifications.service");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
@@ -45,6 +46,12 @@ let NotificationsController = class NotificationsController {
     markRead(req, id) {
         return this.notificationsService.markRead(req.user.sub, id);
     }
+    markAllRead(req) {
+        return this.notificationsService.markAllRead(req.tenant, req.user.sub);
+    }
+    deleteAllForUser(req) {
+        return this.notificationsService.deleteAllForUser(req.tenant, req.user.sub);
+    }
     remove(req, id) {
         return this.notificationsService.remove(req.tenant, id);
     }
@@ -52,18 +59,29 @@ let NotificationsController = class NotificationsController {
         const userId = req.user?.sub || req.user?._id;
         return this.notificationsService.registerFcmToken(userId, token);
     }
+    registerDeviceToken(req, token, platform, firebaseProjectId) {
+        return this.notificationsService.registerDeviceToken(req.tenant, token, platform, firebaseProjectId);
+    }
     async debugTokens(req) {
         const userId = req.user?.sub || req.user?._id;
         const objectId = mongoose_1.Types.ObjectId.isValid(userId) ? new mongoose_1.Types.ObjectId(userId) : userId;
-        const [user, adminUser] = await Promise.all([
+        const [user, adminUser, deviceTokenCount] = await Promise.all([
             this.notificationsService['userModel'].findById(objectId).select('fcmTokens').lean(),
             this.notificationsService['adminUserModel'].findById(objectId).select('fcmTokens').lean(),
+            this.notificationsService['pushDeviceModel'].countDocuments({
+                tenantId: req.tenant?._id,
+                isActive: true,
+            }),
         ]);
         return {
             userId,
             userTokens: user?.fcmTokens || [],
             adminTokens: adminUser?.fcmTokens || [],
-            hasTokens: (user?.fcmTokens?.length || 0) + (adminUser?.fcmTokens?.length || 0) > 0,
+            deviceTokenCount,
+            hasTokens: (user?.fcmTokens?.length || 0) +
+                (adminUser?.fcmTokens?.length || 0) +
+                deviceTokenCount >
+                0,
         };
     }
     testPush(req, token) {
@@ -137,6 +155,22 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "markRead", null);
 __decorate([
+    (0, common_1.Patch)('read-all'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "markAllRead", null);
+__decorate([
+    (0, common_1.Delete)('my'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "deleteAllForUser", null);
+__decorate([
     (0, common_1.Delete)(':id'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     __param(0, (0, common_1.Req)()),
@@ -155,6 +189,18 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "registerToken", null);
+__decorate([
+    (0, common_1.Post)('register-device-token'),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
+    (0, common_1.SetMetadata)(feature_decorator_1.FEATURE_KEY, null),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)('token')),
+    __param(2, (0, common_1.Body)('platform')),
+    __param(3, (0, common_1.Body)('firebaseProjectId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, String, String]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "registerDeviceToken", null);
 __decorate([
     (0, common_1.Get)('debug/tokens'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),

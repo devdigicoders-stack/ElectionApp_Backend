@@ -7,6 +7,7 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { PlatformBroadcast, PlatformBroadcastDocument } from './platform-broadcast.schema';
 import { SystemAlert, SystemAlertDocument, AlertType, AlertCategory } from './system-alert.schema';
+import { PushDeviceDocument } from './push-device.schema';
 import { FirebaseService } from './firebase.service';
 import { NotificationTarget } from '../../shared/types';
 export declare class NotificationsService {
@@ -19,9 +20,10 @@ export declare class NotificationsService {
     private alertModel;
     private adminUserModel;
     private tenantModel;
+    private pushDeviceModel;
     private readonly firebaseService;
     private readonly logger;
-    constructor(notificationModel: Model<NotificationDocument>, readModel: Model<NotificationReadDocument>, userModel: Model<UserDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, broadcastModel: Model<PlatformBroadcastDocument>, alertModel: Model<SystemAlertDocument>, adminUserModel: Model<AdminUserDocument>, tenantModel: Model<TenantDocument>, firebaseService: FirebaseService);
+    constructor(notificationModel: Model<NotificationDocument>, readModel: Model<NotificationReadDocument>, userModel: Model<UserDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, broadcastModel: Model<PlatformBroadcastDocument>, alertModel: Model<SystemAlertDocument>, adminUserModel: Model<AdminUserDocument>, tenantModel: Model<TenantDocument>, pushDeviceModel: Model<PushDeviceDocument>, firebaseService: FirebaseService);
     create(tenant: TenantDocument, data: any): Promise<import("mongoose").Document<unknown, {}, NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & Notification & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {
@@ -69,6 +71,14 @@ export declare class NotificationsService {
     } & {
         id: string;
     }) | null>;
+    markAllRead(tenant: TenantDocument, userId: string): Promise<{
+        success: boolean;
+        markedCount: number;
+    }>;
+    deleteAllForUser(tenant: TenantDocument, userId: string): Promise<{
+        success: boolean;
+        deletedCount: number;
+    }>;
     getUnreadCount(userId: string): Promise<number>;
     remove(tenant: TenantDocument, id: string): Promise<{
         success: boolean;
@@ -176,6 +186,10 @@ export declare class NotificationsService {
         success: boolean;
         message: string;
         tokenCount: number;
+    }>;
+    registerDeviceToken(tenant: TenantDocument, token: string, platform?: string, firebaseProjectId?: string): Promise<{
+        success: boolean;
+        message: string;
     }>;
     sendGlobalNewsPush(article: {
         id: string;

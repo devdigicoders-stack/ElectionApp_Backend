@@ -50,54 +50,104 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
     constructor() {
         this.logger = new common_1.Logger(FirebaseService_1.name);
         this.firebaseApp = null;
+        this.firebaseApps = [];
         this.isInitialized = false;
     }
     onModuleInit() {
         this.initFirebase();
     }
     initFirebase() {
-        const existingApps = (0, app_1.getApps)();
-        if (existingApps.length > 0) {
-            this.firebaseApp = (0, app_1.getApp)();
-            this.isInitialized = true;
-            this.logger.log(`Firebase Admin SDK already initialized (${this.firebaseApp.name})`);
-            return;
-        }
         try {
-            let serviceAccount = null;
+            const addServiceAccount = (serviceAccount) => {
+                if (!serviceAccount?.project_id)
+                    return;
+                const existing = [...(0, app_1.getApps)(), ...this.firebaseApps].find((app) => app.options.projectId === serviceAccount.project_id);
+                if (existing) {
+                    if (!this.firebaseApps.includes(existing))
+                        this.firebaseApps.push(existing);
+                    return;
+                }
+                const app = (0, app_1.initializeApp)({
+                    credential: (0, app_1.cert)(serviceAccount),
+                    projectId: serviceAccount.project_id,
+                }, `push-${serviceAccount.project_id}`);
+                this.firebaseApps.push(app);
+                this.logger.log(`Firebase Admin SDK initialized for project: ${serviceAccount.project_id}`);
+            };
+            let inlineAccountLoaded = false;
             if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
                 try {
-                    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+                    const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+                    addServiceAccount(account);
+                    inlineAccountLoaded = Boolean(account?.project_id);
                 }
                 catch (e) {
                     this.logger.error(`Error parsing FIREBASE_SERVICE_ACCOUNT_JSON: ${e.message}`);
                 }
             }
-            if (!serviceAccount) {
-                const configPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || 'device-streaming-3d1aacd5-firebase-adminsdk-fbsvc-b0d3cd0c94.json';
-                let resolvedPath = configPath;
-                if (!path.isAbsolute(configPath)) {
-                    resolvedPath = path.resolve(process.cwd(), configPath);
-                }
-                if (fs.existsSync(resolvedPath)) {
-                    serviceAccount = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
-                }
-                else {
-                    const parentPath = path.resolve(process.cwd(), '..', configPath);
-                    if (fs.existsSync(parentPath)) {
-                        serviceAccount = JSON.parse(fs.readFileSync(parentPath, 'utf8'));
+            if (!inlineAccountLoaded) {
+                const configuredPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
+                    'device-streaming-3d1aacd5-firebase-adminsdk-fbsvc-b0d3cd0c94.json';
+                const configuredPaths = path.isAbsolute(configuredPath)
+                    ? [configuredPath]
+                    : [
+                        path.resolve(process.cwd(), configuredPath),
+                        path.resolve(process.cwd(), '..', configuredPath),
+                    ];
+                for (const candidate of configuredPaths) {
+                    if (!fs.existsSync(candidate))
+                        continue;
+                    try {
+                        addServiceAccount(JSON.parse(fs.readFileSync(candidate, 'utf8')));
+                        break;
+                    }
+                    catch (error) {
+                        this.logger.error(`Could not load Firebase service account: ${error.message}`);
                     }
                 }
             }
-            if (serviceAccount && serviceAccount.project_id) {
-                this.firebaseApp = (0, app_1.initializeApp)({
-                    credential: (0, app_1.cert)(serviceAccount),
-                    projectId: serviceAccount.project_id,
-                });
-                this.isInitialized = true;
-                this.logger.log(`Firebase Admin SDK initialized with project: ${serviceAccount.project_id}`);
+            if (process.env.FIREBASE_EXTRA_SERVICE_ACCOUNT_JSON) {
+                try {
+                    addServiceAccount(JSON.parse(process.env.FIREBASE_EXTRA_SERVICE_ACCOUNT_JSON));
+                }
+                catch (error) {
+                    this.logger.error(`Error parsing FIREBASE_EXTRA_SERVICE_ACCOUNT_JSON: ${error.message}`);
+                }
             }
-            else {
+            const searchDirs = [process.cwd(), path.resolve(process.cwd(), '..')];
+            const extraPaths = new Set();
+            for (const configuredPath of (process.env.FIREBASE_EXTRA_SERVICE_ACCOUNT_PATHS || '')
+                .split(',')
+                .map((value) => value.trim())
+                .filter(Boolean)) {
+                extraPaths.add(path.isAbsolute(configuredPath)
+                    ? configuredPath
+                    : path.resolve(process.cwd(), configuredPath));
+            }
+            for (const directory of searchDirs) {
+                if (!fs.existsSync(directory))
+                    continue;
+                for (const filename of fs.readdirSync(directory)) {
+                    if (/firebase-adminsdk.*\.json$/i.test(filename)) {
+                        extraPaths.add(path.join(directory, filename));
+                    }
+                }
+            }
+            for (const accountPath of extraPaths) {
+                try {
+                    addServiceAccount(JSON.parse(fs.readFileSync(accountPath, 'utf8')));
+                }
+                catch (error) {
+                    this.logger.warn(`Skipping Firebase account ${path.basename(accountPath)}: ${error.message}`);
+                }
+            }
+            const existingApps = (0, app_1.getApps)();
+            if (this.firebaseApps.length === 0 && existingApps.length > 0) {
+                this.firebaseApps = [...existingApps];
+            }
+            this.firebaseApp = this.firebaseApps[0] || null;
+            this.isInitialized = this.firebaseApps.length > 0;
+            if (!this.isInitialized) {
                 this.logger.warn(`Firebase service account file not found. Push notifications will be mocked/disabled.`);
             }
         }
@@ -143,7 +193,6 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
             return { successCount: 0, failureCount: 0 };
         }
         try {
-            const messaging = (0, messaging_1.getMessaging)(this.firebaseApp);
             const stringData = {};
             if (payload.data) {
                 for (const [k, v] of Object.entries(payload.data)) {
@@ -154,9 +203,20 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
             let totalSuccess = 0;
             let totalFailure = 0;
             for (let i = 0; i < validTokens.length; i += chunkSize) {
-                const chunk = validTokens.slice(i, i + chunkSize);
+                let pendingTokens = validTokens.slice(i, i + chunkSize);
                 const multicastMessage = {
-                    tokens: chunk,
+                    tokens: pendingTokens,
+                    android: {
+                        priority: 'high',
+                        notification: {
+                            channelId: 'campaign_updates',
+                            sound: 'default',
+                            defaultSound: true,
+                            defaultVibrateTimings: true,
+                            priority: 'max',
+                            visibility: 'public',
+                        },
+                    },
                     notification: {
                         title: payload.title,
                         body: payload.body,
@@ -170,7 +230,7 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                         notification: {
                             title: payload.title,
                             body: payload.body,
-                            icon: payload.imageUrl || '/logo.png',
+                            icon: payload.iconUrl || '/logo.png',
                             image: payload.imageUrl || undefined,
                             requireInteraction: true,
                         },
@@ -179,15 +239,34 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                         },
                     },
                 };
-                const response = await messaging.sendEachForMulticast(multicastMessage);
-                totalSuccess += response.successCount;
-                totalFailure += response.failureCount;
-                if (response.failureCount > 0) {
-                    response.responses.forEach((resp, idx) => {
-                        if (!resp.success) {
-                            this.logger.debug(`FCM failed for token ${chunk[idx].slice(0, 10)}...: ${resp.error?.message}`);
-                        }
-                    });
+                for (const firebaseApp of this.firebaseApps) {
+                    if (!pendingTokens.length)
+                        break;
+                    try {
+                        const response = await (0, messaging_1.getMessaging)(firebaseApp).sendEachForMulticast({
+                            ...multicastMessage,
+                            tokens: pendingTokens,
+                        });
+                        const retryTokens = [];
+                        response.responses.forEach((resp, idx) => {
+                            if (resp.success) {
+                                totalSuccess += 1;
+                            }
+                            else {
+                                retryTokens.push(pendingTokens[idx]);
+                            }
+                        });
+                        pendingTokens = retryTokens;
+                    }
+                    catch (error) {
+                        this.logger.debug(`FCM send failed for ${firebaseApp.options.projectId}: ${error.message}`);
+                    }
+                }
+                totalFailure += pendingTokens.length;
+                if (pendingTokens.length) {
+                    for (const token of pendingTokens) {
+                        this.logger.debug(`FCM delivery failed for token ${token.slice(0, 10)}...`);
+                    }
                 }
             }
             return { successCount: totalSuccess, failureCount: totalFailure };
@@ -201,43 +280,57 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
         if (!this.isReady() || !this.firebaseApp) {
             return { success: false, error: 'Firebase is not initialized' };
         }
-        try {
-            const messaging = (0, messaging_1.getMessaging)(this.firebaseApp);
-            const stringData = {};
-            if (payload.data) {
-                for (const [k, v] of Object.entries(payload.data)) {
-                    stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
+        let lastError = 'Firebase delivery failed';
+        for (const firebaseApp of this.firebaseApps) {
+            try {
+                const stringData = {};
+                if (payload.data) {
+                    for (const [k, v] of Object.entries(payload.data)) {
+                        stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
+                    }
                 }
-            }
-            const message = {
-                token,
-                notification: {
-                    title: payload.title,
-                    body: payload.body,
-                    imageUrl: payload.imageUrl || undefined,
-                },
-                data: stringData,
-                webpush: {
-                    headers: {
-                        Urgency: 'high',
+                const message = {
+                    token,
+                    android: {
+                        priority: 'high',
+                        notification: {
+                            channelId: 'campaign_updates',
+                            sound: 'default',
+                            defaultSound: true,
+                            defaultVibrateTimings: true,
+                            priority: 'max',
+                            visibility: 'public',
+                        },
                     },
                     notification: {
                         title: payload.title,
                         body: payload.body,
-                        icon: payload.imageUrl || '/logo.png',
-                        requireInteraction: true,
+                        imageUrl: payload.imageUrl || undefined,
                     },
-                    fcmOptions: {
-                        link: stringData.actionUrl || '/notifications',
+                    data: stringData,
+                    webpush: {
+                        headers: {
+                            Urgency: 'high',
+                        },
+                        notification: {
+                            title: payload.title,
+                            body: payload.body,
+                            icon: payload.iconUrl || '/logo.png',
+                            requireInteraction: true,
+                        },
+                        fcmOptions: {
+                            link: stringData.actionUrl || '/notifications',
+                        },
                     },
-                },
-            };
-            const messageId = await messaging.send(message);
-            return { success: true, messageId };
+                };
+                const messageId = await (0, messaging_1.getMessaging)(firebaseApp).send(message);
+                return { success: true, messageId };
+            }
+            catch (err) {
+                lastError = err.message;
+            }
         }
-        catch (err) {
-            return { success: false, error: err.message };
-        }
+        return { success: false, error: lastError };
     }
 };
 exports.FirebaseService = FirebaseService;

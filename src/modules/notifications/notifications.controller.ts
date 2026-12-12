@@ -67,6 +67,18 @@ export class NotificationsController {
     return this.notificationsService.markRead(req.user.sub, id);
   }
 
+  @Patch('read-all')
+  @UseGuards(JwtAuthGuard)
+  markAllRead(@Req() req: TenantRequest & { user: any }) {
+    return this.notificationsService.markAllRead(req.tenant, req.user.sub);
+  }
+
+  @Delete('my')
+  @UseGuards(JwtAuthGuard)
+  deleteAllForUser(@Req() req: TenantRequest & { user: any }) {
+    return this.notificationsService.deleteAllForUser(req.tenant, req.user.sub);
+  }
+
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
   remove(@Req() req: TenantRequest, @Param('id') id: string) {

@@ -25,7 +25,7 @@ export class Notification {
   @Prop({ default: null, index: true })
   category?: string;
 
-  @Prop({ default: null })
+  @Prop({ default: undefined })
   sourceId?: string;
 
   @Prop({ default: 'push' })
@@ -49,7 +49,10 @@ export class Notification {
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ tenantId: 1, createdAt: -1 });
-NotificationSchema.index({ tenantId: 1, sourceId: 1 }, { unique: true, sparse: true });
+NotificationSchema.index(
+  { tenantId: 1, sourceId: 1 },
+  { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } },
+);
 
 @Schema({ timestamps: true })
 export class NotificationRead {

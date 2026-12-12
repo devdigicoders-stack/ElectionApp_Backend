@@ -27,6 +27,14 @@ __decorate([
     __metadata("design:type", String)
 ], GlobalNews.prototype, "imageUrl", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: '' }),
+    __metadata("design:type", String)
+], GlobalNews.prototype, "videoUrl", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: '' }),
+    __metadata("design:type", String)
+], GlobalNews.prototype, "mediaType", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true }),
     __metadata("design:type", String)
 ], GlobalNews.prototype, "articleUrl", void 0);

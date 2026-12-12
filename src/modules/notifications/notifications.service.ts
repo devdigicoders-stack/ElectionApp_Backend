@@ -11,7 +11,7 @@ import { PlatformBroadcast, PlatformBroadcastDocument, BroadcastTarget } from '.
 import { SystemAlert, SystemAlertDocument, AlertType, AlertCategory } from './system-alert.schema';
 import { PushDevice, PushDeviceDocument } from './push-device.schema';
 import { FirebaseService } from './firebase.service';
-import { NotificationTarget, MembershipStatus, VolunteerStatus } from '../../shared/types';
+import { NotificationTarget, MembershipStatus, VolunteerStatus, TenantStatus } from '../../shared/types';
 
 @Injectable()
 export class NotificationsService {
@@ -40,6 +40,7 @@ export class NotificationsService {
       tenantId: tenant._id,
       ...data,
       body: data.body || data.message || '',
+      category: data.category || data.type || 'announcement',
       target: data.target || data.targetAudience || NotificationTarget.ALL,
     };
     return this.notificationModel.create(payload);
@@ -188,6 +189,32 @@ export class NotificationsService {
 
   async markRead(userId: string, notificationId: string) {
     return this.readModel.findOneAndUpdate({ userId, notificationId }, { isRead: true }, { new: true });
+  }
+
+  async markAllRead(tenant: TenantDocument, userId: string) {
+    const tenantObjectId = Types.ObjectId.isValid(tenant._id) ? new Types.ObjectId(tenant._id) : tenant._id;
+    const notifications = await this.notificationModel
+      .find({ $or: [{ tenantId: tenantObjectId }, { tenantId: tenant._id.toString() }] })
+      .select('_id')
+      .lean();
+    const result = await this.readModel.updateMany(
+      { userId, notificationId: { $in: notifications.map((item: any) => item._id) }, isRead: false },
+      { $set: { isRead: true } },
+    );
+    return { success: true, markedCount: result.modifiedCount };
+  }
+
+  async deleteAllForUser(tenant: TenantDocument, userId: string) {
+    const tenantObjectId = Types.ObjectId.isValid(tenant._id) ? new Types.ObjectId(tenant._id) : tenant._id;
+    const notifications = await this.notificationModel
+      .find({ $or: [{ tenantId: tenantObjectId }, { tenantId: tenant._id.toString() }] })
+      .select('_id')
+      .lean();
+    const result = await this.readModel.deleteMany({
+      userId,
+      notificationId: { $in: notifications.map((item: any) => item._id) },
+    });
+    return { success: true, deletedCount: result.deletedCount };
   }
 
   async getUnreadCount(userId: string) {
@@ -618,7 +645,7 @@ export class NotificationsService {
     category: string;
   }) {
     const tenants = await this.tenantModel
-      .find({ status: { $in: ['active', 'trial'] } })
+      .find({ status: { $in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } })
       .select('_id name branding')
       .lean();
     if (!tenants.length) {
@@ -626,6 +653,50 @@ export class NotificationsService {
     }
 
     const tenantIds = tenants.map((tenant: any) => tenant._id);
+    const activeUsers = await this.userModel
+      .find({ tenantId: { $in: tenantIds }, isActive: true })
+      .select('_id tenantId')
+      .lean();
+
+    // Mirror RSS pushes into each tenant's in-app inbox.
+    for (const tenant of tenants as any[]) {
+      const branding = tenant.branding || {};
+      const tenantName = branding.platformName || branding.title || tenant.name || 'Campaign';
+      const inboxItem = await this.notificationModel.findOneAndUpdate(
+        { tenantId: tenant._id, sourceId: `global-news:${article.id}` },
+        {
+          $setOnInsert: {
+            tenantId: tenant._id,
+            sourceId: `global-news:${article.id}`,
+            title: `${tenantName} • Live News`.slice(0, 120),
+            body: article.title.slice(0, 240),
+            imageUrl: article.imageUrl || null,
+            linkUrl: article.articleUrl,
+            category: 'news',
+            target: NotificationTarget.ALL,
+            isSent: true,
+            sentAt: new Date(),
+          },
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+      const userIds = activeUsers
+        .filter((user: any) => String(user.tenantId) === String(tenant._id))
+        .map((user: any) => user._id);
+      if (userIds.length) {
+        await this.readModel
+          .insertMany(
+            userIds.map((userId: Types.ObjectId) => ({
+              notificationId: inboxItem._id,
+              userId,
+              isRead: false,
+            })),
+            { ordered: false },
+          )
+          .catch(() => {});
+      }
+    }
+
     const [users, admins, devices] = await Promise.all([
       this.userModel
         .find({ tenantId: { $in: tenantIds }, isActive: true, 'fcmTokens.0': { $exists: true } })
