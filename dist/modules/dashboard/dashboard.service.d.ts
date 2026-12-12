@@ -19,7 +19,10 @@ export declare class DashboardService {
     private tenantModel;
     private subscriptionModel;
     private planModel;
+    private physicalUploadsCache;
+    private physicalUploadsScan;
     constructor(userModel: Model<UserDocument>, complaintModel: Model<ComplaintDocument>, workModel: Model<WorkDocument>, eventModel: Model<EventDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, tenantModel: Model<TenantDocument>, subscriptionModel: Model<SubscriptionDocument>, planModel: Model<PlanDocument>);
+    private getPhysicalUploadsSnapshot;
     getSummary(tenant: TenantDocument): Promise<{
         stats: {
             users: number;

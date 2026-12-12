@@ -128,12 +128,16 @@ let AuthService = AuthService_1 = class AuthService {
         await this.otpModel.deleteMany({ tenantId: tenant._id, mobile: dto.mobile });
         await this.otpModel.create({ tenantId: tenant._id, mobile: dto.mobile, code, expiresAt });
         const smsSent = await this.sendOtpSms(dto.mobile, code);
+        if (!smsSent && process.env.NODE_ENV === 'production') {
+            await this.otpModel.deleteMany({ tenantId: tenant._id, mobile: dto.mobile });
+            throw new common_1.ServiceUnavailableException('OTP SMS could not be sent. Please try again later.');
+        }
         if (!smsSent && process.env.NODE_ENV !== 'production') {
             this.logger.log(`OTP for ${dto.mobile}: ${code}`);
         }
         return {
             message: 'OTP sent successfully',
-            ...(smsSent ? {} : { devOtp: code }),
+            ...(!smsSent && process.env.NODE_ENV !== 'production' ? { devOtp: code } : {}),
         };
     }
     async verifyOtp(dto, tenant) {

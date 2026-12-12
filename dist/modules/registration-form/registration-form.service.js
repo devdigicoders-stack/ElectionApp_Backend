@@ -264,6 +264,11 @@ let RegistrationFormService = class RegistrationFormService {
             ...submissionData,
             ...(submissionData.customFields || {}),
         };
+        const submittedVoterId = String(inputPayload.voterId ?? inputPayload.voter_id ?? '').trim().toUpperCase();
+        if (!submittedVoterId) {
+            throw new common_1.BadRequestException('Voter ID / EPIC is required to complete citizen registration.');
+        }
+        user.voterId = submittedVoterId;
         for (const field of fields) {
             if (field.key === 'mobile')
                 continue;

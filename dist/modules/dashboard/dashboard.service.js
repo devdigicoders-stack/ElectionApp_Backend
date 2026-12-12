@@ -72,6 +72,49 @@ let DashboardService = class DashboardService {
         this.tenantModel = tenantModel;
         this.subscriptionModel = subscriptionModel;
         this.planModel = planModel;
+        this.physicalUploadsCache = { bytes: 0, count: 0, scannedAt: 0 };
+        this.physicalUploadsScan = null;
+        this.getPhysicalUploadsSnapshot();
+    }
+    getPhysicalUploadsSnapshot() {
+        const cacheIsStale = Date.now() - this.physicalUploadsCache.scannedAt > 5 * 60_000;
+        if (cacheIsStale && !this.physicalUploadsScan) {
+            const uploadRoot = path.join(process.cwd(), 'uploads');
+            this.physicalUploadsScan = (async () => {
+                let bytes = 0;
+                let count = 0;
+                const directories = [uploadRoot];
+                while (directories.length > 0) {
+                    const directory = directories.pop();
+                    let entries;
+                    try {
+                        entries = await fs.promises.readdir(directory, { withFileTypes: true });
+                    }
+                    catch {
+                        continue;
+                    }
+                    await Promise.all(entries.map(async (entry) => {
+                        const fullPath = path.join(directory, entry.name);
+                        if (entry.isDirectory()) {
+                            directories.push(fullPath);
+                        }
+                        else if (entry.isFile()) {
+                            try {
+                                const stat = await fs.promises.stat(fullPath);
+                                bytes += stat.size;
+                                count += 1;
+                            }
+                            catch {
+                            }
+                        }
+                    }));
+                }
+                this.physicalUploadsCache = { bytes, count, scannedAt: Date.now() };
+            })().catch(() => { }).finally(() => {
+                this.physicalUploadsScan = null;
+            });
+        }
+        return this.physicalUploadsCache;
     }
     async getSummary(tenant) {
         const tenantId = tenant._id;
@@ -115,17 +158,14 @@ let DashboardService = class DashboardService {
         };
     }
     async getSuperAdminStats() {
-        const [totalTenants, activeTenants, trialTenants, suspendedTenants, expiredTenantIds,] = await Promise.all([
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const [totalTenants, activeTenants, trialTenants, suspendedTenants, expiredTenantIds, totalCitizens, activeCitizens, completedProfiles, newCitizensLast30Days, activeLast30Days, totalComplaints, resolvedComplaints, pendingComplaints, totalSubscriptions, activeSubscriptions, trialingSubscriptions, expiredSubscriptions, canceledSubscriptions, pausedSubscriptions, revenueAgg, totalPlans, activePlans, recentTenants, recentInvoicesAgg, activeSubs,] = await Promise.all([
             this.tenantModel.countDocuments(),
             this.tenantModel.countDocuments({ status: types_1.TenantStatus.ACTIVE }),
             this.tenantModel.countDocuments({ status: types_1.TenantStatus.TRIAL }),
             this.tenantModel.countDocuments({ status: types_1.TenantStatus.SUSPENDED }),
             this.subscriptionModel.distinct('tenantId', { status: subscription_schema_1.SubscriptionStatus.EXPIRED }),
-        ]);
-        const expiredTenants = Array.isArray(expiredTenantIds) ? expiredTenantIds.length : 0;
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        const [totalCitizens, activeCitizens, completedProfiles, newCitizensLast30Days, activeLast30Days,] = await Promise.all([
             this.userModel.countDocuments(),
             this.userModel.countDocuments({ isActive: true, status: { $ne: 'blocked' } }),
             this.userModel.countDocuments({ isProfileComplete: true }),
@@ -137,102 +177,55 @@ let DashboardService = class DashboardService {
                     { createdAt: { $gte: thirtyDaysAgo } },
                 ],
             }),
-        ]);
-        const activeRateNum = totalCitizens > 0
-            ? Math.round((activeCitizens / totalCitizens) * 100)
-            : 100;
-        const activeRate = `${activeRateNum}%`;
-        const [totalComplaints, resolvedComplaints, pendingComplaints,] = await Promise.all([
             this.complaintModel.countDocuments(),
             this.complaintModel.countDocuments({ status: 'resolved' }),
             this.complaintModel.countDocuments({ status: { $in: ['submitted', 'under_review', 'in_progress', 'assigned'] } }),
-        ]);
-        const resolutionRate = totalComplaints > 0
-            ? `${((resolvedComplaints / totalComplaints) * 100).toFixed(1)}%`
-            : '0.0%';
-        const [totalSubscriptions, activeSubscriptions, trialingSubscriptions, expiredSubscriptions, canceledSubscriptions, pausedSubscriptions,] = await Promise.all([
             this.subscriptionModel.countDocuments(),
             this.subscriptionModel.countDocuments({ status: subscription_schema_1.SubscriptionStatus.ACTIVE }),
             this.subscriptionModel.countDocuments({ status: subscription_schema_1.SubscriptionStatus.TRIALING }),
             this.subscriptionModel.countDocuments({ status: subscription_schema_1.SubscriptionStatus.EXPIRED }),
             this.subscriptionModel.countDocuments({ status: subscription_schema_1.SubscriptionStatus.CANCELED }),
             this.subscriptionModel.countDocuments({ status: subscription_schema_1.SubscriptionStatus.PAUSED }),
-        ]);
-        const revenueAgg = await this.subscriptionModel.aggregate([
-            { $unwind: '$invoices' },
-            { $match: { 'invoices.status': 'paid' } },
-            {
-                $group: {
-                    _id: null,
-                    totalRevenue: { $sum: '$invoices.amount' },
-                    paidInvoicesCount: { $sum: 1 },
-                },
-            },
-        ]);
-        const totalRevenue = revenueAgg[0]?.totalRevenue || 0;
-        const paidInvoicesCount = revenueAgg[0]?.paidInvoicesCount || 0;
-        const [totalPlans, activePlans] = await Promise.all([
+            this.subscriptionModel.aggregate([
+                { $unwind: '$invoices' },
+                { $match: { 'invoices.status': 'paid' } },
+                { $group: { _id: null, totalRevenue: { $sum: '$invoices.amount' }, paidInvoicesCount: { $sum: 1 } } },
+            ]),
             this.planModel.countDocuments({ isDeleted: { $ne: true } }),
             this.planModel.countDocuments({ isActive: true, isDeleted: { $ne: true } }),
+            this.tenantModel.find().sort({ createdAt: -1 }).limit(5)
+                .populate('planId', 'name code billingCycle price')
+                .select('name slug status branding.leaderName customDomain createdAt planId'),
+            this.subscriptionModel.aggregate([
+                { $unwind: '$invoices' },
+                { $sort: { 'invoices.issueDate': -1 } },
+                { $limit: 5 },
+                { $lookup: { from: 'tenants', localField: 'tenantId', foreignField: '_id', as: 'tenant' } },
+                { $unwind: { path: '$tenant', preserveNullAndEmptyArrays: true } },
+                { $project: {
+                        _id: '$invoices._id', invoiceNumber: '$invoices.invoiceNumber', tenantId: 1,
+                        tenantName: '$tenant.name', tenantSlug: '$tenant.slug', amount: '$invoices.amount',
+                        currency: '$invoices.currency', status: '$invoices.status', paidAt: '$invoices.paidAt',
+                        issueDate: '$invoices.issueDate', paymentMethod: '$invoices.paymentMethod',
+                    } },
+            ]),
+            this.subscriptionModel.find({ status: { $in: [subscription_schema_1.SubscriptionStatus.ACTIVE, subscription_schema_1.SubscriptionStatus.TRIALING] } })
+                .populate('planId')
+                .select('planId status'),
         ]);
-        const recentTenants = await this.tenantModel
-            .find()
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .populate('planId', 'name code billingCycle price')
-            .select('name slug status branding.leaderName customDomain createdAt planId');
-        const recentInvoicesAgg = await this.subscriptionModel.aggregate([
-            { $unwind: '$invoices' },
-            { $sort: { 'invoices.issueDate': -1 } },
-            { $limit: 5 },
-            {
-                $lookup: {
-                    from: 'tenants',
-                    localField: 'tenantId',
-                    foreignField: '_id',
-                    as: 'tenant',
-                },
-            },
-            { $unwind: { path: '$tenant', preserveNullAndEmptyArrays: true } },
-            {
-                $project: {
-                    _id: '$invoices._id',
-                    invoiceNumber: '$invoices.invoiceNumber',
-                    tenantId: 1,
-                    tenantName: '$tenant.name',
-                    tenantSlug: '$tenant.slug',
-                    amount: '$invoices.amount',
-                    currency: '$invoices.currency',
-                    status: '$invoices.status',
-                    paidAt: '$invoices.paidAt',
-                    issueDate: '$invoices.issueDate',
-                    paymentMethod: '$invoices.paymentMethod',
-                },
-            },
-        ]);
-        let physicalUploadsBytes = 0;
-        let uploadedFilesCount = 0;
-        const uploadRoot = path.join(process.cwd(), 'uploads');
-        if (fs.existsSync(uploadRoot)) {
-            const scanDir = (dir) => {
-                try {
-                    const entries = fs.readdirSync(dir, { withFileTypes: true });
-                    for (const entry of entries) {
-                        const fullPath = path.join(dir, entry.name);
-                        if (entry.isDirectory()) {
-                            scanDir(fullPath);
-                        }
-                        else if (entry.isFile()) {
-                            physicalUploadsBytes += fs.statSync(fullPath).size;
-                            uploadedFilesCount++;
-                        }
-                    }
-                }
-                catch {
-                }
-            };
-            scanDir(uploadRoot);
-        }
+        const expiredTenants = Array.isArray(expiredTenantIds) ? expiredTenantIds.length : 0;
+        const activeRateNum = totalCitizens > 0
+            ? Math.round((activeCitizens / totalCitizens) * 100)
+            : 100;
+        const activeRate = `${activeRateNum}%`;
+        const resolutionRate = totalComplaints > 0
+            ? `${((resolvedComplaints / totalComplaints) * 100).toFixed(1)}%`
+            : '0.0%';
+        const totalRevenue = revenueAgg[0]?.totalRevenue || 0;
+        const paidInvoicesCount = revenueAgg[0]?.paidInvoicesCount || 0;
+        const uploadsSnapshot = this.getPhysicalUploadsSnapshot();
+        const physicalUploadsBytes = uploadsSnapshot.bytes;
+        const uploadedFilesCount = uploadsSnapshot.count;
         const physicalUploadsMB = Math.round((physicalUploadsBytes / (1024 * 1024)) * 100) / 100;
         const estimatedDbBytes = (totalCitizens * 8000) + (totalComplaints * 25000);
         const estimatedDbMB = Math.round((estimatedDbBytes / (1024 * 1024)) * 100) / 100;
@@ -243,9 +236,6 @@ let DashboardService = class DashboardService {
                 return `${(mb / 1024).toFixed(2)} GB`;
             return `${mb.toFixed(2)} MB`;
         };
-        const activeSubs = await this.subscriptionModel
-            .find({ status: { $in: [subscription_schema_1.SubscriptionStatus.ACTIVE, subscription_schema_1.SubscriptionStatus.TRIALING] } })
-            .populate('planId');
         let totalAllocatedMB = 0;
         let hasUnlimitedStorage = false;
         for (const sub of activeSubs) {
@@ -328,13 +318,34 @@ let DashboardService = class DashboardService {
     async getSuperAdminAlerts(options) {
         const alerts = [];
         const now = new Date();
-        const subscriptions = await this.subscriptionModel
-            .find({
-            status: { $in: [subscription_schema_1.SubscriptionStatus.ACTIVE, subscription_schema_1.SubscriptionStatus.TRIALING, subscription_schema_1.SubscriptionStatus.EXPIRED] },
-        })
-            .populate('tenantId')
-            .populate('planId')
-            .lean();
+        const [subscriptions, unverifiedDomainTenants, suspendedTenants] = await Promise.all([
+            this.subscriptionModel
+                .find({
+                status: { $in: [subscription_schema_1.SubscriptionStatus.ACTIVE, subscription_schema_1.SubscriptionStatus.TRIALING, subscription_schema_1.SubscriptionStatus.EXPIRED] },
+            })
+                .populate({ path: 'tenantId', select: 'name slug' })
+                .populate({ path: 'planId', select: 'limits.maxCitizens' })
+                .select('tenantId planId status endDate')
+                .lean(),
+            this.tenantModel
+                .find({ customDomain: { $exists: true, $ne: '' }, isCustomDomainVerified: { $ne: true } })
+                .select('_id name slug customDomain isCustomDomainVerified createdAt')
+                .lean(),
+            this.tenantModel
+                .find({ status: types_1.TenantStatus.SUSPENDED })
+                .select('_id name slug status updatedAt')
+                .lean(),
+        ]);
+        const quotaTenantIds = subscriptions
+            .filter((sub) => Number(sub.planId?.limits?.maxCitizens) > 0 && sub.tenantId?._id)
+            .map((sub) => sub.tenantId._id);
+        const quotaCounts = quotaTenantIds.length
+            ? await this.userModel.aggregate([
+                { $match: { tenantId: { $in: quotaTenantIds } } },
+                { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+            ])
+            : [];
+        const quotaCountMap = new Map(quotaCounts.map((entry) => [entry._id.toString(), entry.count]));
         for (const sub of subscriptions) {
             const tenant = sub.tenantId;
             if (!tenant)
@@ -403,7 +414,7 @@ let DashboardService = class DashboardService {
             const plan = sub.planId;
             const maxCitizens = plan?.limits?.maxCitizens;
             if (typeof maxCitizens === 'number' && maxCitizens > 0 && tenant._id) {
-                const citizenCount = await this.userModel.countDocuments({ tenantId: tenant._id });
+                const citizenCount = quotaCountMap.get(tenant._id.toString()) || 0;
                 const usagePct = Math.round((citizenCount / maxCitizens) * 100);
                 if (citizenCount >= maxCitizens) {
                     alerts.push({
@@ -469,13 +480,6 @@ let DashboardService = class DashboardService {
                 });
             }
         }
-        const unverifiedDomainTenants = await this.tenantModel
-            .find({
-            customDomain: { $exists: true, $ne: '' },
-            isCustomDomainVerified: { $ne: true },
-        })
-            .select('_id name slug customDomain isCustomDomainVerified createdAt')
-            .lean();
         for (const t of unverifiedDomainTenants) {
             alerts.push({
                 id: `domain-unverified-${t._id}`,
@@ -493,10 +497,6 @@ let DashboardService = class DashboardService {
                 metadata: { domain: t.customDomain },
             });
         }
-        const suspendedTenants = await this.tenantModel
-            .find({ status: types_1.TenantStatus.SUSPENDED })
-            .select('_id name slug status updatedAt')
-            .lean();
         for (const st of suspendedTenants) {
             alerts.push({
                 id: `tenant-suspended-${st._id}`,
