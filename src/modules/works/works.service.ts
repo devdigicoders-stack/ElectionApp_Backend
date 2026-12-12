@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, isValidObjectId } from 'mongoose';
 import { Work, WorkDocument } from './work.schema';
@@ -8,6 +8,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class WorksService {
+  private readonly logger = new Logger(WorksService.name);
+
   constructor(
     @InjectModel(Work.name) private workModel: Model<WorkDocument>,
     private notificationsService: NotificationsService,
@@ -53,8 +55,38 @@ export class WorksService {
   }
 
   async update(tenant: TenantDocument, id: string, data: any) {
-    const work = await this.workModel.findOneAndUpdate({ _id: this.toObjectId(id), tenantId: tenant._id }, { $set: data }, { new: true });
+    const existingWork = await this.workModel.findOne({ _id: this.toObjectId(id), tenantId: tenant._id });
+    if (!existingWork) throw new NotFoundException('Work not found');
+    
+    const previousStatus = existingWork.status;
+    
+    const work = await this.workModel.findOneAndUpdate(
+      { _id: this.toObjectId(id), tenantId: tenant._id },
+      { $set: data },
+      { new: true }
+    );
     if (!work) throw new NotFoundException('Work not found');
+
+    // Send FCM notification for status change
+    if (data.status !== undefined && data.status !== previousStatus) {
+      try {
+        const areaId = work.areaId?.toString();
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'Work Status Updated',
+          body: `"${work.title}" status changed to ${data.status}`,
+          data: {
+            type: 'work_status',
+            workId: work._id.toString(),
+            actionUrl: `/works/${work._id}`,
+            newStatus: data.status,
+            areaId: areaId,
+          },
+        });
+      } catch (err) {
+        this.logger.warn('FCM notification for work status change failed', err);
+      }
+    }
+
     return work;
   }
 

@@ -162,6 +162,85 @@ let ComplaintsService = class ComplaintsService {
         }, matchedStaff?._id);
         return saved;
     }
+    async createByVoter(tenant, dto, adminUser) {
+        if (!mongoose_2.Types.ObjectId.isValid(dto.voterId)) {
+            throw new common_1.BadRequestException('Invalid voter ID. Must be a valid 24-character hexadecimal MongoDB ObjectId.');
+        }
+        if (!mongoose_2.Types.ObjectId.isValid(dto.areaId)) {
+            throw new common_1.BadRequestException(`Invalid areaId "${dto.areaId}". Must be a valid 24-character hexadecimal MongoDB ObjectId (e.g. from GET /areas).`);
+        }
+        const citizen = await this.userModel.findOne({ _id: new mongoose_2.Types.ObjectId(dto.voterId), tenantId: tenant._id });
+        if (!citizen) {
+            throw new common_1.NotFoundException('Voter not found in this tenant');
+        }
+        const complaintNumber = await this.generateNumber(tenant._id);
+        const mediaUrls = dto.mediaUrls || dto.attachments || [];
+        const attachments = dto.attachments || dto.mediaUrls || [];
+        const categoryTrimmed = dto.category.trim();
+        const catRegex = categoryTrimmed
+            ? new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+            : null;
+        const matchedStaff = catRegex
+            ? await this.adminUserModel
+                .findOne({
+                $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+                isActive: true,
+                $and: [
+                    {
+                        $or: [{ departments: { $in: [catRegex] } }, { department: catRegex }],
+                    },
+                ],
+            })
+                .lean()
+            : null;
+        const initialTimeline = [
+            {
+                status: types_1.ComplaintStatus.SUBMITTED,
+                action: 'SUBMITTED',
+                note: 'Complaint filed by admin on behalf of citizen',
+                updatedAt: new Date(),
+            },
+        ];
+        if (matchedStaff) {
+            initialTimeline.push({
+                status: types_1.ComplaintStatus.ASSIGNED,
+                action: 'ASSIGNED',
+                note: `Auto-assigned to ${matchedStaff.name} (${matchedStaff.department})`,
+                updatedAt: new Date(),
+            });
+        }
+        const adminObjId = adminUser?.sub || adminUser?.id ? new mongoose_2.Types.ObjectId(adminUser.sub || adminUser.id) : new mongoose_2.Types.ObjectId();
+        const complaint = await this.complaintModel.create({
+            tenantId: tenant._id,
+            userId: citizen._id,
+            areaId: new mongoose_2.Types.ObjectId(dto.areaId),
+            complaintNumber,
+            title: dto.title.trim(),
+            description: dto.description.trim(),
+            category: categoryTrimmed,
+            attachments,
+            mediaUrls,
+            videoUrl: dto.videoUrl || undefined,
+            priority: dto.priority || types_1.ComplaintPriority.MEDIUM,
+            status: matchedStaff ? types_1.ComplaintStatus.ASSIGNED : types_1.ComplaintStatus.SUBMITTED,
+            assignedTo: matchedStaff ? matchedStaff._id : undefined,
+            assignedAt: matchedStaff ? new Date() : undefined,
+            assignedBy: adminObjId,
+            timeline: initialTimeline,
+        });
+        const saved = await this.findOne(tenant, complaint._id.toString(), { sub: adminObjId.toString(), role: 'admin' });
+        this.pushToAdmins(tenant._id, {
+            title: '🆕 New Complaint Filed (by Admin)',
+            body: `${complaint.title} — ${complaint.complaintNumber} (filed for ${citizen.name})`,
+            data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber, filedByAdmin: 'true' },
+        }, matchedStaff?._id);
+        this.pushToCitizen(citizen._id, {
+            title: '📋 Complaint Filed on Your Behalf',
+            body: `An admin filed a complaint for you: "${complaint.title}" (${complaint.complaintNumber})`,
+            data: { type: 'complaint_filed_for_you', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
+        });
+        return saved;
+    }
     async findByUser(tenant, userId) {
         if (!mongoose_2.Types.ObjectId.isValid(userId)) {
             throw new common_1.BadRequestException('Invalid user ID');

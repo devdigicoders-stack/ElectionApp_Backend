@@ -9,6 +9,17 @@ export declare class CreateComplaintDto {
     videoUrl?: string;
     priority?: ComplaintPriority;
 }
+export declare class CreateComplaintByVoterDto {
+    voterId: string;
+    title: string;
+    description: string;
+    category: string;
+    areaId: string;
+    attachments?: string[];
+    mediaUrls?: string[];
+    videoUrl?: string;
+    priority?: ComplaintPriority;
+}
 export declare class QueryComplaintsDto {
     status?: ComplaintStatus;
     priority?: ComplaintPriority;

@@ -2,9 +2,12 @@ import { Model, Types } from 'mongoose';
 import { News, NewsDocument } from './news.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { CreateNewsDto, UpdateNewsDto, UpdateNewsStatusDto, QueryNewsDto } from './news.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 export declare class NewsService {
     private newsModel;
-    constructor(newsModel: Model<NewsDocument>);
+    private notificationsService;
+    private readonly logger;
+    constructor(newsModel: Model<NewsDocument>, notificationsService: NotificationsService);
     private generateSlug;
     create(tenant: TenantDocument, dto: CreateNewsDto, user?: any): Promise<import("mongoose").Document<unknown, {}, NewsDocument, {}, import("mongoose").DefaultSchemaOptions> & News & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;

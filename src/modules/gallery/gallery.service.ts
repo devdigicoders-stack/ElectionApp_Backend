@@ -1,16 +1,41 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { GalleryItem, GalleryItemDocument } from './gallery.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { GalleryType } from '../../shared/types';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class GalleryService {
-  constructor(@InjectModel(GalleryItem.name) private galleryModel: Model<GalleryItemDocument>) {}
+  private readonly logger = new Logger(GalleryService.name);
+
+  constructor(
+    @InjectModel(GalleryItem.name) private galleryModel: Model<GalleryItemDocument>,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async create(tenant: TenantDocument, data: any) {
-    return this.galleryModel.create({ tenantId: tenant._id, ...data });
+    const item = await this.galleryModel.create({ tenantId: tenant._id, ...data });
+
+    // Send FCM notification for new gallery item
+    if (data.isPublished !== false) {
+      try {
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'New Gallery: ' + (item.title || 'Photo/Video Added'),
+          body: item.description || `New ${item.type || 'gallery'} item added`,
+          data: {
+            type: 'gallery',
+            galleryId: item._id.toString(),
+            actionUrl: `/gallery/${item._id}`,
+          },
+        });
+      } catch (err) {
+        this.logger.warn('FCM notification for new gallery item failed', err);
+      }
+    }
+
+    return item;
   }
 
   async findAll(

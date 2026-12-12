@@ -30,6 +30,7 @@ import {
   decryptSocialToken,
   sanitizeSocialIntegration,
 } from './social-token.crypto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 interface NormalizedSocialPost {
   platform: SocialPlatform;
@@ -77,6 +78,7 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     @InjectModel(Tenant.name)
     private readonly tenantModel: Model<TenantDocument>,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   onModuleInit(): void {
@@ -865,6 +867,36 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
           fbCount = await this.upsertPosts(tenant._id, fbResult.value);
           facebookMetrics.lastSuccessAt = now;
           facebookMetrics.fetchedCount = fbCount;
+
+          // Send FCM notification for new Facebook posts
+          if (fbCount > 0) {
+            try {
+              const newPosts = await this.postModel
+                .find({
+                  tenantId: tenant._id,
+                  platform: SocialPlatform.FACEBOOK,
+                  isActive: true,
+                  lastSyncedAt: { $gte: now },
+                })
+                .sort({ publishedAt: -1 })
+                .limit(fbCount)
+                .lean();
+              for (const post of newPosts) {
+                await this.notificationsService.sendQuickPush(tenant, {
+                  title: 'New Facebook Post',
+                  body: post.caption || 'New post from Facebook page',
+                  data: {
+                    type: 'social_media',
+                    platform: 'facebook',
+                    postId: post._id.toString(),
+                    actionUrl: `/social-media/posts/${post._id}`,
+                  },
+                });
+              }
+            } catch (err) {
+              this.logger.warn('FCM notification for new Facebook posts failed', err);
+            }
+          }
         }
       } else {
         const err: any = fbResult.reason;
@@ -882,6 +914,36 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
           igCount = await this.upsertPosts(tenant._id, igResult.value);
           instagramMetrics.lastSuccessAt = now;
           instagramMetrics.fetchedCount = igCount;
+
+          // Send FCM notification for new Instagram posts
+          if (igCount > 0) {
+            try {
+              const newPosts = await this.postModel
+                .find({
+                  tenantId: tenant._id,
+                  platform: SocialPlatform.INSTAGRAM,
+                  isActive: true,
+                  lastSyncedAt: { $gte: now },
+                })
+                .sort({ publishedAt: -1 })
+                .limit(igCount)
+                .lean();
+              for (const post of newPosts) {
+                await this.notificationsService.sendQuickPush(tenant, {
+                  title: 'New Instagram Post',
+                  body: post.caption || 'New post from Instagram',
+                  data: {
+                    type: 'social_media',
+                    platform: 'instagram',
+                    postId: post._id.toString(),
+                    actionUrl: `/social-media/posts/${post._id}`,
+                  },
+                });
+              }
+            } catch (err) {
+              this.logger.warn('FCM notification for new Instagram posts failed', err);
+            }
+          }
         }
       } else {
         const err: any = igResult.reason;

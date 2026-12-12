@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -14,11 +15,15 @@ import {
   UpdateNewsStatusDto,
   QueryNewsDto,
 } from './news.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class NewsService {
+  private readonly logger = new Logger(NewsService.name);
+
   constructor(
     @InjectModel(News.name) private newsModel: Model<NewsDocument>,
+    private notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -83,6 +88,25 @@ export class NewsService {
       allowSharing: dto.allowSharing !== false,
       createdBy: user?.sub ? new Types.ObjectId(user.sub) : undefined,
     });
+
+    // Send FCM notification for new published news
+    if (status === NewsStatus.PUBLISHED) {
+      try {
+        const areaId = dto.areaId;
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'New Article: ' + created.title,
+          body: created.shortDescription || 'New article published',
+          data: {
+            type: 'news',
+            newsId: created._id.toString(),
+            actionUrl: `/news/${created.slug}`,
+            areaId: areaId,
+          },
+        });
+      } catch (err) {
+        this.logger.warn('FCM notification for new news failed', err);
+      }
+    }
 
     return created;
   }
@@ -370,6 +394,7 @@ export class NewsService {
     });
     if (!news) throw new NotFoundException('News article not found');
 
+    const previousStatus = news.status;
     news.status = dto.status;
     if (dto.status === NewsStatus.PUBLISHED && !news.publishDate) {
       news.publishDate = new Date();
@@ -379,6 +404,26 @@ export class NewsService {
     }
 
     await news.save();
+
+    // Send FCM notification when article is published
+    if (dto.status === NewsStatus.PUBLISHED && previousStatus !== NewsStatus.PUBLISHED) {
+      try {
+        const areaId = news.areaId?.toString();
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'New Article: ' + news.title,
+          body: news.shortDescription || 'New article published',
+          data: {
+            type: 'news',
+            newsId: news._id.toString(),
+            actionUrl: `/news/${news.slug}`,
+            areaId: areaId,
+          },
+        });
+      } catch (err) {
+        this.logger.warn('FCM notification for published news failed', err);
+      }
+    }
+
     return news;
   }
 

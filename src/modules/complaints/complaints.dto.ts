@@ -46,6 +46,46 @@ export class CreateComplaintDto {
   priority?: ComplaintPriority;
 }
 
+export class CreateComplaintByVoterDto {
+  @IsString()
+  @IsNotEmpty()
+  @IsMongoId({ message: 'voterId must be a valid 24-character hex MongoDB ObjectId' })
+  voterId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  title: string;
+
+  @IsString()
+  @IsNotEmpty()
+  description: string;
+
+  @IsString()
+  @IsNotEmpty()
+  category: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @IsMongoId({ message: 'areaId must be a valid 24-character hex MongoDB ObjectId' })
+  areaId: string;
+
+  @IsOptional()
+  @IsArray()
+  attachments?: string[];
+
+  @IsOptional()
+  @IsArray()
+  mediaUrls?: string[];
+
+  @IsOptional()
+  @IsString()
+  videoUrl?: string;
+
+  @IsOptional()
+  @IsEnum(ComplaintPriority)
+  priority?: ComplaintPriority;
+}
+
 export class QueryComplaintsDto {
   @IsOptional()
   @IsEnum(ComplaintStatus)

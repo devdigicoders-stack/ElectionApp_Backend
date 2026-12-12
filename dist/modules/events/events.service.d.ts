@@ -7,15 +7,17 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { EventRsvpStatus, EventStatus } from '../../shared/types';
 import { CreateEventDto, UpdateEventDto, QueryEventsDto, RsvpEventDto, CheckInEventDto } from './events.dto';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { Response } from 'express';
 export declare class EventsService {
     private eventModel;
     private rsvpModel;
     private userModel;
     private areaModel;
-    private auditLogsService?;
+    private auditLogs;
+    private notificationsService;
     private readonly logger;
-    constructor(eventModel: Model<EventDocument>, rsvpModel: Model<EventRsvpDocument>, userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, auditLogsService?: AuditLogsService | undefined);
+    constructor(eventModel: Model<EventDocument>, rsvpModel: Model<EventRsvpDocument>, userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, auditLogs: AuditLogsService, notificationsService: NotificationsService);
     private generateTicketNumber;
     seedDefaultEventsIfEmpty(tenant: TenantDocument): Promise<void>;
     create(tenant: TenantDocument, dto: CreateEventDto): Promise<import("mongoose").Document<unknown, {}, EventDocument, {}, import("mongoose").DefaultSchemaOptions> & Event & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{

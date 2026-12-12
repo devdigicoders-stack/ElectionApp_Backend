@@ -2,9 +2,12 @@ import { Model, Types } from 'mongoose';
 import { GalleryItem, GalleryItemDocument } from './gallery.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { GalleryType } from '../../shared/types';
+import { NotificationsService } from '../notifications/notifications.service';
 export declare class GalleryService {
     private galleryModel;
-    constructor(galleryModel: Model<GalleryItemDocument>);
+    private notificationsService;
+    private readonly logger;
+    constructor(galleryModel: Model<GalleryItemDocument>, notificationsService: NotificationsService);
     create(tenant: TenantDocument, data: any): Promise<import("mongoose").Document<unknown, {}, GalleryItemDocument, {}, import("mongoose").DefaultSchemaOptions> & GalleryItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {

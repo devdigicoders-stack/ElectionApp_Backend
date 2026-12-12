@@ -55,6 +55,9 @@ let ComplaintsController = class ComplaintsController {
     create(req, dto) {
         return this.complaintsService.create(req.tenant, req.user.sub, dto);
     }
+    createByVoter(req, dto) {
+        return this.complaintsService.createByVoter(req.tenant, dto, req.user);
+    }
     findAll(req, query) {
         return this.complaintsService.findAll(req.tenant, query);
     }
@@ -171,6 +174,16 @@ __decorate([
     __metadata("design:paramtypes", [Object, complaints_dto_1.CreateComplaintDto]),
     __metadata("design:returntype", void 0)
 ], ComplaintsController.prototype, "create", null);
+__decorate([
+    (0, common_1.Post)('by-voter'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(types_1.UserRole.SUPER_ADMIN, types_1.UserRole.LEADER, types_1.UserRole.ADMIN, types_1.UserRole.COMPLAINT_MANAGER, types_1.UserRole.AREA_COORDINATOR),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, complaints_dto_1.CreateComplaintByVoterDto]),
+    __metadata("design:returntype", void 0)
+], ComplaintsController.prototype, "createByVoter", null);
 __decorate([
     (0, common_1.Get)(),
     __param(0, (0, common_1.Req)()),

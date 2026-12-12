@@ -6,6 +6,7 @@ import { SocialCarouselItem, SocialMediaPostDocument, SocialMediaType, SocialPla
 import { PlatformSyncMetrics, SocialSyncStateDocument } from './social-sync-state.schema';
 import { QuerySocialPostsDto } from './social-media.dto';
 import { TenantDocument } from '../tenants/tenant.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 interface NormalizedSocialPost {
     platform: SocialPlatform;
     originalPostId: string;
@@ -22,13 +23,14 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private readonly syncStateModel;
     private readonly tenantModel;
     private readonly configService;
+    private readonly notificationsService;
     private readonly logger;
     private syncTimer;
     private readonly syncingTenants;
     private readonly lastTickByTenant;
     private readonly rateLimitUntilByTenant;
     private readonly refreshingPosts;
-    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, configService: ConfigService);
+    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, configService: ConfigService, notificationsService: NotificationsService);
     onModuleInit(): void;
     onModuleDestroy(): void;
     private getCryptoSeed;

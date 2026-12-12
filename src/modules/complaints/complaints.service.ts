@@ -13,6 +13,7 @@ import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
 import { User, UserDocument } from '../users/user.schema';
 import {
   CreateComplaintDto,
+  CreateComplaintByVoterDto,
   QueryComplaintsDto,
   AssignComplaintDto,
   UpdatePriorityDto,
@@ -200,6 +201,109 @@ export class ComplaintsService {
       },
       matchedStaff?._id,
     );
+
+    return saved;
+  }
+
+  /**
+   * Admin: File complaint on behalf of a voter by voter ID
+   * This allows admin panel to file complaints for citizens
+   */
+  async createByVoter(tenant: TenantDocument, dto: CreateComplaintByVoterDto, adminUser: any) {
+    if (!Types.ObjectId.isValid(dto.voterId)) {
+      throw new BadRequestException('Invalid voter ID. Must be a valid 24-character hexadecimal MongoDB ObjectId.');
+    }
+    if (!Types.ObjectId.isValid(dto.areaId)) {
+      throw new BadRequestException(`Invalid areaId "${dto.areaId}". Must be a valid 24-character hexadecimal MongoDB ObjectId (e.g. from GET /areas).`);
+    }
+
+    // Find the citizen user by voter ID
+    const citizen = await this.userModel.findOne({ _id: new Types.ObjectId(dto.voterId), tenantId: tenant._id });
+    if (!citizen) {
+      throw new NotFoundException('Voter not found in this tenant');
+    }
+
+    const complaintNumber = await this.generateNumber(tenant._id);
+    const mediaUrls = dto.mediaUrls || dto.attachments || [];
+    const attachments = dto.attachments || dto.mediaUrls || [];
+
+    // Auto-assign to department staff if an active staff member matches the complaint category
+    const categoryTrimmed = dto.category.trim();
+    const catRegex = categoryTrimmed
+      ? new RegExp(`^${categoryTrimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+      : null;
+    const matchedStaff = catRegex
+      ? await this.adminUserModel
+          .findOne({
+            $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
+            isActive: true,
+            $and: [
+              {
+                $or: [{ departments: { $in: [catRegex] } }, { department: catRegex }],
+              },
+            ],
+          } as any)
+          .lean()
+      : null;
+
+    const initialTimeline: any[] = [
+      {
+        status: ComplaintStatus.SUBMITTED,
+        action: 'SUBMITTED',
+        note: 'Complaint filed by admin on behalf of citizen',
+        updatedAt: new Date(),
+      },
+    ];
+
+    if (matchedStaff) {
+      initialTimeline.push({
+        status: ComplaintStatus.ASSIGNED,
+        action: 'ASSIGNED',
+        note: `Auto-assigned to ${matchedStaff.name} (${matchedStaff.department})`,
+        updatedAt: new Date(),
+      });
+    }
+
+    const adminObjId = adminUser?.sub || adminUser?.id ? new Types.ObjectId(adminUser.sub || adminUser.id) : new Types.ObjectId();
+
+    const complaint = await this.complaintModel.create({
+      tenantId: tenant._id,
+      userId: citizen._id,
+      areaId: new Types.ObjectId(dto.areaId),
+      complaintNumber,
+      title: dto.title.trim(),
+      description: dto.description.trim(),
+      category: categoryTrimmed,
+      attachments,
+      mediaUrls,
+      videoUrl: dto.videoUrl || undefined,
+      priority: dto.priority || ComplaintPriority.MEDIUM,
+      status: matchedStaff ? ComplaintStatus.ASSIGNED : ComplaintStatus.SUBMITTED,
+      assignedTo: matchedStaff ? matchedStaff._id : undefined,
+      assignedAt: matchedStaff ? new Date() : undefined,
+      assignedBy: adminObjId,
+      timeline: initialTimeline,
+    });
+
+    const saved = await this.findOne(tenant, complaint._id.toString(), { sub: adminObjId.toString(), role: 'admin' });
+
+    // 🔔 Notify matched category staff (or all tenant admins if unassigned) via FCM push
+    this.pushToAdmins(
+      tenant._id,
+      {
+        title: '🆕 New Complaint Filed (by Admin)',
+        body: `${complaint.title} — ${complaint.complaintNumber} (filed for ${citizen.name})`,
+        data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber, filedByAdmin: 'true' },
+      },
+      matchedStaff?._id,
+    );
+
+    // 🔔 Notify the citizen that a complaint was filed on their behalf
+    this.pushToCitizen(citizen._id, {
+      title: '📋 Complaint Filed on Your Behalf',
+      body: `An admin filed a complaint for you: "${complaint.title}" (${complaint.complaintNumber})`,
+      data: { type: 'complaint_filed_for_you', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
+    });
 
     return saved;
   }

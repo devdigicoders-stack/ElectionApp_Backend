@@ -23,6 +23,7 @@ const social_media_post_schema_1 = require("./social-media-post.schema");
 const social_sync_state_schema_1 = require("./social-sync-state.schema");
 const tenant_schema_1 = require("../tenants/tenant.schema");
 const social_token_crypto_1 = require("./social-token.crypto");
+const notifications_service_1 = require("../notifications/notifications.service");
 const TOKEN_ERROR_CODES = new Set([190]);
 const RATE_LIMIT_ERROR_CODES = new Set([4, 17, 32, 613]);
 const MAX_PAGES_PER_SYNC = 4;
@@ -31,11 +32,12 @@ const REQUEST_TIMEOUT_MS = 12000;
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
 const SCHEDULER_TICK_MS = 15000;
 let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
-    constructor(postModel, syncStateModel, tenantModel, configService) {
+    constructor(postModel, syncStateModel, tenantModel, configService, notificationsService) {
         this.postModel = postModel;
         this.syncStateModel = syncStateModel;
         this.tenantModel = tenantModel;
         this.configService = configService;
+        this.notificationsService = notificationsService;
         this.logger = new common_1.Logger(SocialMediaService_1.name);
         this.syncTimer = null;
         this.syncingTenants = new Set();
@@ -619,6 +621,35 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
                     fbCount = await this.upsertPosts(tenant._id, fbResult.value);
                     facebookMetrics.lastSuccessAt = now;
                     facebookMetrics.fetchedCount = fbCount;
+                    if (fbCount > 0) {
+                        try {
+                            const newPosts = await this.postModel
+                                .find({
+                                tenantId: tenant._id,
+                                platform: social_media_post_schema_1.SocialPlatform.FACEBOOK,
+                                isActive: true,
+                                lastSyncedAt: { $gte: now },
+                            })
+                                .sort({ publishedAt: -1 })
+                                .limit(fbCount)
+                                .lean();
+                            for (const post of newPosts) {
+                                await this.notificationsService.sendQuickPush(tenant, {
+                                    title: 'New Facebook Post',
+                                    body: post.caption || 'New post from Facebook page',
+                                    data: {
+                                        type: 'social_media',
+                                        platform: 'facebook',
+                                        postId: post._id.toString(),
+                                        actionUrl: `/social-media/posts/${post._id}`,
+                                    },
+                                });
+                            }
+                        }
+                        catch (err) {
+                            this.logger.warn('FCM notification for new Facebook posts failed', err);
+                        }
+                    }
                 }
             }
             else {
@@ -637,6 +668,35 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
                     igCount = await this.upsertPosts(tenant._id, igResult.value);
                     instagramMetrics.lastSuccessAt = now;
                     instagramMetrics.fetchedCount = igCount;
+                    if (igCount > 0) {
+                        try {
+                            const newPosts = await this.postModel
+                                .find({
+                                tenantId: tenant._id,
+                                platform: social_media_post_schema_1.SocialPlatform.INSTAGRAM,
+                                isActive: true,
+                                lastSyncedAt: { $gte: now },
+                            })
+                                .sort({ publishedAt: -1 })
+                                .limit(igCount)
+                                .lean();
+                            for (const post of newPosts) {
+                                await this.notificationsService.sendQuickPush(tenant, {
+                                    title: 'New Instagram Post',
+                                    body: post.caption || 'New post from Instagram',
+                                    data: {
+                                        type: 'social_media',
+                                        platform: 'instagram',
+                                        postId: post._id.toString(),
+                                        actionUrl: `/social-media/posts/${post._id}`,
+                                    },
+                                });
+                            }
+                        }
+                        catch (err) {
+                            this.logger.warn('FCM notification for new Instagram posts failed', err);
+                        }
+                    }
                 }
             }
             else {
@@ -942,6 +1002,7 @@ exports.SocialMediaService = SocialMediaService = SocialMediaService_1 = __decor
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
-        config_1.ConfigService])
+        config_1.ConfigService,
+        notifications_service_1.NotificationsService])
 ], SocialMediaService);
 //# sourceMappingURL=social-media.service.js.map

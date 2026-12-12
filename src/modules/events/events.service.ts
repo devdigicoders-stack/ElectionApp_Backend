@@ -16,6 +16,7 @@ import { TenantDocument } from '../tenants/tenant.schema';
 import { EventRsvpStatus, EventStatus, EventType } from '../../shared/types';
 import { CreateEventDto, UpdateEventDto, QueryEventsDto, RsvpEventDto, CheckInEventDto } from './events.dto';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import * as QRCode from 'qrcode';
 import { Response } from 'express';
 
@@ -28,7 +29,8 @@ export class EventsService {
     @InjectModel(EventRsvp.name) private rsvpModel: Model<EventRsvpDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Area.name) private areaModel: Model<AreaDocument>,
-    @Optional() private auditLogsService?: AuditLogsService,
+    private auditLogs: AuditLogsService,
+    private notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -170,6 +172,24 @@ export class EventsService {
       isPublished: dto.isPublished ?? true,
       isActive: true,
     });
+
+    // Send FCM notification for new event
+    if (dto.isPublished !== false) {
+      try {
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'New Event: ' + event.title,
+          body: event.description || `Join us at ${event.location} on ${event.startDate.toLocaleDateString()}`,
+          data: {
+            type: 'event',
+            eventId: event._id.toString(),
+            actionUrl: `/events/${event._id}`,
+            areaId: dto.areaId,
+          },
+        });
+      } catch (err) {
+        this.logger.warn('FCM notification for new event failed', err);
+      }
+    }
 
     return event;
   }
@@ -997,8 +1017,8 @@ export class EventsService {
     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 
     // Audit log (SRS Sec 58 & 59)
-    if (this.auditLogsService && adminUser) {
-      await this.auditLogsService
+    if (this.auditLogs && adminUser) {
+      await this.auditLogs
         .log({
           tenantId: tenant._id,
           tenantName: tenant.name,
@@ -1032,6 +1052,9 @@ export class EventsService {
     const event = await this.eventModel.findOne({ _id: id, tenantId: tenant._id });
     if (!event) throw new NotFoundException('Event not found');
 
+    const previousStatus = event.status;
+    const previousIsPublished = event.isPublished;
+
     if (dto.title !== undefined) event.title = dto.title.trim();
     if (dto.description !== undefined) event.description = dto.description;
     if (dto.category !== undefined) event.category = dto.category;
@@ -1053,7 +1076,45 @@ export class EventsService {
     if (dto.isPublished !== undefined) event.isPublished = dto.isPublished;
     if (dto.isActive !== undefined) event.isActive = dto.isActive;
 
-    return event.save();
+    const updatedEvent = await event.save();
+
+    // Send FCM notification for event updates
+    try {
+      const areaId = event.areaId?.toString();
+      
+      // Notify on status change
+      if (dto.status !== undefined && dto.status !== previousStatus) {
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'Event Status Updated',
+          body: `"${event.title}" is now ${dto.status}`,
+          data: {
+            type: 'event_status',
+            eventId: event._id.toString(),
+            actionUrl: `/events/${event._id}`,
+            newStatus: dto.status,
+            areaId: areaId,
+          },
+        });
+      }
+      
+      // Notify when event is published
+      if (dto.isPublished !== undefined && dto.isPublished === true && previousIsPublished !== true) {
+        await this.notificationsService.sendQuickPush(tenant, {
+          title: 'New Event Published',
+          body: event.description || `Join us at ${event.location} on ${event.startDate.toLocaleDateString()}`,
+          data: {
+            type: 'event',
+            eventId: event._id.toString(),
+            actionUrl: `/events/${event._id}`,
+            areaId: areaId,
+          },
+        });
+      }
+    } catch (err) {
+      this.logger.warn('FCM notification for event update failed', err);
+    }
+
+    return updatedEvent;
   }
 
   /**

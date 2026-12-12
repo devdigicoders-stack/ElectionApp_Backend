@@ -9,7 +9,7 @@ import { FirebaseService } from '../notifications/firebase.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { UserDocument } from '../users/user.schema';
-import { CreateComplaintDto, QueryComplaintsDto, AssignComplaintDto, UpdatePriorityDto, AddRemarkDto, ResolveComplaintDto, CloseComplaintDto, RejectComplaintDto, CreateCategoryDto, UpdateCategoryDto, TogglePublicComplaintDto, QueryPublicComplaintsDto } from './complaints.dto';
+import { CreateComplaintDto, CreateComplaintByVoterDto, QueryComplaintsDto, AssignComplaintDto, UpdatePriorityDto, AddRemarkDto, ResolveComplaintDto, CloseComplaintDto, RejectComplaintDto, CreateCategoryDto, UpdateCategoryDto, TogglePublicComplaintDto, QueryPublicComplaintsDto } from './complaints.dto';
 export declare class ComplaintsService {
     private complaintModel;
     private categoryModel;
@@ -23,6 +23,54 @@ export declare class ComplaintsService {
     private pushToAdmins;
     private pushToCitizen;
     create(tenant: TenantDocument, userId: string, dto: CreateComplaintDto): Promise<(Complaint & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    }) | {
+        internalRemarks: never[];
+        timeline: import("./complaint.schema").IComplaintTimelineEvent[];
+        tenantId: Types.ObjectId;
+        complaintNumber: string;
+        userId: Types.ObjectId;
+        areaId: Types.ObjectId;
+        category: string;
+        title: string;
+        description: string;
+        attachments: string[];
+        mediaUrls: string[];
+        videoUrl?: string;
+        status: ComplaintStatus;
+        priority: ComplaintPriority;
+        assignedTo?: Types.ObjectId;
+        assignedBy?: Types.ObjectId;
+        assignedAt?: Date;
+        publicRemarks: import("./complaint.schema").IComplaintRemark[];
+        resolutionDetails?: string;
+        resolutionProof: string[];
+        resolvedAt?: Date;
+        resolvedBy?: Types.ObjectId;
+        closedAt?: Date;
+        closedBy?: Types.ObjectId;
+        closingNote?: string;
+        rejectionReason?: string;
+        rejectedAt?: Date;
+        rejectedBy?: Types.ObjectId;
+        isPublic: boolean;
+        publishedAt?: Date;
+        publishedBy?: Types.ObjectId;
+        _id: Types.ObjectId;
+        $locals: Record<string, unknown>;
+        $op: "save" | "validate" | "remove" | null;
+        $where: Record<string, unknown>;
+        baseModelName?: string;
+        collection: import("mongoose").Collection;
+        db: import("mongoose").Connection;
+        errors?: import("mongoose").Error.ValidationError;
+        isNew: boolean;
+        schema: import("mongoose").Schema;
+        __v: number;
+    }>;
+    createByVoter(tenant: TenantDocument, dto: CreateComplaintByVoterDto, adminUser: any): Promise<(Complaint & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {
         __v: number;

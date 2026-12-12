@@ -24,6 +24,7 @@ import { RequireFeature } from '../../common/decorators/feature.decorator';
 import { FeatureKey, ComplaintStatus, UserRole } from '../../shared/types';
 import {
   CreateComplaintDto,
+  CreateComplaintByVoterDto,
   QueryComplaintsDto,
   AssignComplaintDto,
   UpdatePriorityDto,
@@ -152,6 +153,23 @@ export class ComplaintsController {
   @Post()
   create(@Req() req: TenantRequest & { user: any }, @Body() dto: CreateComplaintDto) {
     return this.complaintsService.create(req.tenant, req.user.sub, dto);
+  }
+
+  /**
+   * 9b. Admin: File complaint on behalf of a voter by voter ID
+   * POST /complaints/by-voter
+   */
+  @Post('by-voter')
+  @UseGuards(RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.LEADER,
+    UserRole.ADMIN,
+    UserRole.COMPLAINT_MANAGER,
+    UserRole.AREA_COORDINATOR,
+  )
+  createByVoter(@Req() req: TenantRequest & { user: any }, @Body() dto: CreateComplaintByVoterDto) {
+    return this.complaintsService.createByVoter(req.tenant, dto, req.user);
   }
 
   /**

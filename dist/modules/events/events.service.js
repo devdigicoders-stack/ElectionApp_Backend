@@ -56,14 +56,16 @@ const user_schema_1 = require("../users/user.schema");
 const area_schema_1 = require("../areas/area.schema");
 const types_1 = require("../../shared/types");
 const audit_logs_service_1 = require("../audit-logs/audit-logs.service");
+const notifications_service_1 = require("../notifications/notifications.service");
 const QRCode = __importStar(require("qrcode"));
 let EventsService = EventsService_1 = class EventsService {
-    constructor(eventModel, rsvpModel, userModel, areaModel, auditLogsService) {
+    constructor(eventModel, rsvpModel, userModel, areaModel, auditLogs, notificationsService) {
         this.eventModel = eventModel;
         this.rsvpModel = rsvpModel;
         this.userModel = userModel;
         this.areaModel = areaModel;
-        this.auditLogsService = auditLogsService;
+        this.auditLogs = auditLogs;
+        this.notificationsService = notificationsService;
         this.logger = new common_1.Logger(EventsService_1.name);
     }
     generateTicketNumber() {
@@ -184,6 +186,23 @@ let EventsService = EventsService_1 = class EventsService {
             isPublished: dto.isPublished ?? true,
             isActive: true,
         });
+        if (dto.isPublished !== false) {
+            try {
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'New Event: ' + event.title,
+                    body: event.description || `Join us at ${event.location} on ${event.startDate.toLocaleDateString()}`,
+                    data: {
+                        type: 'event',
+                        eventId: event._id.toString(),
+                        actionUrl: `/events/${event._id}`,
+                        areaId: dto.areaId,
+                    },
+                });
+            }
+            catch (err) {
+                this.logger.warn('FCM notification for new event failed', err);
+            }
+        }
         return event;
     }
     async findAll(tenant, queryDto, user, isAdmin = false) {
@@ -850,8 +869,8 @@ let EventsService = EventsService_1 = class EventsService {
         res.setHeader('Content-Type', contentType);
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
         res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-        if (this.auditLogsService && adminUser) {
-            await this.auditLogsService
+        if (this.auditLogs && adminUser) {
+            await this.auditLogs
                 .log({
                 tenantId: tenant._id,
                 tenantName: tenant.name,
@@ -880,6 +899,8 @@ let EventsService = EventsService_1 = class EventsService {
         const event = await this.eventModel.findOne({ _id: id, tenantId: tenant._id });
         if (!event)
             throw new common_1.NotFoundException('Event not found');
+        const previousStatus = event.status;
+        const previousIsPublished = event.isPublished;
         if (dto.title !== undefined)
             event.title = dto.title.trim();
         if (dto.description !== undefined)
@@ -920,7 +941,39 @@ let EventsService = EventsService_1 = class EventsService {
             event.isPublished = dto.isPublished;
         if (dto.isActive !== undefined)
             event.isActive = dto.isActive;
-        return event.save();
+        const updatedEvent = await event.save();
+        try {
+            const areaId = event.areaId?.toString();
+            if (dto.status !== undefined && dto.status !== previousStatus) {
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'Event Status Updated',
+                    body: `"${event.title}" is now ${dto.status}`,
+                    data: {
+                        type: 'event_status',
+                        eventId: event._id.toString(),
+                        actionUrl: `/events/${event._id}`,
+                        newStatus: dto.status,
+                        areaId: areaId,
+                    },
+                });
+            }
+            if (dto.isPublished !== undefined && dto.isPublished === true && previousIsPublished !== true) {
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'New Event Published',
+                    body: event.description || `Join us at ${event.location} on ${event.startDate.toLocaleDateString()}`,
+                    data: {
+                        type: 'event',
+                        eventId: event._id.toString(),
+                        actionUrl: `/events/${event._id}`,
+                        areaId: areaId,
+                    },
+                });
+            }
+        }
+        catch (err) {
+            this.logger.warn('FCM notification for event update failed', err);
+        }
+        return updatedEvent;
     }
     async remove(tenant, id) {
         const event = await this.eventModel.findOne({ _id: id, tenantId: tenant._id });
@@ -940,11 +993,11 @@ exports.EventsService = EventsService = EventsService_1 = __decorate([
     __param(1, (0, mongoose_1.InjectModel)(event_rsvp_schema_1.EventRsvp.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(3, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
-    __param(4, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
-        audit_logs_service_1.AuditLogsService])
+        audit_logs_service_1.AuditLogsService,
+        notifications_service_1.NotificationsService])
 ], EventsService);
 //# sourceMappingURL=events.service.js.map

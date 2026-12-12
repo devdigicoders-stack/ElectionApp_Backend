@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var NewsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NewsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -18,9 +19,12 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const news_schema_1 = require("./news.schema");
 const types_1 = require("../../shared/types");
-let NewsService = class NewsService {
-    constructor(newsModel) {
+const notifications_service_1 = require("../notifications/notifications.service");
+let NewsService = NewsService_1 = class NewsService {
+    constructor(newsModel, notificationsService) {
         this.newsModel = newsModel;
+        this.notificationsService = notificationsService;
+        this.logger = new common_1.Logger(NewsService_1.name);
     }
     generateSlug(title) {
         return title
@@ -71,6 +75,24 @@ let NewsService = class NewsService {
             allowSharing: dto.allowSharing !== false,
             createdBy: user?.sub ? new mongoose_2.Types.ObjectId(user.sub) : undefined,
         });
+        if (status === types_1.NewsStatus.PUBLISHED) {
+            try {
+                const areaId = dto.areaId;
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'New Article: ' + created.title,
+                    body: created.shortDescription || 'New article published',
+                    data: {
+                        type: 'news',
+                        newsId: created._id.toString(),
+                        actionUrl: `/news/${created.slug}`,
+                        areaId: areaId,
+                    },
+                });
+            }
+            catch (err) {
+                this.logger.warn('FCM notification for new news failed', err);
+            }
+        }
         return created;
     }
     async findAllPublished(tenant, query) {
@@ -314,6 +336,7 @@ let NewsService = class NewsService {
         });
         if (!news)
             throw new common_1.NotFoundException('News article not found');
+        const previousStatus = news.status;
         news.status = dto.status;
         if (dto.status === types_1.NewsStatus.PUBLISHED && !news.publishDate) {
             news.publishDate = new Date();
@@ -322,6 +345,24 @@ let NewsService = class NewsService {
             news.scheduledPublishDate = new Date(dto.scheduledPublishDate);
         }
         await news.save();
+        if (dto.status === types_1.NewsStatus.PUBLISHED && previousStatus !== types_1.NewsStatus.PUBLISHED) {
+            try {
+                const areaId = news.areaId?.toString();
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'New Article: ' + news.title,
+                    body: news.shortDescription || 'New article published',
+                    data: {
+                        type: 'news',
+                        newsId: news._id.toString(),
+                        actionUrl: `/news/${news.slug}`,
+                        areaId: areaId,
+                    },
+                });
+            }
+            catch (err) {
+                this.logger.warn('FCM notification for published news failed', err);
+            }
+        }
         return news;
     }
     async remove(tenant, id) {
@@ -336,9 +377,10 @@ let NewsService = class NewsService {
     }
 };
 exports.NewsService = NewsService;
-exports.NewsService = NewsService = __decorate([
+exports.NewsService = NewsService = NewsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(news_schema_1.News.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        notifications_service_1.NotificationsService])
 ], NewsService);
 //# sourceMappingURL=news.service.js.map

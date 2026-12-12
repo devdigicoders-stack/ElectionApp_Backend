@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 export declare class WorksService {
     private workModel;
     private notificationsService;
+    private readonly logger;
     constructor(workModel: Model<WorkDocument>, notificationsService: NotificationsService);
     private toObjectId;
     create(tenant: TenantDocument, data: any): Promise<import("mongoose").Document<unknown, {}, WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & Work & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{

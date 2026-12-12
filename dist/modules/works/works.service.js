@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var WorksService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorksService = void 0;
 const common_1 = require("@nestjs/common");
@@ -18,10 +19,11 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const work_schema_1 = require("./work.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
-let WorksService = class WorksService {
+let WorksService = WorksService_1 = class WorksService {
     constructor(workModel, notificationsService) {
         this.workModel = workModel;
         this.notificationsService = notificationsService;
+        this.logger = new common_1.Logger(WorksService_1.name);
     }
     toObjectId(id) {
         return (0, mongoose_2.isValidObjectId)(id) ? new mongoose_2.Types.ObjectId(id) : id;
@@ -63,9 +65,32 @@ let WorksService = class WorksService {
         return work;
     }
     async update(tenant, id, data) {
+        const existingWork = await this.workModel.findOne({ _id: this.toObjectId(id), tenantId: tenant._id });
+        if (!existingWork)
+            throw new common_1.NotFoundException('Work not found');
+        const previousStatus = existingWork.status;
         const work = await this.workModel.findOneAndUpdate({ _id: this.toObjectId(id), tenantId: tenant._id }, { $set: data }, { new: true });
         if (!work)
             throw new common_1.NotFoundException('Work not found');
+        if (data.status !== undefined && data.status !== previousStatus) {
+            try {
+                const areaId = work.areaId?.toString();
+                await this.notificationsService.sendQuickPush(tenant, {
+                    title: 'Work Status Updated',
+                    body: `"${work.title}" status changed to ${data.status}`,
+                    data: {
+                        type: 'work_status',
+                        workId: work._id.toString(),
+                        actionUrl: `/works/${work._id}`,
+                        newStatus: data.status,
+                        areaId: areaId,
+                    },
+                });
+            }
+            catch (err) {
+                this.logger.warn('FCM notification for work status change failed', err);
+            }
+        }
         return work;
     }
     async remove(tenant, id) {
@@ -87,7 +112,7 @@ let WorksService = class WorksService {
     }
 };
 exports.WorksService = WorksService;
-exports.WorksService = WorksService = __decorate([
+exports.WorksService = WorksService = WorksService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
