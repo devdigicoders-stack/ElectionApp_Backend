@@ -9,6 +9,7 @@ import { Tenant, TenantDocument } from '../tenants/tenant.schema';
 import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
 import { PlatformBroadcast, PlatformBroadcastDocument, BroadcastTarget } from './platform-broadcast.schema';
 import { SystemAlert, SystemAlertDocument, AlertType, AlertCategory } from './system-alert.schema';
+import { PushDevice, PushDeviceDocument } from './push-device.schema';
 import { FirebaseService } from './firebase.service';
 import { NotificationTarget, MembershipStatus, VolunteerStatus } from '../../shared/types';
 
@@ -26,6 +27,7 @@ export class NotificationsService {
     @InjectModel(SystemAlert.name) private alertModel: Model<SystemAlertDocument>,
     @InjectModel(AdminUser.name) private adminUserModel: Model<AdminUserDocument>,
     @InjectModel(Tenant.name) private tenantModel: Model<TenantDocument>,
+    @InjectModel(PushDevice.name) private pushDeviceModel: Model<PushDeviceDocument>,
     private readonly firebaseService: FirebaseService,
   ) {}
 
@@ -105,9 +107,12 @@ export class NotificationsService {
 
     if (isPushChannel) {
       try {
-        const [usersWithTokens, adminsWithTokens] = await Promise.all([
+        const [usersWithTokens, adminsWithTokens, devicesWithTokens] = await Promise.all([
           userIds.length > 0 ? this.userModel.find({ _id: { $in: userIds } }).select('fcmTokens') : [],
           this.adminUserModel.find({ tenantId: tenant._id }).select('fcmTokens'),
+          notification.target === NotificationTarget.ALL
+            ? this.pushDeviceModel.find({ tenantId: tenant._id, isActive: true }).select('token')
+            : [],
         ]);
 
         const fcmTokens: string[] = [];
@@ -118,6 +123,11 @@ export class NotificationsService {
                 fcmTokens.push(tok.trim());
               }
             }
+          }
+        }
+        for (const device of devicesWithTokens) {
+          if (device.token && !fcmTokens.includes(device.token)) {
+            fcmTokens.push(device.token);
           }
         }
 
@@ -392,6 +402,12 @@ export class NotificationsService {
         : await this.userModel
             .find({ tenantId: { $in: matchedTenantIds }, isActive: true })
             .select('_id fcmTokens');
+    const targetDevices =
+      targetAudience === BroadcastTarget.SYSTEM_STAFF
+        ? []
+        : await this.pushDeviceModel
+            .find({ tenantId: { $in: matchedTenantIds }, isActive: true })
+            .select('token');
     const recipientCount = targetAdmins.length + targetUsers.length;
 
     // Collect all FCM tokens
@@ -403,6 +419,11 @@ export class NotificationsService {
             fcmTokens.push(tok);
           }
         }
+      }
+    }
+    for (const device of targetDevices) {
+      if (device.token && !fcmTokens.includes(device.token)) {
+        fcmTokens.push(device.token);
       }
     }
 
@@ -545,6 +566,34 @@ export class NotificationsService {
     return { success: true, message: 'FCM push token registered successfully', tokenCount: updatedUser.fcmTokens?.length || 0 };
   }
 
+  async registerDeviceToken(
+    tenant: TenantDocument,
+    token: string,
+    platform = 'unknown',
+    firebaseProjectId = '',
+  ) {
+    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    if (cleanToken.length < 100 || cleanToken.length > 4096) {
+      return { success: false, message: 'Invalid FCM token' };
+    }
+
+    await this.pushDeviceModel.findOneAndUpdate(
+      { token: cleanToken },
+      {
+        $set: {
+          tenantId: tenant._id,
+          platform: String(platform).slice(0, 24),
+          firebaseProjectId: String(firebaseProjectId).slice(0, 128),
+          isActive: true,
+          lastSeenAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+
+    return { success: true, message: 'Push device registered successfully' };
+  }
+
   async sendGlobalNewsPush(article: {
     id: string;
     title: string;
@@ -553,7 +602,7 @@ export class NotificationsService {
     articleUrl: string;
     category: string;
   }) {
-    const [users, admins] = await Promise.all([
+    const [users, admins, devices] = await Promise.all([
       this.userModel
         .find({ isActive: true, 'fcmTokens.0': { $exists: true } })
         .select('fcmTokens')
@@ -562,11 +611,13 @@ export class NotificationsService {
         .find({ 'fcmTokens.0': { $exists: true } })
         .select('fcmTokens')
         .lean(),
+      this.pushDeviceModel.find({ isActive: true }).select('token').lean(),
     ]);
     const tokens = [...users, ...admins]
       .flatMap((account: any) => account.fcmTokens || [])
       .filter((token: unknown): token is string => typeof token === 'string' && token.trim().length > 10)
       .map((token) => token.trim());
+    tokens.push(...devices.map((device: any) => device.token).filter(Boolean));
     const uniqueTokens = [...new Set(tokens)];
 
     if (!uniqueTokens.length) {

@@ -7,6 +7,7 @@ import { FirebaseService } from './firebase.service';
 import { Notification, NotificationSchema, NotificationRead, NotificationReadSchema } from './notification.schema';
 import { PlatformBroadcast, PlatformBroadcastSchema } from './platform-broadcast.schema';
 import { SystemAlert, SystemAlertSchema } from './system-alert.schema';
+import { PushDevice, PushDeviceSchema } from './push-device.schema';
 import { User, UserSchema } from '../users/user.schema';
 import { Membership, MembershipSchema } from '../membership/membership.schema';
 import { Volunteer, VolunteerSchema } from '../volunteers/volunteer.schema';
@@ -22,6 +23,7 @@ import { Tenant, TenantSchema } from '../tenants/tenant.schema';
       { name: NotificationRead.name, schema: NotificationReadSchema },
       { name: PlatformBroadcast.name, schema: PlatformBroadcastSchema },
       { name: SystemAlert.name, schema: SystemAlertSchema },
+      { name: PushDevice.name, schema: PushDeviceSchema },
       { name: User.name, schema: UserSchema },
       { name: Membership.name, schema: MembershipSchema },
       { name: Volunteer.name, schema: VolunteerSchema },

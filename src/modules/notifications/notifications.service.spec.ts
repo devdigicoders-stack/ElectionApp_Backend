@@ -32,6 +32,7 @@ vi.mock('./system-alert.schema', () => ({
   AlertType: { ALERT: 'alert', INFO: 'info' },
   AlertCategory: { SYSTEM: 'system' },
 }));
+vi.mock('./push-device.schema', () => ({ PushDevice: class PushDevice {} }));
 vi.mock('../../common/guards/feature.guard', () => ({
   FeatureGuard: class FeatureGuard {},
 }));
@@ -49,6 +50,7 @@ describe('NotificationsService FCM registration', () => {
       {} as any,
       {} as any,
       adminUserModel,
+      {} as any,
       {} as any,
       {} as any,
     );
@@ -142,6 +144,9 @@ describe('NotificationsService FCM registration', () => {
         failureCount: 0,
       }),
     };
+    const pushDeviceModel = {
+      find: vi.fn().mockReturnValue(selectResult([])),
+    };
     const service = new NotificationsService(
       {} as any,
       {} as any,
@@ -152,6 +157,7 @@ describe('NotificationsService FCM registration', () => {
       {} as any,
       adminUserModel as any,
       tenantModel as any,
+      pushDeviceModel as any,
       firebaseService as any,
     );
 

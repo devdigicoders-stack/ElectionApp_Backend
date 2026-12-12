@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, SetMetadata } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Types } from 'mongoose';
 import { NotificationsService } from './notifications.service';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
@@ -82,6 +83,24 @@ export class NotificationsController {
     return this.notificationsService.registerFcmToken(userId, token);
   }
 
+  // Public app-install registration lets push work before a citizen signs in.
+  @Post('register-device-token')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @SetMetadata(FEATURE_KEY, null)
+  registerDeviceToken(
+    @Req() req: TenantRequest,
+    @Body('token') token: string,
+    @Body('platform') platform?: string,
+    @Body('firebaseProjectId') firebaseProjectId?: string,
+  ) {
+    return this.notificationsService.registerDeviceToken(
+      req.tenant,
+      token,
+      platform,
+      firebaseProjectId,
+    );
+  }
+
   // Debug: Check current user's registered FCM tokens
   @Get('debug/tokens')
   @UseGuards(JwtAuthGuard)
@@ -90,16 +109,25 @@ export class NotificationsController {
     const userId = req.user?.sub || req.user?._id;
     const objectId = Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : userId;
     
-    const [user, adminUser] = await Promise.all([
+    const [user, adminUser, deviceTokenCount] = await Promise.all([
       this.notificationsService['userModel'].findById(objectId).select('fcmTokens').lean(),
       this.notificationsService['adminUserModel'].findById(objectId).select('fcmTokens').lean(),
+      this.notificationsService['pushDeviceModel'].countDocuments({
+        tenantId: req.tenant?._id,
+        isActive: true,
+      }),
     ]);
     
     return {
       userId,
       userTokens: user?.fcmTokens || [],
       adminTokens: adminUser?.fcmTokens || [],
-      hasTokens: (user?.fcmTokens?.length || 0) + (adminUser?.fcmTokens?.length || 0) > 0,
+      deviceTokenCount,
+      hasTokens:
+        (user?.fcmTokens?.length || 0) +
+          (adminUser?.fcmTokens?.length || 0) +
+          deviceTokenCount >
+        0,
     };
   }
 
