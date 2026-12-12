@@ -549,6 +549,14 @@ export class NotificationsService {
 
     this.logger.debug(`Registering FCM token for userId: ${userId}, objectId: ${objectId}`);
 
+    // An FCM token identifies one app installation. Remove stale account
+    // associations before attaching it to the currently logged-in account,
+    // otherwise tenant-wide broadcasts can notify this device more than once.
+    await Promise.all([
+      this.userModel.updateMany({ _id: { $ne: objectId } }, { $pull: { fcmTokens: cleanToken } }),
+      this.adminUserModel.updateMany({ _id: { $ne: objectId } }, { $pull: { fcmTokens: cleanToken } }),
+    ]);
+
     const [user, adminUser] = await Promise.all([
       this.userModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }, { new: true }),
       this.adminUserModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }, { new: true }),
@@ -576,6 +584,13 @@ export class NotificationsService {
     if (cleanToken.length < 100 || cleanToken.length > 4096) {
       return { success: false, message: 'Invalid FCM token' };
     }
+
+    // App startup registers the installation for its current tenant, even
+    // before sign-in. Clear any prior tenant's account-level token entries.
+    await Promise.all([
+      this.userModel.updateMany({ fcmTokens: cleanToken }, { $pull: { fcmTokens: cleanToken } }),
+      this.adminUserModel.updateMany({ fcmTokens: cleanToken }, { $pull: { fcmTokens: cleanToken } }),
+    ]);
 
     await this.pushDeviceModel.findOneAndUpdate(
       { token: cleanToken },
