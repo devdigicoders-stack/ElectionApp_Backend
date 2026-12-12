@@ -22,6 +22,12 @@ export class Notification {
   @Prop({ default: null })
   linkUrl?: string;
 
+  @Prop({ default: null, index: true })
+  category?: string;
+
+  @Prop({ default: null })
+  sourceId?: string;
+
   @Prop({ default: 'push' })
   channel?: string;
 
@@ -43,6 +49,7 @@ export class Notification {
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ tenantId: 1, createdAt: -1 });
+NotificationSchema.index({ tenantId: 1, sourceId: 1 }, { unique: true, sparse: true });
 
 @Schema({ timestamps: true })
 export class NotificationRead {
