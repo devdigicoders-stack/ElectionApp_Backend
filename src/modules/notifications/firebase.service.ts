@@ -158,6 +158,7 @@ export class FirebaseService implements OnModuleInit {
       body: string;
       data?: Record<string, string>;
       imageUrl?: string;
+      iconUrl?: string;
     },
   ): Promise<{ successCount: number; failureCount: number }> {
     if (!this.isReady() || !this.firebaseApp) {
@@ -212,7 +213,7 @@ export class FirebaseService implements OnModuleInit {
             notification: {
               title: payload.title,
               body: payload.body,
-              icon: payload.imageUrl || '/logo.png',
+              icon: payload.iconUrl || '/logo.png',
               image: payload.imageUrl || undefined,
               requireInteraction: true,
             },
@@ -264,6 +265,7 @@ export class FirebaseService implements OnModuleInit {
       body: string;
       data?: Record<string, string>;
       imageUrl?: string;
+      iconUrl?: string;
     },
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     if (!this.isReady() || !this.firebaseApp) {
@@ -306,7 +308,7 @@ export class FirebaseService implements OnModuleInit {
             notification: {
               title: payload.title,
               body: payload.body,
-              icon: payload.imageUrl || '/logo.png',
+              icon: payload.iconUrl || '/logo.png',
               requireInteraction: true,
             },
             fcmOptions: {

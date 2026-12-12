@@ -602,42 +602,91 @@ export class NotificationsService {
     articleUrl: string;
     category: string;
   }) {
-    const [users, admins, devices] = await Promise.all([
-      this.userModel
-        .find({ isActive: true, 'fcmTokens.0': { $exists: true } })
-        .select('fcmTokens')
-        .lean(),
-      this.adminUserModel
-        .find({ 'fcmTokens.0': { $exists: true } })
-        .select('fcmTokens')
-        .lean(),
-      this.pushDeviceModel.find({ isActive: true }).select('token').lean(),
-    ]);
-    const tokens = [...users, ...admins]
-      .flatMap((account: any) => account.fcmTokens || [])
-      .filter((token: unknown): token is string => typeof token === 'string' && token.trim().length > 10)
-      .map((token) => token.trim());
-    tokens.push(...devices.map((device: any) => device.token).filter(Boolean));
-    const uniqueTokens = [...new Set(tokens)];
-
-    if (!uniqueTokens.length) {
+    const tenants = await this.tenantModel
+      .find({ status: { $in: ['active', 'trial'] } })
+      .select('_id name branding')
+      .lean();
+    if (!tenants.length) {
       return { tokensTargeted: 0, successCount: 0, failureCount: 0 };
     }
 
-    const result = await this.firebaseService.sendMulticastPush(uniqueTokens, {
-      title: article.title.slice(0, 120),
-      body: (article.description || article.category || 'Read the latest news').slice(0, 240),
-      imageUrl: article.imageUrl || undefined,
-      data: {
-        type: 'global_news',
-        articleId: article.id,
-        articleUrl: article.articleUrl,
-        category: article.category,
-        actionUrl: '/latest-updates',
-      },
-    });
+    const tenantIds = tenants.map((tenant: any) => tenant._id);
+    const [users, admins, devices] = await Promise.all([
+      this.userModel
+        .find({ tenantId: { $in: tenantIds }, isActive: true, 'fcmTokens.0': { $exists: true } })
+        .select('tenantId fcmTokens')
+        .lean(),
+      this.adminUserModel
+        .find({ tenantId: { $in: tenantIds }, 'fcmTokens.0': { $exists: true } })
+        .select('tenantId fcmTokens')
+        .lean(),
+      this.pushDeviceModel
+        .find({ tenantId: { $in: tenantIds }, isActive: true })
+        .select('tenantId token')
+        .lean(),
+    ]);
 
-    return { tokensTargeted: uniqueTokens.length, ...result };
+    const tenantById = new Map(tenants.map((tenant: any) => [String(tenant._id), tenant]));
+    const tokensByTenant = new Map<string, Set<string>>();
+    const addTokens = (tenantId: unknown, tokens: unknown[]) => {
+      const key = String(tenantId || '');
+      if (!tenantById.has(key)) return;
+      let tokensForTenant = tokensByTenant.get(key);
+      if (!tokensForTenant) {
+        tokensForTenant = new Set<string>();
+        tokensByTenant.set(key, tokensForTenant);
+      }
+      for (const token of tokens) {
+        if (typeof token === 'string' && token.trim().length > 10) {
+          tokensForTenant.add(token.trim());
+        }
+      }
+    };
+
+    for (const account of [...users, ...admins] as any[]) {
+      addTokens(account.tenantId, account.fcmTokens || []);
+    }
+    for (const device of devices as any[]) {
+      addTokens(device.tenantId, [device.token]);
+    }
+
+    const results = await Promise.all(
+      [...tokensByTenant.entries()].map(async ([tenantId, tokenSet]) => {
+        const tenant: any = tenantById.get(tenantId);
+        const branding = tenant.branding || {};
+        const rawIcon = branding.pwaIconUrl || branding.logoUrl || branding.logo;
+        const iconUrl = typeof rawIcon === 'string' && rawIcon.trim()
+          ? (/^https?:\/\//i.test(rawIcon)
+              ? rawIcon.trim()
+              : `${(process.env.API_BASE_URL || '').replace(/\/+$/, '')}/${rawIcon.trim().replace(/^\/+/, '')}`)
+          : undefined;
+        const tenantName = branding.platformName || branding.title || tenant.name || 'Campaign';
+        const tokens = [...tokenSet];
+        const result = await this.firebaseService.sendMulticastPush(tokens, {
+          title: `${tenantName} • Live News`.slice(0, 120),
+          body: article.title.slice(0, 240),
+          imageUrl: article.imageUrl || undefined,
+          iconUrl,
+          data: {
+            type: 'global_news',
+            articleId: article.id,
+            articleUrl: article.articleUrl,
+            category: article.category,
+            actionUrl: '/latest-updates',
+          },
+        });
+        return { tokensTargeted: tokens.length, ...result };
+      }),
+    );
+
+    return results.reduce(
+      (total, result) => ({
+        tokensTargeted: total.tokensTargeted + result.tokensTargeted,
+        successCount: total.successCount + result.successCount,
+        failureCount: total.failureCount + result.failureCount,
+      }),
+      { tokensTargeted: 0, successCount: 0, failureCount: 0 },
+    );
   }
 
   async testFcm(targetToken?: string) {
