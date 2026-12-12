@@ -68,6 +68,11 @@ export declare class SuperAdminNotificationsController {
     }, req: any): Promise<{
         success: boolean;
         message: string;
+        tokenCount?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        tokenCount: number;
     }>;
     testFcm(body: {
         token?: string;

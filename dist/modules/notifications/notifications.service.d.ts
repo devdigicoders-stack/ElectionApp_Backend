@@ -171,6 +171,11 @@ export declare class NotificationsService {
     registerFcmToken(userId: string | undefined | null, token: string): Promise<{
         success: boolean;
         message: string;
+        tokenCount?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        tokenCount: number;
     }>;
     sendGlobalNewsPush(article: {
         id: string;

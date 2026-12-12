@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, UseGuards, SetMetadata } from '@nestjs/common';
+import { Types } from 'mongoose';
 import { NotificationsService } from './notifications.service';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -79,6 +80,27 @@ export class NotificationsController {
   registerToken(@Req() req: any, @Body('token') token: string) {
     const userId = req.user?.sub || req.user?._id;
     return this.notificationsService.registerFcmToken(userId, token);
+  }
+
+  // Debug: Check current user's registered FCM tokens
+  @Get('debug/tokens')
+  @UseGuards(JwtAuthGuard)
+  @SetMetadata(FEATURE_KEY, null)
+  async debugTokens(@Req() req: any) {
+    const userId = req.user?.sub || req.user?._id;
+    const objectId = Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : userId;
+    
+    const [user, adminUser] = await Promise.all([
+      this.notificationsService['userModel'].findById(objectId).select('fcmTokens').lean(),
+      this.notificationsService['adminUserModel'].findById(objectId).select('fcmTokens').lean(),
+    ]);
+    
+    return {
+      userId,
+      userTokens: user?.fcmTokens || [],
+      adminTokens: adminUser?.fcmTokens || [],
+      hasTokens: (user?.fcmTokens?.length || 0) + (adminUser?.fcmTokens?.length || 0) > 0,
+    };
   }
 
   // Test FCM Push notification directly to this device or registered tokens

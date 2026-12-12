@@ -435,14 +435,19 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         }
         const cleanToken = token.trim();
         const objectId = mongoose_2.Types.ObjectId.isValid(userId) ? new mongoose_2.Types.ObjectId(userId) : userId;
+        this.logger.debug(`Registering FCM token for userId: ${userId}, objectId: ${objectId}`);
         const [user, adminUser] = await Promise.all([
-            this.userModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
-            this.adminUserModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }),
+            this.userModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }, { new: true }),
+            this.adminUserModel.findByIdAndUpdate(objectId, { $addToSet: { fcmTokens: cleanToken } }, { new: true }),
         ]);
         if (!user && !adminUser) {
+            this.logger.warn(`FCM token registration failed: User not found for userId: ${userId}`);
             return { success: false, message: 'Authenticated account was not found' };
         }
-        return { success: true, message: 'FCM push token registered successfully' };
+        const updatedUser = user || adminUser;
+        const modelName = user ? 'User' : 'AdminUser';
+        this.logger.log(`FCM token registered successfully for ${modelName} ${updatedUser._id}. Total tokens: ${updatedUser.fcmTokens?.length || 0}`);
+        return { success: true, message: 'FCM push token registered successfully', tokenCount: updatedUser.fcmTokens?.length || 0 };
     }
     async sendGlobalNewsPush(article) {
         const [users, admins] = await Promise.all([

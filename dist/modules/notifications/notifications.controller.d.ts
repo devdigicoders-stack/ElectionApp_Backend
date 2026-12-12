@@ -1,10 +1,11 @@
+import { Types } from 'mongoose';
 import { NotificationsService } from './notifications.service';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
 export declare class NotificationsController {
     private notificationsService;
     constructor(notificationsService: NotificationsService);
-    create(req: TenantRequest, body: any): Promise<import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").Notification & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    create(req: TenantRequest, body: any): Promise<import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").Notification & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
@@ -17,8 +18,8 @@ export declare class NotificationsController {
         pushFailureCount: number;
     }>;
     findAll(req: TenantRequest, page?: number, limit?: number): Promise<{
-        data: (import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").Notification & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
+        data: (import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").Notification & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
         }> & {
             __v: number;
         } & {
@@ -29,8 +30,8 @@ export declare class NotificationsController {
         limit: number;
     }>;
     getPlatformBroadcasts(req: TenantRequest, page?: number, limit?: number): Promise<{
-        data: (import("./platform-broadcast.schema").PlatformBroadcast & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
+        data: (import("./platform-broadcast.schema").PlatformBroadcast & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
         }> & {
             __v: number;
         })[];
@@ -43,16 +44,16 @@ export declare class NotificationsController {
     }>;
     getMyNotifications(req: TenantRequest & {
         user: any;
-    }, page?: number, limit?: number): Promise<(import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").NotificationRead & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    }, page?: number, limit?: number): Promise<(import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").NotificationRead & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
         id: string;
     })[]>;
     getUnreadCount(req: any): Promise<number>;
-    markRead(req: any, id: string): Promise<(import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").NotificationRead & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    markRead(req: any, id: string): Promise<(import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").NotificationRead & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
@@ -66,6 +67,17 @@ export declare class NotificationsController {
     registerToken(req: any, token: string): Promise<{
         success: boolean;
         message: string;
+        tokenCount?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        tokenCount: number;
+    }>;
+    debugTokens(req: any): Promise<{
+        userId: any;
+        userTokens: string[];
+        adminTokens: string[];
+        hasTokens: boolean;
     }>;
     testPush(req: any, token?: string): Promise<{
         success: boolean;

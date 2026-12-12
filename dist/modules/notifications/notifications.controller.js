@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationsController = void 0;
 const common_1 = require("@nestjs/common");
+const mongoose_1 = require("mongoose");
 const notifications_service_1 = require("./notifications.service");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const feature_guard_1 = require("../../common/guards/feature.guard");
@@ -50,6 +51,20 @@ let NotificationsController = class NotificationsController {
     registerToken(req, token) {
         const userId = req.user?.sub || req.user?._id;
         return this.notificationsService.registerFcmToken(userId, token);
+    }
+    async debugTokens(req) {
+        const userId = req.user?.sub || req.user?._id;
+        const objectId = mongoose_1.Types.ObjectId.isValid(userId) ? new mongoose_1.Types.ObjectId(userId) : userId;
+        const [user, adminUser] = await Promise.all([
+            this.notificationsService['userModel'].findById(objectId).select('fcmTokens').lean(),
+            this.notificationsService['adminUserModel'].findById(objectId).select('fcmTokens').lean(),
+        ]);
+        return {
+            userId,
+            userTokens: user?.fcmTokens || [],
+            adminTokens: adminUser?.fcmTokens || [],
+            hasTokens: (user?.fcmTokens?.length || 0) + (adminUser?.fcmTokens?.length || 0) > 0,
+        };
     }
     testPush(req, token) {
         return this.notificationsService.testFcm(token);
@@ -140,6 +155,15 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "registerToken", null);
+__decorate([
+    (0, common_1.Get)('debug/tokens'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.SetMetadata)(feature_decorator_1.FEATURE_KEY, null),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], NotificationsController.prototype, "debugTokens", null);
 __decorate([
     (0, common_1.Post)('test-push'),
     (0, common_1.SetMetadata)(feature_decorator_1.FEATURE_KEY, null),
