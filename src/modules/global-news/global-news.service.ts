@@ -28,8 +28,12 @@ const GOOGLE_NEWS_TOPIC_MAP: Record<string, string> = {
 @Injectable()
 export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(GlobalNewsService.name);
-  private readonly parser = new Parser({ timeout: 10000 });
+  private readonly parser = new Parser({
+    timeout: 10000,
+    customFields: { item: ['media:content', 'media:thumbnail', 'content:encoded'] },
+  });
   private cache = new Map<string, { ts: number; items: any[] }>();
+  private articleMediaCache = new Map<string, { ts: number; media: { imageUrl: string; videoUrl: string } }>();
   private readonly CACHE_TTL_MS = 30 * 1000;
   private readonly POLL_INTERVAL_MS = 60 * 1000;
   private syncTimer: NodeJS.Timeout | null = null;
@@ -85,6 +89,114 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     return `https://news.google.com/rss?${params.toString()}`;
   }
 
+  private mediaFieldUrl(value: any): string {
+    if (typeof value === 'string') return value.trim();
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        const found = this.mediaFieldUrl(entry);
+        if (found) return found;
+      }
+      return '';
+    }
+    if (!value || typeof value !== 'object') return '';
+    const attrs = value.$ || value;
+    return [attrs.url, attrs.href, attrs.src, value.url, value.href]
+      .find((candidate) => typeof candidate === 'string' && candidate.trim())?.trim() || '';
+  }
+
+  private resolveWebUrl(value: string, baseUrl: string): string {
+    try {
+      const url = new URL(value.replace(/&amp;/g, '&'), baseUrl);
+      return ['http:', 'https:'].includes(url.protocol) ? url.toString() : '';
+    } catch {
+      return '';
+    }
+  }
+
+  private readHtmlAttributes(tag: string): Record<string, string> {
+    const attrs: Record<string, string> = {};
+    const pattern = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(tag))) {
+      attrs[match[1].toLowerCase()] = (match[2] || match[3] || match[4] || '').replace(/&amp;/g, '&');
+    }
+    return attrs;
+  }
+
+  private extractPageMedia(html: string, pageUrl: string) {
+    let imageUrl = '';
+    let videoUrl = '';
+    const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
+    for (const tag of metaTags) {
+      const attrs = this.readHtmlAttributes(tag);
+      const key = (attrs.property || attrs.name || attrs.itemprop || '').toLowerCase();
+      const content = attrs.content || '';
+      if (!content) continue;
+      if (!imageUrl && ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
+        imageUrl = this.resolveWebUrl(content, pageUrl);
+      }
+      if (!videoUrl && ['og:video', 'og:video:url', 'og:video:secure_url', 'twitter:player:stream', 'video'].includes(key)) {
+        videoUrl = this.resolveWebUrl(content, pageUrl);
+      }
+    }
+    if (!imageUrl) {
+      const imageTag = (html.match(/<link\b[^>]*\brel\s*=\s*["']?image_src["']?[^>]*>/i) || [])[0];
+      if (imageTag) imageUrl = this.resolveWebUrl(this.readHtmlAttributes(imageTag).href || '', pageUrl);
+    }
+    if (!imageUrl) {
+      const imageTag = (html.match(/<img\b[^>]*\bsrc\s*=\s*(?:"[^"]+"|'[^']+'|[^\s>]+)/i) || [])[0];
+      if (imageTag) imageUrl = this.resolveWebUrl(this.readHtmlAttributes(imageTag).src || '', pageUrl);
+    }
+    if (!videoUrl) {
+      const videoTag = (html.match(/<(?:video|source)\b[^>]*\bsrc\s*=\s*(?:"[^"]+"|'[^']+'|[^\s>]+)/i) || [])[0];
+      if (videoTag) videoUrl = this.resolveWebUrl(this.readHtmlAttributes(videoTag).src || '', pageUrl);
+    }
+    return { imageUrl, videoUrl };
+  }
+
+  private async fetchGoogleArticleMedia(articleUrl: string) {
+    const cached = this.articleMediaCache.get(articleUrl);
+    if (cached && Date.now() - cached.ts < 24 * 60 * 60 * 1000) return cached.media;
+
+    try {
+      const response = await fetch(articleUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; NewsMetadataBot/1.0)',
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
+        return { imageUrl: '', videoUrl: '' };
+      }
+      const media = this.extractPageMedia(await response.text(), response.url || articleUrl);
+      if (this.articleMediaCache.size >= 500) {
+        const oldestUrl = this.articleMediaCache.keys().next().value;
+        if (oldestUrl) this.articleMediaCache.delete(oldestUrl);
+      }
+      this.articleMediaCache.set(articleUrl, { ts: Date.now(), media });
+      return media;
+    } catch {
+      return { imageUrl: '', videoUrl: '' };
+    }
+  }
+
+  private async enrichGoogleArticleMedia(items: any[]) {
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < items.length) {
+        const item = items[nextIndex++];
+        if (item.imageUrl && item.videoUrl) continue;
+        if (!/^https:\/\/news\.google\.com\/rss\/articles\//i.test(item.articleUrl)) continue;
+        const media = await this.fetchGoogleArticleMedia(item.articleUrl);
+        item.imageUrl ||= media.imageUrl;
+        item.videoUrl ||= media.videoUrl;
+        item.mediaType = item.videoUrl ? 'video' : item.imageUrl ? 'image' : '';
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(5, items.length) }, worker));
+  }
+
   private async fetchLiveFeed(opts: { category?: string; query?: string; language?: string; country?: string }) {
     const url = this.buildGoogleNewsUrl(opts);
     const cached = this.cache.get(url);
@@ -94,16 +206,27 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
 
     const feed = await this.parser.parseURL(url);
     const items = (feed?.items || []).map((item, idx) => {
-        const rawContent = item.content || '';
+        const rawContent = (item as any)['content:encoded'] || item.content || item.summary || '';
         const rawDesc = (item.contentSnippet || rawContent).replace(/<[^>]*>/g, '').trim();
         const imgMatch = rawContent.match(/<img[^>]+src=["']([^"']+)["']/i);
-        const imageUrl =
-          (item as any)?.enclosure?.url ||
-          (item as any)?.['media:content']?.$?.url ||
-          (item as any)?.['media:thumbnail']?.$?.url ||
-          (imgMatch ? imgMatch[1] : '');
-
         const articleUrl = (item.link || '').trim();
+        const enclosure = (item as any)?.enclosure;
+        const enclosureUrl = enclosure?.url || '';
+        const enclosureIsVideo =
+          String(enclosure?.type || '').startsWith('video/') ||
+          /\.(mp4|m3u8|webm)(?:$|\?)/i.test(enclosureUrl);
+        const mediaContent = (item as any)?.['media:content'];
+        const firstMediaContent = Array.isArray(mediaContent) ? mediaContent[0] : mediaContent;
+        const mediaContentType = String(firstMediaContent?.$?.type || '');
+        const mediaVideo = this.mediaFieldUrl(mediaContent);
+        const rawImageUrl = (!enclosureIsVideo && enclosureUrl) ||
+          this.mediaFieldUrl((item as any)?.['media:thumbnail']) ||
+          (!mediaContentType.startsWith('video/') && mediaVideo) ||
+          (imgMatch ? imgMatch[1] : '');
+        const rawVideoUrl = (enclosureIsVideo ? enclosureUrl : '') ||
+          (mediaContentType.startsWith('video/') ? mediaVideo : '');
+        const imageUrl = rawImageUrl ? this.resolveWebUrl(rawImageUrl, articleUrl || url) : '';
+        const videoUrl = rawVideoUrl ? this.resolveWebUrl(rawVideoUrl, articleUrl || url) : '';
         const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
         return {
           _id: Buffer.from(guid).toString('base64url').slice(0, 24),
@@ -112,6 +235,8 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
           description: rawDesc.slice(0, 500),
           imageUrl,
           coverImageUrl: imageUrl,
+          videoUrl,
+          mediaType: videoUrl ? 'video' : imageUrl ? 'image' : '',
           articleUrl,
           sourceName: (item as any)?.source?._ || (item as any)?.creator || feed.title || 'Google News',
           sourceUrl: feed.link || 'https://news.google.com',
@@ -124,6 +249,8 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
           status: 'published',
         };
       });
+
+    await this.enrichGoogleArticleMedia(items.slice(0, 25));
 
     this.cache.set(url, { ts: Date.now(), items });
     return items;
@@ -146,7 +273,9 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
               $set: {
                 title: item.title,
                 description: item.description,
-                imageUrl: item.imageUrl,
+                ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+                ...(item.videoUrl ? { videoUrl: item.videoUrl } : {}),
+                ...(item.mediaType ? { mediaType: item.mediaType } : {}),
                 articleUrl: item.articleUrl,
                 sourceName: item.sourceName,
                 sourceUrl: item.sourceUrl,

@@ -15,6 +15,12 @@ export class GlobalNews {
   @Prop({ default: '' })
   imageUrl: string;
 
+  @Prop({ default: '' })
+  videoUrl: string;
+
+  @Prop({ default: '' })
+  mediaType: string;
+
   @Prop({ required: true, trim: true })
   articleUrl: string;
 

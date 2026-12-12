@@ -152,28 +152,26 @@ export class AuthService {
   }
 
   async adminLogin(dto: AdminLoginDto, tenant: TenantDocument) {
-    let resolvedTenant = tenant;
-    let admin = tenant
-      ? await this.adminUserModel
-          .findOne({
-            $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }],
-            email: dto.email,
-            isActive: true,
-          })
-          .select('+passwordHash')
-      : null;
+    // The admin panel accepts either an email address or a mobile number.
+    // Keep the lookup tenant-scoped so a login on one tenant cannot silently
+    // authenticate an account belonging to another tenant.
+    const identifier = dto.email.trim();
+    const email = identifier.toLowerCase();
+    const digits = identifier.replace(/\D/g, '');
+    const phoneCandidates = digits.length >= 10
+      ? [...new Set([identifier, digits, digits.slice(-10), `91${digits.slice(-10)}`, `+91${digits.slice(-10)}`])]
+      : [identifier];
+    const admin = await this.adminUserModel
+      .findOne({
+        $and: [
+          { $or: [{ tenantId: tenant._id }, { tenantId: tenant._id.toString() }] },
+          { $or: [{ email }, { phone: { $in: phoneCandidates } }] },
+          { isActive: true },
+        ],
+      })
+      .select('+passwordHash');
 
-    if (!admin) {
-      admin = await this.adminUserModel
-        .findOne({ email: dto.email, isActive: true })
-        .select('+passwordHash');
-      if (admin && admin.tenantId) {
-        const foundTenant = await this.adminUserModel.db.model<TenantDocument>('Tenant').findById(admin.tenantId);
-        if (foundTenant) resolvedTenant = foundTenant;
-      }
-    }
-
-    if (!admin || !resolvedTenant) throw new UnauthorizedException('Invalid credentials');
+    if (!admin || !tenant) throw new UnauthorizedException('Invalid credentials');
 
     const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
     if (!isValid) throw new UnauthorizedException('Invalid credentials');
@@ -184,7 +182,7 @@ export class AuthService {
 
     const token = this.jwtService.sign({
       sub: admin._id,
-      tenantId: resolvedTenant._id,
+      tenantId: tenant._id,
       role: admin.role,
       department: admin.department || staffDepts[0] || '',
       departments: staffDepts,
@@ -199,13 +197,13 @@ export class AuthService {
         role: admin.role,
         department: admin.department || staffDepts[0] || '',
         departments: staffDepts,
-        tenantSlug: resolvedTenant.slug,
+        tenantSlug: tenant.slug,
       },
       tenant: {
-        id: resolvedTenant._id,
-        name: resolvedTenant.name,
-        slug: resolvedTenant.slug,
-        branding: resolvedTenant.branding,
+        id: tenant._id,
+        name: tenant.name,
+        slug: tenant.slug,
+        branding: tenant.branding,
       },
     };
   }
