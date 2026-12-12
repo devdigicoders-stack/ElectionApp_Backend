@@ -22,6 +22,8 @@ export declare class CitizensController {
             tenantId: import("mongoose").Types.ObjectId;
             mobile: string;
             name?: string;
+            voterId?: string;
+            voterRecordId?: import("mongoose").Types.ObjectId;
             dob?: Date;
             gender?: string;
             areaId?: import("mongoose").Types.ObjectId;
@@ -111,6 +113,8 @@ export declare class CitizensController {
             tenantId: import("mongoose").Types.ObjectId;
             mobile: string;
             name?: string;
+            voterId?: string;
+            voterRecordId?: import("mongoose").Types.ObjectId;
             dob?: Date;
             gender?: string;
             areaId?: import("mongoose").Types.ObjectId;

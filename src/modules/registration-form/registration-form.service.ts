@@ -9,6 +9,7 @@ import { Model, Types } from 'mongoose';
 import { Tenant, TenantDocument } from '../tenants/tenant.schema';
 import { User, UserDocument } from '../users/user.schema';
 import { AreaLevel, AreaLevelDocument, Area, AreaDocument } from '../areas/area.schema';
+import { Voter, VoterDocument } from '../voters/voter.schema';
 import {
   DEFAULT_REGISTRATION_FIELDS,
   IRegistrationField,
@@ -29,6 +30,7 @@ export class RegistrationFormService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(AreaLevel.name) private areaLevelModel: Model<AreaLevelDocument>,
     @InjectModel(Area.name) private areaModel: Model<AreaDocument>,
+    @InjectModel(Voter.name) private voterModel: Model<VoterDocument>,
     private jwtService: JwtService,
   ) {}
 
@@ -37,10 +39,27 @@ export class RegistrationFormService {
    */
   private getTenantFields(tenant: TenantDocument): IRegistrationField[] {
     const fields = tenant.settings?.registrationFields;
-    if (Array.isArray(fields) && fields.length > 0) {
-      return JSON.parse(JSON.stringify(fields));
+    const resolved: IRegistrationField[] = Array.isArray(fields) && fields.length > 0
+      ? JSON.parse(JSON.stringify(fields))
+      : JSON.parse(JSON.stringify(DEFAULT_REGISTRATION_FIELDS));
+    const voterField = resolved.find((field) => ['voter_id', 'voterid'].includes(field.key.toLowerCase()));
+    if (voterField) {
+      voterField.required = true;
+      voterField.isActive = true;
+    } else {
+      resolved.push({
+        key: 'voter_id',
+        label: 'Voter ID / EPIC number',
+        type: RegistrationFieldType.TEXT,
+        required: true,
+        sortOrder: resolved.length + 1,
+        isSystem: true,
+        isActive: true,
+        placeholder: 'Enter voter ID / EPIC number',
+        helpText: 'Enter your voter ID to fetch your voter-list details.',
+      });
     }
-    return JSON.parse(JSON.stringify(DEFAULT_REGISTRATION_FIELDS));
+    return resolved;
   }
 
   /**
@@ -337,6 +356,9 @@ export class RegistrationFormService {
       if (field.key === 'mobile') continue;
 
       let val = inputPayload[field.key] ?? inputPayload[field.key?.toLowerCase()];
+      if (['voter_id', 'voterid'].includes(field.key.toLowerCase())) {
+        val = inputPayload.voterId ?? inputPayload.voter_id ?? val;
+      }
 
       // Special handling for area field if passed as areaId or area
       if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
@@ -369,6 +391,8 @@ export class RegistrationFormService {
           user.address = String(val).trim();
         } else if (field.key === 'email') {
           user.email = String(val).trim();
+        } else if (['voter_id', 'voterid'].includes(field.key.toLowerCase())) {
+          user.voterId = String(val).trim().toUpperCase();
         } else if (field.key === 'areaId' || field.key === 'area' || field.type === 'area_selector') {
           if (Types.ObjectId.isValid(val)) {
             user.areaId = new Types.ObjectId(val);
@@ -409,6 +433,32 @@ export class RegistrationFormService {
       );
     }
 
+    user.customFields = customFields;
+    const voterId = String(user.voterId || customFields.voter_id || customFields.voterId || '').trim().toUpperCase();
+    if (voterId) {
+      const linkedUser = await this.userModel
+        .findOne({ tenantId: tenant._id, voterId, _id: { $ne: user._id } })
+        .select('_id')
+        .lean();
+      if (linkedUser) {
+        throw new ConflictException('This voter ID is already linked to another citizen account.');
+      }
+      user.voterId = voterId;
+      const voterRecord = await this.voterModel.findOne({ tenantId: tenant._id, epicNumber: voterId }).lean();
+      user.voterRecordId = voterRecord?._id || undefined;
+      if (voterRecord) {
+        user.name = voterRecord.name || user.name;
+        customFields.fatherOrHusbandName = voterRecord.fatherOrHusbandName || '';
+        customFields.voterAge = voterRecord.age ?? null;
+        customFields.voterGender = voterRecord.gender || '';
+        customFields.voterAddress = voterRecord.address || '';
+        customFields.voterConstituency = voterRecord.constituency || '';
+        customFields.voterBoothNumber = voterRecord.boothNumber || '';
+        customFields.voterPartNumber = voterRecord.partNumber || '';
+        customFields.voterSerialNumber = voterRecord.serialNumber || '';
+        customFields.voterMobile = voterRecord.mobile || '';
+      }
+    }
     user.customFields = customFields;
     user.isProfileComplete = true;
     await user.save();

@@ -14,6 +14,7 @@ const registration_form_service_1 = require("./registration-form.service");
 const tenant_schema_1 = require("../tenants/tenant.schema");
 const user_schema_1 = require("../users/user.schema");
 const area_schema_1 = require("../areas/area.schema");
+const voter_schema_1 = require("../voters/voter.schema");
 const auth_module_1 = require("../auth/auth.module");
 let RegistrationFormModule = class RegistrationFormModule {
 };
@@ -26,6 +27,7 @@ exports.RegistrationFormModule = RegistrationFormModule = __decorate([
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
                 { name: area_schema_1.AreaLevel.name, schema: area_schema_1.AreaLevelSchema },
                 { name: area_schema_1.Area.name, schema: area_schema_1.AreaSchema },
+                { name: voter_schema_1.Voter.name, schema: voter_schema_1.VoterSchema },
             ]),
             auth_module_1.AuthModule,
         ],

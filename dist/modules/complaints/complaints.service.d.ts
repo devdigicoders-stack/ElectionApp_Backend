@@ -7,6 +7,7 @@ import { ComplaintStatus, ComplaintPriority } from '../../shared/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ComplaintsGateway } from './complaints.gateway';
 import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { UserDocument } from '../users/user.schema';
 import { CreateComplaintDto, CreateComplaintByVoterDto, QueryComplaintsDto, AssignComplaintDto, UpdatePriorityDto, AddRemarkDto, ResolveComplaintDto, CloseComplaintDto, RejectComplaintDto, CreateCategoryDto, UpdateCategoryDto, TogglePublicComplaintDto, QueryPublicComplaintsDto } from './complaints.dto';
@@ -18,7 +19,8 @@ export declare class ComplaintsService {
     private auditLogsService?;
     private firebaseService?;
     private notificationsService?;
-    constructor(complaintModel: Model<ComplaintDocument>, categoryModel: Model<ComplaintCategoryDocument>, adminUserModel: Model<AdminUserDocument>, userModel: Model<UserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined, notificationsService?: NotificationsService | undefined);
+    private complaintsGateway?;
+    constructor(complaintModel: Model<ComplaintDocument>, categoryModel: Model<ComplaintCategoryDocument>, adminUserModel: Model<AdminUserDocument>, userModel: Model<UserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined, notificationsService?: NotificationsService | undefined, complaintsGateway?: ComplaintsGateway | undefined);
     private generateNumber;
     private pushToAdmins;
     private pushToCitizen;

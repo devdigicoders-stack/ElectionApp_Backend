@@ -18,6 +18,8 @@ const admin_user_schema_1 = require("../admin-users/admin-user.schema");
 const user_schema_1 = require("../users/user.schema");
 const audit_logs_module_1 = require("../audit-logs/audit-logs.module");
 const notifications_module_1 = require("../notifications/notifications.module");
+const auth_module_1 = require("../auth/auth.module");
+const complaints_gateway_1 = require("./complaints.gateway");
 let ComplaintsModule = class ComplaintsModule {
 };
 exports.ComplaintsModule = ComplaintsModule;
@@ -33,9 +35,10 @@ exports.ComplaintsModule = ComplaintsModule = __decorate([
             ]),
             audit_logs_module_1.AuditLogsModule,
             notifications_module_1.NotificationsModule,
+            auth_module_1.AuthModule,
         ],
         controllers: [complaints_controller_1.ComplaintsController],
-        providers: [complaints_service_1.ComplaintsService],
+        providers: [complaints_service_1.ComplaintsService, complaints_gateway_1.ComplaintsGateway],
         exports: [complaints_service_1.ComplaintsService],
     })
 ], ComplaintsModule);

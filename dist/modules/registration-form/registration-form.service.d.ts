@@ -2,6 +2,7 @@ import { Model, Types } from 'mongoose';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { UserDocument } from '../users/user.schema';
 import { AreaLevel, AreaLevelDocument, AreaDocument } from '../areas/area.schema';
+import { VoterDocument } from '../voters/voter.schema';
 import { IRegistrationField, RegistrationFieldType } from './registration-form.types';
 import { BulkUpdateRegistrationFieldsDto, CreateRegistrationFieldDto, UpdateRegistrationFieldDto } from './registration-form.dto';
 import { JwtService } from '@nestjs/jwt';
@@ -10,8 +11,9 @@ export declare class RegistrationFormService {
     private userModel;
     private areaLevelModel;
     private areaModel;
+    private voterModel;
     private jwtService;
-    constructor(tenantModel: Model<TenantDocument>, userModel: Model<UserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, jwtService: JwtService);
+    constructor(tenantModel: Model<TenantDocument>, userModel: Model<UserDocument>, areaLevelModel: Model<AreaLevelDocument>, areaModel: Model<AreaDocument>, voterModel: Model<VoterDocument>, jwtService: JwtService);
     private getTenantFields;
     getPublicForm(tenant: TenantDocument): Promise<{
         tenant: {

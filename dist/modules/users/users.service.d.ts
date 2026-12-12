@@ -80,6 +80,8 @@ export declare class UsersService {
             tenantId: Types.ObjectId;
             mobile: string;
             name?: string;
+            voterId?: string;
+            voterRecordId?: Types.ObjectId;
             dob?: Date;
             gender?: string;
             areaId?: Types.ObjectId;
@@ -122,6 +124,8 @@ export declare class UsersService {
             tenantId: Types.ObjectId;
             mobile: string;
             name?: string;
+            voterId?: string;
+            voterRecordId?: Types.ObjectId;
             dob?: Date;
             gender?: string;
             areaId?: Types.ObjectId;

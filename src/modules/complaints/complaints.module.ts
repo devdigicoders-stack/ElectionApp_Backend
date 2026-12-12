@@ -9,6 +9,8 @@ import { AdminUser, AdminUserSchema } from '../admin-users/admin-user.schema';
 import { User, UserSchema } from '../users/user.schema';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AuthModule } from '../auth/auth.module';
+import { ComplaintsGateway } from './complaints.gateway';
 
 @Module({
   imports: [
@@ -21,9 +23,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
     ]),
     AuditLogsModule,
     NotificationsModule,
+    AuthModule,
   ],
   controllers: [ComplaintsController],
-  providers: [ComplaintsService],
+  providers: [ComplaintsService, ComplaintsGateway],
   exports: [ComplaintsService],
 })
 export class ComplaintsModule {}

@@ -9,6 +9,7 @@ import { ComplaintStatus, ComplaintPriority } from '../../shared/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ComplaintsGateway } from './complaints.gateway';
 import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
 import { User, UserDocument } from '../users/user.schema';
 import {
@@ -37,6 +38,7 @@ export class ComplaintsService {
     @Optional() private auditLogsService?: AuditLogsService,
     @Optional() private firebaseService?: FirebaseService,
     @Optional() private notificationsService?: NotificationsService,
+    @Optional() private complaintsGateway?: ComplaintsGateway,
   ) {}
 
   /**
@@ -130,6 +132,12 @@ export class ComplaintsService {
       throw new BadRequestException(`Invalid areaId "${dto.areaId}". Must be a valid 24-character hexadecimal MongoDB ObjectId (e.g. from GET /areas).`);
     }
 
+    const citizen = await this.userModel.findOne({ _id: userId, tenantId: tenant._id }).select('name mobile voterId customFields').lean();
+    const citizenVoterId = citizen?.voterId || citizen?.customFields?.voter_id || citizen?.customFields?.voterId;
+    if (!citizenVoterId) {
+      throw new BadRequestException('Complete your profile with a valid voter ID before filing a complaint.');
+    }
+
     const complaintNumber = await this.generateNumber(tenant._id);
     const mediaUrls = dto.mediaUrls || dto.attachments || [];
     const attachments = dto.attachments || dto.mediaUrls || [];
@@ -191,13 +199,25 @@ export class ComplaintsService {
 
     const saved = await this.findOne(tenant, complaint._id.toString(), { sub: userId, role: 'citizen' });
 
+    this.complaintsGateway?.emitComplaintCreated(String(tenant._id), {
+      complaintId: complaint._id.toString(),
+      complaintNumber,
+      citizenName: citizen.name || 'Citizen',
+      voterId: citizenVoterId,
+      mobile: citizen.mobile,
+      category: categoryTrimmed,
+      title: complaint.title,
+      status: complaint.status,
+      createdAt: new Date(),
+    });
+
     // 🔔 Notify matched category staff (or all tenant admins if unassigned) via FCM push
     this.pushToAdmins(
       tenant._id,
       {
         title: '🆕 New Complaint Filed',
-        body: `${complaint.title} — ${complaint.complaintNumber}`,
-        data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber },
+        body: `${citizen.name || 'Citizen'} • Voter ID ${citizenVoterId} • ${categoryTrimmed} • ${complaint.title} (${complaint.complaintNumber})`,
+        data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber, voterId: citizenVoterId, citizenName: citizen.name || 'Citizen', category: categoryTrimmed },
       },
       matchedStaff?._id,
     );
@@ -449,18 +469,32 @@ export class ComplaintsService {
     }
 
     if (queryDto.search) {
-      const searchRegex = { $regex: queryDto.search.trim(), $options: 'i' };
+      const searchText = queryDto.search.trim();
+      const searchRegex = { $regex: searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      const matchingCitizens = await this.userModel
+        .find({
+          tenantId: tenant._id,
+          $or: [
+            { voterId: searchRegex },
+            { 'customFields.voter_id': searchRegex },
+            { mobile: searchRegex },
+            { name: searchRegex },
+          ],
+        })
+        .select('_id')
+        .lean();
       filter.$or = [
         { complaintNumber: searchRegex },
         { title: searchRegex },
         { description: searchRegex },
+        ...(matchingCitizens.length ? [{ userId: { $in: matchingCitizens.map((user: any) => user._id) } }] : []),
       ];
     }
 
     const [items, total] = await Promise.all([
       this.complaintModel
         .find(filter)
-        .populate('userId', 'name mobile email')
+        .populate('userId', 'name mobile email voterId voterRecordId customFields.voter_id customFields.voterId')
         .populate('areaId', 'name')
         .populate('assignedTo', 'name email role')
         .sort({ createdAt: -1 })
@@ -516,6 +550,11 @@ export class ComplaintsService {
     });
 
     await complaint.save();
+    this.pushToCitizen(complaint.userId, {
+      title: 'Complaint Assigned',
+      body: `Your complaint ${complaint.complaintNumber} has been assigned for ${complaint.category}.`,
+      data: { type: 'complaint_status', complaintId: id, status: ComplaintStatus.ASSIGNED },
+    });
     return this.findOne(tenant, id, adminUser);
   }
 
@@ -732,15 +771,11 @@ export class ComplaintsService {
     const updatedResult = await this.findOne(tenant, id);
 
     // 🔔 Notify citizen of status update (resolved or closed)
-    if (status === ComplaintStatus.RESOLVED || status === ComplaintStatus.CLOSED) {
-      const statusLabel = status === ComplaintStatus.RESOLVED ? '✅ Resolved' : '🔒 Closed';
-      this.pushToCitizen(complaint.userId, {
-        title: `Complaint ${statusLabel}`,
-        body: note || `Your complaint status updated to ${status}`,
-        data: { type: 'complaint_status', complaintId: id, status },
-      });
-    }
-
+    this.pushToCitizen(complaint.userId, {
+      title: 'Complaint Status Updated',
+      body: note || `Your complaint ${complaint.complaintNumber} is now ${status.replace(/_/g, ' ')}.`,
+      data: { type: 'complaint_status', complaintId: id, status },
+    });
     return updatedResult;
   }
 

@@ -28,6 +28,14 @@ __decorate([
     __metadata("design:type", String)
 ], User.prototype, "name", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: null, trim: true, uppercase: true }),
+    __metadata("design:type", String)
+], User.prototype, "voterId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Voter', default: null }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], User.prototype, "voterRecordId", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: null }),
     __metadata("design:type", Date)
 ], User.prototype, "dob", void 0);
@@ -92,6 +100,7 @@ exports.User = User = __decorate([
 ], User);
 exports.UserSchema = mongoose_1.SchemaFactory.createForClass(User);
 exports.UserSchema.index({ tenantId: 1, mobile: 1 }, { unique: true });
+exports.UserSchema.index({ tenantId: 1, voterId: 1 }, { unique: true, partialFilterExpression: { voterId: { $type: 'string' } } });
 exports.UserSchema.index({ tenantId: 1, areaId: 1 });
 exports.UserSchema.index({ tenantId: 1, tags: 1 });
 exports.UserSchema.index({ tenantId: 1, category: 1 });

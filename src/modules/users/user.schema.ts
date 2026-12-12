@@ -14,6 +14,12 @@ export class User {
   @Prop({ default: null })
   name?: string;
 
+  @Prop({ default: null, trim: true, uppercase: true })
+  voterId?: string;
+
+  @Prop({ type: Types.ObjectId, ref: 'Voter', default: null })
+  voterRecordId?: Types.ObjectId;
+
   @Prop({ default: null })
   dob?: Date;
 
@@ -65,6 +71,7 @@ export class User {
 
 export const UserSchema = SchemaFactory.createForClass(User);
 UserSchema.index({ tenantId: 1, mobile: 1 }, { unique: true });
+UserSchema.index({ tenantId: 1, voterId: 1 }, { unique: true, partialFilterExpression: { voterId: { $type: 'string' } } });
 UserSchema.index({ tenantId: 1, areaId: 1 });
 UserSchema.index({ tenantId: 1, tags: 1 });
 UserSchema.index({ tenantId: 1, category: 1 });

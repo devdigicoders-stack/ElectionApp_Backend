@@ -19,22 +19,42 @@ const mongoose_2 = require("mongoose");
 const tenant_schema_1 = require("../tenants/tenant.schema");
 const user_schema_1 = require("../users/user.schema");
 const area_schema_1 = require("../areas/area.schema");
+const voter_schema_1 = require("../voters/voter.schema");
 const registration_form_types_1 = require("./registration-form.types");
 const jwt_1 = require("@nestjs/jwt");
 let RegistrationFormService = class RegistrationFormService {
-    constructor(tenantModel, userModel, areaLevelModel, areaModel, jwtService) {
+    constructor(tenantModel, userModel, areaLevelModel, areaModel, voterModel, jwtService) {
         this.tenantModel = tenantModel;
         this.userModel = userModel;
         this.areaLevelModel = areaLevelModel;
         this.areaModel = areaModel;
+        this.voterModel = voterModel;
         this.jwtService = jwtService;
     }
     getTenantFields(tenant) {
         const fields = tenant.settings?.registrationFields;
-        if (Array.isArray(fields) && fields.length > 0) {
-            return JSON.parse(JSON.stringify(fields));
+        const resolved = Array.isArray(fields) && fields.length > 0
+            ? JSON.parse(JSON.stringify(fields))
+            : JSON.parse(JSON.stringify(registration_form_types_1.DEFAULT_REGISTRATION_FIELDS));
+        const voterField = resolved.find((field) => ['voter_id', 'voterid'].includes(field.key.toLowerCase()));
+        if (voterField) {
+            voterField.required = true;
+            voterField.isActive = true;
         }
-        return JSON.parse(JSON.stringify(registration_form_types_1.DEFAULT_REGISTRATION_FIELDS));
+        else {
+            resolved.push({
+                key: 'voter_id',
+                label: 'Voter ID / EPIC number',
+                type: registration_form_types_1.RegistrationFieldType.TEXT,
+                required: true,
+                sortOrder: resolved.length + 1,
+                isSystem: true,
+                isActive: true,
+                placeholder: 'Enter voter ID / EPIC number',
+                helpText: 'Enter your voter ID to fetch your voter-list details.',
+            });
+        }
+        return resolved;
     }
     async getPublicForm(tenant) {
         const rawFields = this.getTenantFields(tenant);
@@ -248,6 +268,9 @@ let RegistrationFormService = class RegistrationFormService {
             if (field.key === 'mobile')
                 continue;
             let val = inputPayload[field.key] ?? inputPayload[field.key?.toLowerCase()];
+            if (['voter_id', 'voterid'].includes(field.key.toLowerCase())) {
+                val = inputPayload.voterId ?? inputPayload.voter_id ?? val;
+            }
             if (field.type === 'area_selector' || field.key === 'areaId' || field.key === 'area') {
                 if (!val || val === '') {
                     val = inputPayload.areaId || inputPayload.area;
@@ -279,6 +302,9 @@ let RegistrationFormService = class RegistrationFormService {
                 }
                 else if (field.key === 'email') {
                     user.email = String(val).trim();
+                }
+                else if (['voter_id', 'voterid'].includes(field.key.toLowerCase())) {
+                    user.voterId = String(val).trim().toUpperCase();
                 }
                 else if (field.key === 'areaId' || field.key === 'area' || field.type === 'area_selector') {
                     if (mongoose_2.Types.ObjectId.isValid(val)) {
@@ -313,6 +339,32 @@ let RegistrationFormService = class RegistrationFormService {
         }
         if (missingRequired.length > 0) {
             throw new common_1.BadRequestException(missingRequired.map((f) => `Missing required field: ${f}`));
+        }
+        user.customFields = customFields;
+        const voterId = String(user.voterId || customFields.voter_id || customFields.voterId || '').trim().toUpperCase();
+        if (voterId) {
+            const linkedUser = await this.userModel
+                .findOne({ tenantId: tenant._id, voterId, _id: { $ne: user._id } })
+                .select('_id')
+                .lean();
+            if (linkedUser) {
+                throw new common_1.ConflictException('This voter ID is already linked to another citizen account.');
+            }
+            user.voterId = voterId;
+            const voterRecord = await this.voterModel.findOne({ tenantId: tenant._id, epicNumber: voterId }).lean();
+            user.voterRecordId = voterRecord?._id || undefined;
+            if (voterRecord) {
+                user.name = voterRecord.name || user.name;
+                customFields.fatherOrHusbandName = voterRecord.fatherOrHusbandName || '';
+                customFields.voterAge = voterRecord.age ?? null;
+                customFields.voterGender = voterRecord.gender || '';
+                customFields.voterAddress = voterRecord.address || '';
+                customFields.voterConstituency = voterRecord.constituency || '';
+                customFields.voterBoothNumber = voterRecord.boothNumber || '';
+                customFields.voterPartNumber = voterRecord.partNumber || '';
+                customFields.voterSerialNumber = voterRecord.serialNumber || '';
+                customFields.voterMobile = voterRecord.mobile || '';
+            }
         }
         user.customFields = customFields;
         user.isProfileComplete = true;
@@ -397,7 +449,9 @@ exports.RegistrationFormService = RegistrationFormService = __decorate([
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
     __param(3, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
+    __param(4, (0, mongoose_1.InjectModel)(voter_schema_1.Voter.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
