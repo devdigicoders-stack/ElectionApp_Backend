@@ -354,6 +354,9 @@ export class RegistrationFormService {
     if (!submittedVoterId) {
       throw new BadRequestException('Voter ID / EPIC is required to complete citizen registration.');
     }
+    if (!/^[A-Z]{3}[0-9]{7}$/.test(submittedVoterId)) {
+      throw new BadRequestException('Voter ID / EPIC must contain 3 letters followed by 7 digits (for example, ABC1234567).');
+    }
     user.voterId = submittedVoterId;
 
     for (const field of fields) {

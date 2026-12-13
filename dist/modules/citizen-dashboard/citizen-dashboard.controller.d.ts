@@ -11,6 +11,7 @@ export declare class CitizenDashboardController {
             userId: import("mongoose").Types.ObjectId;
             name: string;
             mobile: string;
+            voterId: string | null;
             profilePhoto: string | null;
             category: string;
             tags: string[];
@@ -182,6 +183,7 @@ export declare class CitizenDashboardController {
         profile: {
             _id: import("mongoose").Types.ObjectId;
             mobile: string;
+            voterId: string | null;
             name: string | undefined;
             email: string | null;
             dob: Date | null;
@@ -296,6 +298,7 @@ export declare class DashboardCitizenAliasController {
             userId: import("mongoose").Types.ObjectId;
             name: string;
             mobile: string;
+            voterId: string | null;
             profilePhoto: string | null;
             category: string;
             tags: string[];

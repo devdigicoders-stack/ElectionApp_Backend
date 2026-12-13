@@ -6,6 +6,7 @@ export declare class UpdateCitizenProfileDto {
     areaId?: string;
     profilePhoto?: string;
     address?: string;
+    voterId?: string;
     customFields?: Record<string, any>;
 }
 export declare class QueryFeedDto {

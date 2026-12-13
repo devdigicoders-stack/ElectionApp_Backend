@@ -52,6 +52,11 @@ __decorate([
 ], UpdateCitizenProfileDto.prototype, "address", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateCitizenProfileDto.prototype, "voterId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Object)
 ], UpdateCitizenProfileDto.prototype, "customFields", void 0);
 class QueryFeedDto {

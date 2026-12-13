@@ -38,6 +38,10 @@ export class UpdateCitizenProfileDto {
   address?: string;
 
   @IsOptional()
+  @IsString()
+  voterId?: string;
+
+  @IsOptional()
   customFields?: Record<string, any>;
 }
 

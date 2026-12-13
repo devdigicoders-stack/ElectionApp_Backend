@@ -569,6 +569,7 @@ let CitizenDashboardService = class CitizenDashboardService {
                 userId: user._id,
                 name: user.name || 'Citizen',
                 mobile: user.mobile,
+                voterId: user.voterId || null,
                 profilePhoto: user.profilePhoto || null,
                 category: user.category || 'citizen',
                 tags: user.tags || [],
@@ -646,6 +647,7 @@ let CitizenDashboardService = class CitizenDashboardService {
             profile: {
                 _id: user._id,
                 mobile: user.mobile,
+                voterId: user.voterId || null,
                 name: user.name,
                 email: user.email || null,
                 dob: user.dob || null,
@@ -699,6 +701,26 @@ let CitizenDashboardService = class CitizenDashboardService {
             user.profilePhoto = dto.profilePhoto;
         if (dto.address !== undefined)
             user.address = dto.address;
+        if (dto.voterId !== undefined) {
+            const voterId = dto.voterId.trim().toUpperCase();
+            if (!/^[A-Z]{3}[0-9]{7}$/.test(voterId)) {
+                throw new common_1.BadRequestException('Voter ID / EPIC must contain 3 letters followed by 7 digits (for example, ABC1234567).');
+            }
+            const duplicate = await this.userModel.findOne({
+                tenantId: tenant._id,
+                voterId,
+                _id: { $ne: user._id },
+            }).select('_id').lean();
+            if (duplicate) {
+                throw new common_1.ConflictException('This voter ID is already linked to another citizen account.');
+            }
+            user.voterId = voterId;
+            const voterRecord = await this.userModel.db.collection('voters').findOne({
+                tenantId: tenant._id,
+                epicNumber: voterId,
+            }, { projection: { _id: 1 } });
+            user.voterRecordId = voterRecord?._id;
+        }
         if (dto.areaId !== undefined) {
             if (dto.areaId && mongoose_2.Types.ObjectId.isValid(dto.areaId)) {
                 const areaExists = await this.areaModel.findOne({
