@@ -26,6 +26,7 @@ const volunteer_schema_1 = require("../volunteers/volunteer.schema");
 const admin_user_schema_1 = require("../admin-users/admin-user.schema");
 const audit_logs_service_1 = require("../audit-logs/audit-logs.service");
 const firebase_service_1 = require("../notifications/firebase.service");
+const notifications_service_1 = require("../notifications/notifications.service");
 const types_1 = require("../../shared/types");
 const uuid_1 = require("uuid");
 const toObjectId = (id) => {
@@ -126,7 +127,7 @@ function getPollComputedState(poll, now = new Date(), isAdmin = false, hasVoted 
     };
 }
 let PollsService = PollsService_1 = class PollsService {
-    constructor(pollModel, voteModel, userModel, areaModel, membershipModel, volunteerModel, adminUserModel, auditLogsService, firebaseService) {
+    constructor(pollModel, voteModel, userModel, areaModel, membershipModel, volunteerModel, adminUserModel, auditLogsService, firebaseService, notificationsService) {
         this.pollModel = pollModel;
         this.voteModel = voteModel;
         this.userModel = userModel;
@@ -136,6 +137,7 @@ let PollsService = PollsService_1 = class PollsService {
         this.adminUserModel = adminUserModel;
         this.auditLogsService = auditLogsService;
         this.firebaseService = firebaseService;
+        this.notificationsService = notificationsService;
         this.logger = new common_1.Logger(PollsService_1.name);
     }
     async pushToAdmins(tenantId, payload) {
@@ -1086,6 +1088,7 @@ exports.PollsService = PollsService = PollsService_1 = __decorate([
     __param(6, (0, mongoose_1.InjectModel)(admin_user_schema_1.AdminUser.name)),
     __param(7, (0, common_1.Optional)()),
     __param(8, (0, common_1.Optional)()),
+    __param(9, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
@@ -1094,6 +1097,7 @@ exports.PollsService = PollsService = PollsService_1 = __decorate([
         mongoose_2.Model,
         mongoose_2.Model,
         audit_logs_service_1.AuditLogsService,
-        firebase_service_1.FirebaseService])
+        firebase_service_1.FirebaseService,
+        notifications_service_1.NotificationsService])
 ], PollsService);
 //# sourceMappingURL=polls.service.js.map

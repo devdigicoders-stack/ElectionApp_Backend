@@ -17,6 +17,7 @@ import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   PollTargetAudience,
   PollResultVisibility,
@@ -143,6 +144,7 @@ export class PollsService {
     @InjectModel(AdminUser.name) private adminUserModel: Model<AdminUserDocument>,
     @Optional() private auditLogsService?: AuditLogsService,
     @Optional() private firebaseService?: FirebaseService,
+    @Optional() private notificationsService?: NotificationsService,
   ) {}
 
   // ── FCM PUSH HELPERS ─────────────────────────────────────────────────────

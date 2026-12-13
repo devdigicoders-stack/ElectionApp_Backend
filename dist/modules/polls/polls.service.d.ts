@@ -8,6 +8,7 @@ import { AdminUserDocument } from '../admin-users/admin-user.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { FirebaseService } from '../notifications/firebase.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PollTargetAudience, PollResultVisibility, PollStatus } from '../../shared/types';
 import { CreatePollDto, UpdatePollDto, QueryPollsDto, VotePollDto } from './polls.dto';
 import { Response } from 'express';
@@ -33,8 +34,9 @@ export declare class PollsService {
     private adminUserModel;
     private auditLogsService?;
     private firebaseService?;
+    private notificationsService?;
     private readonly logger;
-    constructor(pollModel: Model<PollDocument>, voteModel: Model<PollVoteDocument>, userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, adminUserModel: Model<AdminUserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined);
+    constructor(pollModel: Model<PollDocument>, voteModel: Model<PollVoteDocument>, userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, adminUserModel: Model<AdminUserDocument>, auditLogsService?: AuditLogsService | undefined, firebaseService?: FirebaseService | undefined, notificationsService?: NotificationsService | undefined);
     private pushToAdmins;
     private pushToVoters;
     seedDefaultPollsIfEmpty(tenant: TenantDocument): Promise<void>;
