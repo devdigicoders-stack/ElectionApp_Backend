@@ -359,6 +359,15 @@ export class RegistrationFormService {
     }
     user.voterId = submittedVoterId;
 
+    // Keep the selected locality labels visible in the citizen record even if a
+    // tenant has customized its registration form and omitted these fields.
+    for (const key of ['block', 'panchayat', 'village']) {
+      const value = inputPayload[key];
+      if (typeof value === 'string' && value.trim()) {
+        customFields[key] = value.trim();
+      }
+    }
+
     for (const field of fields) {
       // Mobile is already verified or supplied
       if (field.key === 'mobile') continue;
@@ -534,6 +543,7 @@ export class RegistrationFormService {
       _id: user._id,
       name: user.name,
       mobile: user.mobile,
+      voterId: user.voterId || null,
       email: user.email || null,
       gender: user.gender || null,
       dob: user.dob || null,

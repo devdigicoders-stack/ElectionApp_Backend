@@ -120,6 +120,7 @@ export declare class RegistrationFormService {
             _id: Types.ObjectId;
             name: string | undefined;
             mobile: string;
+            voterId: string | null;
             email: string | null;
             gender: string | null;
             dob: Date | null;
@@ -134,6 +135,7 @@ export declare class RegistrationFormService {
             _id: Types.ObjectId;
             name: string | undefined;
             mobile: string;
+            voterId: string | null;
             email: string | null;
             gender: string | null;
             dob: Date | null;

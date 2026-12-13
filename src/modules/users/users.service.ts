@@ -126,10 +126,17 @@ export class UsersService {
   private async buildCitizenFilterQuery(tenant: TenantDocument, q: CitizenQueryDto): Promise<any> {
     const query: any = { tenantId: tenant._id };
 
-    // 1. Text Search across name, mobile, email
+    // 1. Text Search across citizen identity fields, including voter ID
     if (q.search) {
       const regex = new RegExp(q.search.trim(), 'i');
-      query.$or = [{ name: regex }, { mobile: regex }, { email: regex }];
+      query.$or = [
+        { name: regex },
+        { mobile: regex },
+        { email: regex },
+        { voterId: regex },
+        { 'customFields.voter_id': regex },
+        { 'customFields.voterId': regex },
+      ];
     } else {
       if (q.name) query.name = new RegExp(q.name.trim(), 'i');
       if (q.mobile) query.mobile = new RegExp(q.mobile.trim(), 'i');

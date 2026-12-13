@@ -96,7 +96,14 @@ let UsersService = class UsersService {
         const query = { tenantId: tenant._id };
         if (q.search) {
             const regex = new RegExp(q.search.trim(), 'i');
-            query.$or = [{ name: regex }, { mobile: regex }, { email: regex }];
+            query.$or = [
+                { name: regex },
+                { mobile: regex },
+                { email: regex },
+                { voterId: regex },
+                { 'customFields.voter_id': regex },
+                { 'customFields.voterId': regex },
+            ];
         }
         else {
             if (q.name)

@@ -272,6 +272,12 @@ let RegistrationFormService = class RegistrationFormService {
             throw new common_1.BadRequestException('Voter ID / EPIC must contain 3 letters followed by 7 digits (for example, ABC1234567).');
         }
         user.voterId = submittedVoterId;
+        for (const key of ['block', 'panchayat', 'village']) {
+            const value = inputPayload[key];
+            if (typeof value === 'string' && value.trim()) {
+                customFields[key] = value.trim();
+            }
+        }
         for (const field of fields) {
             if (field.key === 'mobile')
                 continue;
@@ -432,6 +438,7 @@ let RegistrationFormService = class RegistrationFormService {
             _id: user._id,
             name: user.name,
             mobile: user.mobile,
+            voterId: user.voterId || null,
             email: user.email || null,
             gender: user.gender || null,
             dob: user.dob || null,

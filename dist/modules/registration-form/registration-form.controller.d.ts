@@ -111,6 +111,7 @@ export declare class RegistrationFormController {
             _id: import("mongoose").Types.ObjectId;
             name: string | undefined;
             mobile: string;
+            voterId: string | null;
             email: string | null;
             gender: string | null;
             dob: Date | null;
@@ -125,6 +126,7 @@ export declare class RegistrationFormController {
             _id: import("mongoose").Types.ObjectId;
             name: string | undefined;
             mobile: string;
+            voterId: string | null;
             email: string | null;
             gender: string | null;
             dob: Date | null;
