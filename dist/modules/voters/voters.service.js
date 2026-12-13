@@ -17,9 +17,11 @@ const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const voter_schema_1 = require("./voter.schema");
+const user_schema_1 = require("../users/user.schema");
 let VotersService = class VotersService {
-    constructor(voterModel) {
+    constructor(voterModel, userModel) {
         this.voterModel = voterModel;
+        this.userModel = userModel;
     }
     toObjectId(id) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
@@ -116,6 +118,43 @@ let VotersService = class VotersService {
             constituencies,
         };
     }
+    async listRegisteredCitizens(tenantId, query) {
+        const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
+        const filter = {
+            tenantId: tId,
+            voterId: { $type: 'string', $ne: '' },
+        };
+        if (query.search?.trim()) {
+            const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            filter.$or = [
+                { voterId: regex },
+                { name: regex },
+                { mobile: regex },
+                { 'customFields.voter_id': regex },
+                { 'customFields.voterId': regex },
+            ];
+        }
+        const page = Math.max(1, Number(query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
+        const [items, total] = await Promise.all([
+            this.userModel
+                .find(filter)
+                .populate('areaId', 'name type code')
+                .sort({ updatedAt: -1, name: 1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            this.userModel.countDocuments(filter),
+        ]);
+        return {
+            items,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit) || 1,
+        };
+    }
     async lookupByEpic(tenantId, epicNumber) {
         const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
         const epic = epicNumber.trim().toUpperCase();
@@ -170,6 +209,8 @@ exports.VotersService = VotersService;
 exports.VotersService = VotersService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(voter_schema_1.Voter.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model])
 ], VotersService);
 //# sourceMappingURL=voters.service.js.map

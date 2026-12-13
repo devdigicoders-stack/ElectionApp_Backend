@@ -41,6 +41,17 @@ export declare class AdminVotersController {
         totalPages: number;
         constituencies: string[];
     }>;
+    listRegisteredCitizens(req: TenantRequest, search?: string, page?: number, limit?: number): Promise<{
+        items: (import("../users/user.schema").User & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: import("mongoose").Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    }>;
     lookupByEpic(req: TenantRequest, epicNumber: string): Promise<import("./voter.schema").Voter & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {

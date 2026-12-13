@@ -2,11 +2,15 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Voter, VoterDocument } from './voter.schema';
+import { User, UserDocument } from '../users/user.schema';
 import { BulkUploadVotersDto, LogVoterWorkDto } from './voters.dto';
 
 @Injectable()
 export class VotersService {
-  constructor(@InjectModel(Voter.name) private voterModel: Model<VoterDocument>) {}
+  constructor(
+    @InjectModel(Voter.name) private voterModel: Model<VoterDocument>,
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
+  ) {}
 
   private toObjectId(id: string): Types.ObjectId {
     if (!Types.ObjectId.isValid(id)) {
@@ -121,6 +125,47 @@ export class VotersService {
       limit,
       totalPages: Math.ceil(total / limit) || 1,
       constituencies,
+    };
+  }
+
+  async listRegisteredCitizens(
+    tenantId: string | Types.ObjectId,
+    query: { search?: string; page?: number; limit?: number },
+  ) {
+    const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
+    const filter: Record<string, any> = {
+      tenantId: tId,
+      voterId: { $type: 'string', $ne: '' },
+    };
+    if (query.search?.trim()) {
+      const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filter.$or = [
+        { voterId: regex },
+        { name: regex },
+        { mobile: regex },
+        { 'customFields.voter_id': regex },
+        { 'customFields.voterId': regex },
+      ];
+    }
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
+    const [items, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .populate('areaId', 'name type code')
+        .sort({ updatedAt: -1, name: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.userModel.countDocuments(filter),
+    ]);
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
     };
   }
 
