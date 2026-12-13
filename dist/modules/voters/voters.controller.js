@@ -87,9 +87,6 @@ let AdminVotersController = class AdminVotersController {
             limit,
         });
     }
-    listRegisteredCitizens(req, search, page, limit) {
-        return this.votersService.listRegisteredCitizens(req.tenant._id, { search, page, limit });
-    }
     lookupByEpic(req, epicNumber) {
         return this.votersService.lookupByEpic(req.tenant._id, epicNumber);
     }
@@ -111,16 +108,6 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, String, String, Number, Number]),
     __metadata("design:returntype", void 0)
 ], AdminVotersController.prototype, "listVoters", null);
-__decorate([
-    (0, common_1.Get)('registered-citizens'),
-    __param(0, (0, common_1.Req)()),
-    __param(1, (0, common_1.Query)('search')),
-    __param(2, (0, common_1.Query)('page')),
-    __param(3, (0, common_1.Query)('limit')),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String, Number, Number]),
-    __metadata("design:returntype", void 0)
-], AdminVotersController.prototype, "listRegisteredCitizens", null);
 __decorate([
     (0, common_1.Get)('epic/:epicNumber'),
     __param(0, (0, common_1.Req)()),

@@ -1,6 +1,6 @@
 import { Model, Types } from 'mongoose';
 import { Voter, VoterDocument } from './voter.schema';
-import { User, UserDocument } from '../users/user.schema';
+import { UserDocument } from '../users/user.schema';
 import { BulkUploadVotersDto, LogVoterWorkDto } from './voters.dto';
 export declare class VotersService {
     private voterModel;
@@ -20,31 +20,12 @@ export declare class VotersService {
         page?: number;
         limit?: number;
     }): Promise<{
-        items: (Voter & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        items: any[];
+        total: any;
         page: number;
         limit: number;
         totalPages: number;
         constituencies: string[];
-    }>;
-    listRegisteredCitizens(tenantId: string | Types.ObjectId, query: {
-        search?: string;
-        page?: number;
-        limit?: number;
-    }): Promise<{
-        items: (User & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
-        page: number;
-        limit: number;
-        totalPages: number;
     }>;
     lookupByEpic(tenantId: string | Types.ObjectId, epicNumber: string): Promise<Voter & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;

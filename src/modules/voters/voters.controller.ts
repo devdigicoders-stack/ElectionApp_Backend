@@ -77,16 +77,6 @@ export class AdminVotersController {
     });
   }
 
-  @Get('registered-citizens')
-  listRegisteredCitizens(
-    @Req() req: TenantRequest,
-    @Query('search') search?: string,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.votersService.listRegisteredCitizens(req.tenant._id, { search, page, limit });
-  }
-
   @Get('epic/:epicNumber')
   lookupByEpic(@Req() req: TenantRequest, @Param('epicNumber') epicNumber: string) {
     return this.votersService.lookupByEpic(req.tenant._id, epicNumber);

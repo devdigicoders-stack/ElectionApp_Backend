@@ -99,16 +99,91 @@ let VotersService = class VotersService {
         const page = Math.max(1, Number(query.page) || 1);
         const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
         const skip = (page - 1) * limit;
-        const [items, total, constituencies] = await Promise.all([
-            this.voterModel
-                .find(filter)
-                .sort({ updatedAt: -1, name: 1 })
-                .skip(skip)
-                .limit(limit)
-                .lean(),
+        const citizenMatch = [
+            { $match: { tenantId: tId } },
+            {
+                $addFields: {
+                    voterId: { $toUpper: { $ifNull: ['$voterId', { $ifNull: ['$customFields.voter_id', '$customFields.voterId'] }] } },
+                },
+            },
+            { $match: { $expr: { $and: [{ $ne: ['$voterId', null] }, { $ne: ['$voterId', ''] }] } } },
+        ];
+        if (query.search?.trim()) {
+            const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escaped, 'i');
+            citizenMatch.push({
+                $match: {
+                    $or: [
+                        { voterId: regex },
+                        { name: regex },
+                        { mobile: regex },
+                        { 'customFields.voter_id': regex },
+                        { 'customFields.voterId': regex },
+                        { 'customFields.voterBoothNumber': regex },
+                        { 'customFields.voterConstituency': regex },
+                    ],
+                },
+            });
+        }
+        if (query.constituency?.trim()) {
+            citizenMatch.push({ $match: { 'customFields.voterConstituency': query.constituency.trim() } });
+        }
+        citizenMatch.push({
+            $lookup: {
+                from: this.voterModel.collection.name,
+                let: { tenantId: '$tenantId', epicNumber: '$voterId' },
+                pipeline: [{
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ['$tenantId', '$$tenantId'] },
+                                    { $eq: ['$epicNumber', '$$epicNumber'] },
+                                ],
+                            },
+                        },
+                    }, { $project: { _id: 1 } }],
+                as: 'uploadedRecord',
+            },
+        }, { $match: { 'uploadedRecord.0': { $exists: false } } });
+        const [uploadedTotal, newCitizenCount, constituencies] = await Promise.all([
             this.voterModel.countDocuments(filter),
+            this.userModel.aggregate([...citizenMatch, { $count: 'total' }]).then((rows) => rows[0]?.total || 0),
             this.voterModel.distinct('constituency', { tenantId: tId }),
         ]);
+        const total = uploadedTotal + newCitizenCount;
+        const uploadedSkip = Math.min(skip, uploadedTotal);
+        const uploadedLimit = skip < uploadedTotal ? Math.min(limit, uploadedTotal - skip) : 0;
+        const uploadedItems = uploadedLimit > 0
+            ? await this.voterModel.find(filter).sort({ updatedAt: -1, name: 1 }).skip(uploadedSkip).limit(uploadedLimit).lean()
+            : [];
+        const newCitizenLimit = limit - uploadedItems.length;
+        const newCitizenSkip = Math.max(0, skip - uploadedTotal);
+        const registeredItems = newCitizenLimit > 0
+            ? await this.userModel.aggregate([
+                ...citizenMatch,
+                { $sort: { updatedAt: -1, name: 1 } },
+                { $skip: newCitizenSkip },
+                { $limit: newCitizenLimit },
+                { $lookup: { from: 'areas', localField: 'areaId', foreignField: '_id', as: 'registeredArea' } },
+                {
+                    $addFields: {
+                        areaId: { $ifNull: [{ $arrayElemAt: ['$registeredArea', 0] }, '$areaId'] },
+                        epicNumber: '$voterId',
+                        constituency: { $ifNull: ['$customFields.voterConstituency', '—'] },
+                        boothNumber: { $ifNull: ['$customFields.voterBoothNumber', ''] },
+                        fatherOrHusbandName: { $ifNull: ['$customFields.fatherOrHusbandName', ''] },
+                        address: { $ifNull: ['$address', '$customFields.voterAddress'] },
+                        workHistory: { $ifNull: ['$workHistory', []] },
+                        isNewlyRegistered: true,
+                    },
+                },
+                { $project: { registeredArea: 0, uploadedRecord: 0 } },
+            ])
+            : [];
+        const items = [
+            ...uploadedItems.map((voter) => ({ ...voter, isNewlyRegistered: false })),
+            ...registeredItems,
+        ];
         return {
             items,
             total,
@@ -116,43 +191,6 @@ let VotersService = class VotersService {
             limit,
             totalPages: Math.ceil(total / limit) || 1,
             constituencies,
-        };
-    }
-    async listRegisteredCitizens(tenantId, query) {
-        const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
-        const filter = {
-            tenantId: tId,
-            voterId: { $type: 'string', $ne: '' },
-        };
-        if (query.search?.trim()) {
-            const escaped = query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const regex = new RegExp(escaped, 'i');
-            filter.$or = [
-                { voterId: regex },
-                { name: regex },
-                { mobile: regex },
-                { 'customFields.voter_id': regex },
-                { 'customFields.voterId': regex },
-            ];
-        }
-        const page = Math.max(1, Number(query.page) || 1);
-        const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
-        const [items, total] = await Promise.all([
-            this.userModel
-                .find(filter)
-                .populate('areaId', 'name type code')
-                .sort({ updatedAt: -1, name: 1 })
-                .skip((page - 1) * limit)
-                .limit(limit)
-                .lean(),
-            this.userModel.countDocuments(filter),
-        ]);
-        return {
-            items,
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit) || 1,
         };
     }
     async lookupByEpic(tenantId, epicNumber) {
