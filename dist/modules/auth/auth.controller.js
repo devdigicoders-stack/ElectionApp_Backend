@@ -27,6 +27,9 @@ let AuthController = class AuthController {
     verifyOtp(dto, req) {
         return this.authService.verifyOtp(dto, req.tenant);
     }
+    adminLoginByEmail(dto) {
+        return this.authService.adminLoginByEmail(dto);
+    }
     adminLogin(dto, req) {
         return this.authService.adminLogin(dto, req.tenant);
     }
@@ -52,6 +55,14 @@ __decorate([
     __metadata("design:paramtypes", [auth_dto_1.VerifyOtpDto, Object]),
     __metadata("design:returntype", void 0)
 ], AuthController.prototype, "verifyOtp", null);
+__decorate([
+    (0, common_1.Post)('admin/login-by-email'),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [auth_dto_1.AdminLoginDto]),
+    __metadata("design:returntype", void 0)
+], AuthController.prototype, "adminLoginByEmail", null);
 __decorate([
     (0, common_1.Post)('admin/login'),
     __param(0, (0, common_1.Body)()),

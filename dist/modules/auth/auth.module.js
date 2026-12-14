@@ -12,6 +12,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const jwt_1 = require("@nestjs/jwt");
 const config_1 = require("@nestjs/config");
 const auth_service_1 = require("./auth.service");
+const tenant_schema_1 = require("../tenants/tenant.schema");
 const auth_controller_1 = require("./auth.controller");
 const otp_schema_1 = require("./otp.schema");
 const user_schema_1 = require("../users/user.schema");
@@ -23,6 +24,7 @@ exports.AuthModule = AuthModule = __decorate([
     (0, common_1.Module)({
         imports: [
             mongoose_1.MongooseModule.forFeature([
+                { name: tenant_schema_1.Tenant.name, schema: tenant_schema_1.TenantSchema },
                 { name: otp_schema_1.Otp.name, schema: otp_schema_1.OtpSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
                 { name: admin_user_schema_1.AdminUser.name, schema: admin_user_schema_1.AdminUserSchema },

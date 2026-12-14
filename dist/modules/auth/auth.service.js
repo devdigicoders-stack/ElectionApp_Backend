@@ -55,12 +55,14 @@ const bcrypt = __importStar(require("bcryptjs"));
 const otp_schema_1 = require("./otp.schema");
 const user_schema_1 = require("../users/user.schema");
 const admin_user_schema_1 = require("../admin-users/admin-user.schema");
+const tenant_schema_1 = require("../tenants/tenant.schema");
 let AuthService = AuthService_1 = class AuthService {
-    constructor(otpModel, userModel, adminUserModel, jwtService) {
+    constructor(otpModel, userModel, adminUserModel, jwtService, tenantModel) {
         this.otpModel = otpModel;
         this.userModel = userModel;
         this.adminUserModel = adminUserModel;
         this.jwtService = jwtService;
+        this.tenantModel = tenantModel;
         this.logger = new common_1.Logger(AuthService_1.name);
     }
     getSmsConfig() {
@@ -172,6 +174,23 @@ let AuthService = AuthService_1 = class AuthService {
         });
         return { token, isNewUser, user };
     }
+    async adminLoginByEmail(dto) {
+        const email = dto.email.trim().toLowerCase();
+        if (!email.includes('@'))
+            throw new common_1.UnauthorizedException('Invalid credentials');
+        const matches = await this.adminUserModel.find({
+            email, isActive: true, isSuperAdmin: { $ne: true }, tenantId: { $ne: null },
+        }).select('+passwordHash').limit(2);
+        if (matches.length !== 1) {
+            throw new common_1.UnauthorizedException('Invalid credentials or tenant login link required');
+        }
+        const admin = matches[0];
+        const tenant = await this.tenantModel.findById(admin.tenantId);
+        if (!tenant || tenant.status === 'suspended') {
+            throw new common_1.UnauthorizedException('Invalid credentials');
+        }
+        return this.issueAdminSession(dto, admin, tenant);
+    }
     async adminLogin(dto, tenant) {
         const identifier = dto.email.trim();
         const email = identifier.toLowerCase();
@@ -190,6 +209,9 @@ let AuthService = AuthService_1 = class AuthService {
             .select('+passwordHash');
         if (!admin || !tenant)
             throw new common_1.UnauthorizedException('Invalid credentials');
+        return this.issueAdminSession(dto, admin, tenant);
+    }
+    async issueAdminSession(dto, admin, tenant) {
         const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
         if (!isValid)
             throw new common_1.UnauthorizedException('Invalid credentials');
@@ -258,9 +280,11 @@ exports.AuthService = AuthService = AuthService_1 = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(otp_schema_1.Otp.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(admin_user_schema_1.AdminUser.name)),
+    __param(4, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
-        jwt_1.JwtService])
+        jwt_1.JwtService,
+        mongoose_2.Model])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map
