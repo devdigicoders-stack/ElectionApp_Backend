@@ -5,6 +5,7 @@ import { PosterGeneratorController } from './poster-generator.controller';
 import { BackgroundRemovalService } from './background-removal.service';
 import { PosterTemplate, PosterTemplateSchema } from './poster-template.schema';
 import { GeneratedPoster, GeneratedPosterSchema } from './generated-poster.schema';
+import { PosterWorkspaceItem, PosterWorkspaceItemSchema } from './poster-workspace.schema';
 import { TenantFeature, TenantFeatureSchema } from '../features/tenant-feature.schema';
 import { User, UserSchema } from '../users/user.schema';
 
@@ -13,6 +14,7 @@ import { User, UserSchema } from '../users/user.schema';
     MongooseModule.forFeature([
       { name: PosterTemplate.name, schema: PosterTemplateSchema },
       { name: GeneratedPoster.name, schema: GeneratedPosterSchema },
+      { name: PosterWorkspaceItem.name, schema: PosterWorkspaceItemSchema },
       { name: TenantFeature.name, schema: TenantFeatureSchema },
       { name: User.name, schema: UserSchema },
     ]),

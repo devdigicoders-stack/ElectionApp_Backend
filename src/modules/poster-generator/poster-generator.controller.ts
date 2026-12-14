@@ -13,13 +13,17 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname, join } from 'path';
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, unlinkSync } from 'fs';
 import { PosterGeneratorService } from './poster-generator.service';
+import { PosterWorkspaceItem, PosterWorkspaceItemDocument } from './poster-workspace.schema';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
@@ -37,7 +41,100 @@ import {
 @UseGuards(FeatureGuard)
 @RequireFeature(FeatureKey.POSTER_GENERATOR)
 export class PosterGeneratorController {
-  constructor(private posterService: PosterGeneratorService) {}
+  constructor(
+    private posterService: PosterGeneratorService,
+    @InjectModel(PosterWorkspaceItem.name)
+    private workspaceModel: Model<PosterWorkspaceItemDocument>,
+  ) {}
+
+  @Get('workspace')
+  @UseGuards(JwtAuthGuard)
+  getWorkspace(@Req() req: TenantRequest & { user: any }) {
+    return this.workspaceModel
+      .find({ tenantId: req.tenant._id, userId: req.user.sub })
+      .sort({ createdAt: -1 })
+      .lean();
+  }
+
+  @Post('workspace/assets')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(
+    FileInterceptor('asset', {
+      storage: diskStorage({
+        destination: (req: any, _file, cb) => {
+          const tenantSlug = req.tenant?.slug || 'general';
+          const userId = String(req.user?.sub || 'user').replace(/[^A-Za-z0-9_-]/g, '_');
+          const dir = join(process.cwd(), 'uploads', tenantSlug, 'poster-workspace', userId);
+          if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+          cb(null, dir);
+        },
+        filename: (_req, file, cb) => {
+          cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${extname(file.originalname).toLowerCase()}`);
+        },
+      }),
+      limits: { fileSize: 15 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype));
+      },
+    }),
+  )
+  async uploadWorkspaceAsset(
+    @Req() req: TenantRequest & { user: any },
+    @Body() body: { kind?: string; name?: string },
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('Please upload a PNG, JPG, or WebP image.');
+    const kind = body.kind || 'photo';
+    if (!['photo', 'template', 'preview'].includes(kind)) {
+      throw new BadRequestException('Unsupported poster asset type.');
+    }
+    const relativePath = file.path
+      .replace(process.cwd(), '')
+      .replace(/\\/g, '/');
+    return this.workspaceModel.create({
+      tenantId: req.tenant._id,
+      userId: new Types.ObjectId(req.user.sub),
+      kind,
+      name: body.name?.trim() || file.originalname,
+      fileUrl: relativePath.startsWith('/') ? relativePath : `/${relativePath}`,
+    });
+  }
+
+  @Post('workspace/designs')
+  @UseGuards(JwtAuthGuard)
+  async saveWorkspaceDesign(
+    @Req() req: TenantRequest & { user: any },
+    @Body() body: { name?: string; previewUrl?: string; designData?: Record<string, any> },
+  ) {
+    if (!body.designData || typeof body.designData !== 'object') {
+      throw new BadRequestException('Poster design data is required.');
+    }
+    return this.workspaceModel.create({
+      tenantId: req.tenant._id,
+      userId: new Types.ObjectId(req.user.sub),
+      kind: 'design',
+      name: body.name?.trim() || 'Saved poster',
+      previewUrl: body.previewUrl || '',
+      designData: body.designData,
+    });
+  }
+
+  @Delete('workspace/:id')
+  @UseGuards(JwtAuthGuard)
+  async deleteWorkspaceItem(@Req() req: TenantRequest & { user: any }, @Param('id') id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid poster library item.');
+    const item = await this.workspaceModel.findOneAndDelete({
+      _id: id,
+      tenantId: req.tenant._id,
+      userId: req.user.sub,
+    });
+    if (!item) throw new NotFoundException('Poster library item not found.');
+    if (item.fileUrl) {
+      const filePath = join(process.cwd(), item.fileUrl.replace(/^\//, ''));
+      if (existsSync(filePath)) unlinkSync(filePath);
+    }
+    return { message: 'Poster library item deleted.' };
+  }
 
   // ══════════════════════════════════════════════════════════════
   // ADMIN TEMPLATE MANAGEMENT (SRS Sec 28)
