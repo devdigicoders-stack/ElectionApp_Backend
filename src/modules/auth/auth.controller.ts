@@ -19,6 +19,12 @@ export class AuthController {
     return this.authService.verifyOtp(dto, req.tenant);
   }
 
+  @Post('admin/login-by-email')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  adminLoginByEmail(@Body() dto: AdminLoginDto) {
+    return this.authService.adminLoginByEmail(dto);
+  }
+
   @Post('admin/login')
   adminLogin(@Body() dto: AdminLoginDto, @Req() req: TenantRequest) {
     return this.authService.adminLogin(dto, req.tenant);

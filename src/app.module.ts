@@ -122,6 +122,7 @@ export class AppModule {
       .exclude(
         { path: 'super-admin/(.*)', method: RequestMethod.ALL },
         { path: 'auth/super-admin/(.*)', method: RequestMethod.ALL },
+        { path: 'auth/admin/login-by-email', method: RequestMethod.POST },
         { path: 'plans', method: RequestMethod.GET },
         { path: 'plans/(.*)', method: RequestMethod.GET },
         { path: 'uploads/(.*)', method: RequestMethod.ALL },

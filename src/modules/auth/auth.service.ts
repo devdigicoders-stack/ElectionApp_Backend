@@ -6,7 +6,7 @@ import * as bcrypt from 'bcryptjs';
 import { Otp, OtpDocument } from './otp.schema';
 import { User, UserDocument } from '../users/user.schema';
 import { AdminUser, AdminUserDocument } from '../admin-users/admin-user.schema';
-import { TenantDocument } from '../tenants/tenant.schema';
+import { Tenant, TenantDocument } from '../tenants/tenant.schema';
 import { SendOtpDto, VerifyOtpDto, AdminLoginDto } from './auth.dto';
 
 @Injectable()
@@ -18,6 +18,7 @@ export class AuthService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(AdminUser.name) private adminUserModel: Model<AdminUserDocument>,
     private jwtService: JwtService,
+    @InjectModel(Tenant.name) private tenantModel: Model<TenantDocument>,
   ) {}
 
   private getSmsConfig() {
@@ -156,6 +157,23 @@ export class AuthService {
     return { token, isNewUser, user };
   }
 
+  async adminLoginByEmail(dto: AdminLoginDto) {
+    const email = dto.email.trim().toLowerCase();
+    if (!email.includes('@')) throw new UnauthorizedException('Invalid credentials');
+    const matches = await this.adminUserModel.find({
+      email, isActive: true, isSuperAdmin: { $ne: true }, tenantId: { $ne: null },
+    }).select('+passwordHash').limit(2);
+    if (matches.length !== 1) {
+      throw new UnauthorizedException('Invalid credentials or tenant login link required');
+    }
+    const admin = matches[0];
+    const tenant = await this.tenantModel.findById(admin.tenantId);
+    if (!tenant || tenant.status === 'suspended') {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    return this.issueAdminSession(dto, admin, tenant);
+  }
+
   async adminLogin(dto: AdminLoginDto, tenant: TenantDocument) {
     // The admin panel accepts either an email address or a mobile number.
     // Keep the lookup tenant-scoped so a login on one tenant cannot silently
@@ -177,7 +195,10 @@ export class AuthService {
       .select('+passwordHash');
 
     if (!admin || !tenant) throw new UnauthorizedException('Invalid credentials');
+    return this.issueAdminSession(dto, admin, tenant);
+  }
 
+  private async issueAdminSession(dto: AdminLoginDto, admin: AdminUserDocument, tenant: TenantDocument) {
     const isValid = await bcrypt.compare(dto.password, admin.passwordHash);
     if (!isValid) throw new UnauthorizedException('Invalid credentials');
 
