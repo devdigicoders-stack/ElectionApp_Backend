@@ -110,7 +110,7 @@ export class NotificationsService {
       try {
         const [usersWithTokens, adminsWithTokens, devicesWithTokens] = await Promise.all([
           userIds.length > 0 ? this.userModel.find({ _id: { $in: userIds } }).select('fcmTokens') : [],
-          this.adminUserModel.find({ tenantId: tenant._id }).select('fcmTokens'),
+          notification.target === NotificationTarget.SPECIFIC ? [] : this.adminUserModel.find({ tenantId: tenant._id }).select('fcmTokens'),
           notification.target === NotificationTarget.ALL
             ? this.pushDeviceModel.find({ tenantId: tenant._id, isActive: true }).select('token')
             : [],

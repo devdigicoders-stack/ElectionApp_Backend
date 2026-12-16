@@ -43,6 +43,9 @@ export class Voter {
   @Prop({ default: '', trim: true })
   fatherOrHusbandName: string;
 
+  @Prop({ type: Date })
+  dob?: Date;
+
   @Prop({ type: Number, default: null })
   age?: number | null;
 

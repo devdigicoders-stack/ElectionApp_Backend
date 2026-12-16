@@ -23,6 +23,10 @@ export class VotersService {
     const tId = this.toObjectId(tenantId);
     const constituency = dto.constituency.trim();
 
+    if (dto.voters?.some(item => item.dob && new Date(item.dob).getTime() > Date.now())) {
+      throw new BadRequestException('DOB cannot be in the future');
+    }
+
     if (dto.replaceConstituency) {
       await this.voterModel.deleteMany({ tenantId: tId, constituency });
     }
@@ -42,6 +46,7 @@ export class VotersService {
               epicNumber: epic,
               name: item.name.trim(),
               fatherOrHusbandName: item.fatherOrHusbandName?.trim() || '',
+              ...(item.dob ? { dob: new Date(item.dob) } : {}),
               age: item.age ?? null,
               gender: item.gender?.trim() || '',
               boothNumber: item.boothNumber?.trim() || '',
@@ -79,6 +84,7 @@ export class VotersService {
       boothNumber?: string;
       page?: number;
       limit?: number;
+      admin?: boolean;
     },
   ) {
     const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
@@ -168,6 +174,21 @@ export class VotersService {
     const uploadedItems = uploadedLimit > 0
       ? await this.voterModel.find(filter).sort({ updatedAt: -1, name: 1 }).skip(uploadedSkip).limit(uploadedLimit).lean()
       : [];
+    if (query.admin && uploadedItems.length) {
+      const profiles = await this.userModel.aggregate([
+        ...citizenMatch.slice(0, 2),
+        { $match: { voterId: { $in: uploadedItems.map(v => v.epicNumber) } } },
+        { $project: { voterId: 1, dob: 1, mobile: 1, address: 1 } },
+      ]);
+      const byEpic = new Map(profiles.map(p => [p.voterId, p]));
+      for (const voter of uploadedItems) {
+        const profile = byEpic.get(voter.epicNumber);
+        if (!profile) continue;
+        voter.dob = profile.dob || voter.dob;
+        voter.mobile ||= profile.mobile;
+        voter.address ||= profile.address;
+      }
+    }
     const newCitizenLimit = limit - uploadedItems.length;
     const newCitizenSkip = Math.max(0, skip - uploadedTotal);
     const registeredItems = newCitizenLimit > 0
@@ -197,6 +218,12 @@ export class VotersService {
       ...registeredItems,
     ];
 
+    if (!query.admin) {
+      for (const item of items) {
+        delete item.dob;
+        delete item.customFields;
+      }
+    }
     return {
       items,
       total,
@@ -210,7 +237,7 @@ export class VotersService {
   async lookupByEpic(tenantId: string | Types.ObjectId, epicNumber: string) {
     const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
     const epic = epicNumber.trim().toUpperCase();
-    const voter = await this.voterModel.findOne({ tenantId: tId, epicNumber: epic }).lean();
+    const voter = await this.voterModel.findOne({ tenantId: tId, epicNumber: epic }).select('-dob').lean();
     if (!voter) {
       throw new NotFoundException(`No voter found with EPIC number "${epic}"`);
     }

@@ -36,7 +36,7 @@ export class SuperAdminVotersController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    return this.votersService.listForTenant(tenantId, {
+    return this.votersService.listForTenant(tenantId, { admin: true,
       search,
       constituency,
       boothNumber,
@@ -68,7 +68,7 @@ export class AdminVotersController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    return this.votersService.listForTenant(req.tenant._id, {
+    return this.votersService.listForTenant(req.tenant._id, { admin: true,
       search,
       constituency,
       boothNumber,

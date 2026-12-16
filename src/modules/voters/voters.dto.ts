@@ -1,5 +1,5 @@
 import {
-  IsString,
+  IsString, IsDateString, Matches,
   IsOptional,
   IsArray,
   ValidateNested,
@@ -21,6 +21,11 @@ export class VoterUploadItemDto {
   @IsString()
   @IsOptional()
   fatherOrHusbandName?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  dob?: string;
 
   @IsNumber()
   @IsOptional()
