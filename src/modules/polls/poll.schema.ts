@@ -103,6 +103,9 @@ export class PollVote {
   @Prop({ type: [String], default: [] })
   optionIds: string[];
 
+  @Prop({ type: String, trim: true })
+  boothNumber?: string;
+
   @Prop({ type: Types.ObjectId, ref: 'Area', default: null })
   areaId?: Types.ObjectId;
 

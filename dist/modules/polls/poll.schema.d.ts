@@ -228,6 +228,7 @@ export declare class PollVote {
     userId: Types.ObjectId;
     optionId?: string;
     optionIds: string[];
+    boothNumber?: string;
     areaId?: Types.ObjectId;
     gender?: string;
     age?: number;
@@ -280,6 +281,15 @@ export declare const PollVoteSchema: import("mongoose").Schema<PollVote, import(
         id: string;
     }>> | undefined;
     optionIds?: import("mongoose").SchemaDefinitionProperty<string[], PollVote, Document<unknown, {}, PollVote, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<PollVote & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    boothNumber?: import("mongoose").SchemaDefinitionProperty<string | undefined, PollVote, Document<unknown, {}, PollVote, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<PollVote & {
         _id: Types.ObjectId;

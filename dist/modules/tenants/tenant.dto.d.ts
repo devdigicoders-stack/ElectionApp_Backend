@@ -51,6 +51,9 @@ export declare class UpdateWebsiteCmsDto {
     aboutLeader?: Record<string, any>;
 }
 export declare class UpdateBrandingDto {
+    partyLogoUrl?: string;
+    liveUrl?: string;
+    liveUntil?: string;
     platformName?: string;
     title?: string;
     logoUrl?: string;

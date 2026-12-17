@@ -7,6 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GlobalNewsModule = void 0;
+const areas_module_1 = require("../areas/areas.module");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const global_news_schema_1 = require("./global-news.schema");
@@ -17,15 +18,16 @@ let GlobalNewsModule = class GlobalNewsModule {
 };
 exports.GlobalNewsModule = GlobalNewsModule;
 exports.GlobalNewsModule = GlobalNewsModule = __decorate([
+    (0, common_1.Global)(),
     (0, common_1.Module)({
         imports: [
-            notifications_module_1.NotificationsModule,
+            areas_module_1.AreasModule, notifications_module_1.NotificationsModule,
             mongoose_1.MongooseModule.forFeature([
                 { name: global_news_schema_1.GlobalNews.name, schema: global_news_schema_1.GlobalNewsSchema },
                 { name: global_news_schema_1.RssSource.name, schema: global_news_schema_1.RssSourceSchema },
             ]),
         ],
-        controllers: [global_news_controller_1.GlobalNewsController],
+        controllers: [global_news_controller_1.GlobalNewsController, global_news_controller_1.AdminLocalNewsController],
         providers: [global_news_service_1.GlobalNewsService],
         exports: [global_news_service_1.GlobalNewsService],
     })

@@ -38,6 +38,17 @@ export class Work {
 
   @Prop({ default: true })
   isPublished: boolean;
+
+  @Prop({ default: false })
+  pdfEnabled: boolean;
+
+  @Prop({ type: Types.ObjectId, ref: 'Complaint', select: false })
+  complaintId?: Types.ObjectId;
+
+  // Calendar dates in India, stored without a time-zone conversion on read.
+  @Prop() complaintDate?: string;
+  @Prop() startDate?: string;
+  @Prop() endDate?: string;
 }
 
 export const WorkSchema = SchemaFactory.createForClass(Work);

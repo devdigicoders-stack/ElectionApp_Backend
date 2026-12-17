@@ -39,11 +39,7 @@ export declare class PublicConfigController {
         }> & {
             __v: number;
         })[];
-        news: (import("../news/news.schema").News & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        news: any[];
         events: (import("../events/event.schema").Event & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
             _id: import("mongoose").Types.ObjectId;
         }> & {

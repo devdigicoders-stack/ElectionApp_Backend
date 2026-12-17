@@ -1,3 +1,4 @@
+import { GlobalNewsService } from '../global-news/global-news.service';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -19,6 +20,7 @@ import { sanitizeSocialIntegration } from '../social-media/social-token.crypto';
 @Injectable()
 export class PublicConfigService {
   constructor(
+    private readonly localNews: GlobalNewsService,
     @InjectModel(TenantFeature.name) private featureModel: Model<TenantFeatureDocument>,
     @InjectModel(AreaLevel.name) private areaLevelModel: Model<AreaLevelDocument>,
     @InjectModel(Banner.name) private bannerModel: Model<BannerDocument>,
@@ -55,7 +57,7 @@ export class PublicConfigService {
       this.bannerModel.find({ ...scope, isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
       this.galleryModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
       this.workModel.find({ ...scope, isPublished: true }).sort({ createdAt: -1 }).limit(30).select('-__v').lean(),
-      this.newsModel.find({ ...scope, status: NewsStatus.PUBLISHED }).sort({ publishDate: -1, createdAt: -1 }).limit(24).select('-__v').lean(),
+      this.localNews.preview(tenant, 24),
       this.eventModel.find({ ...scope, isPublished: true, isActive: { $ne: false } }).sort({ startDate: -1 }).limit(24).select('-__v').lean(),
       this.manifestoModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).limit(30).select('-__v').lean(),
     ]);

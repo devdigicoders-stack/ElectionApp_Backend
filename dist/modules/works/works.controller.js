@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorksController = void 0;
 const common_1 = require("@nestjs/common");
+const common_2 = require("@nestjs/common");
 const works_service_1 = require("./works.service");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const feature_guard_1 = require("../../common/guards/feature.guard");
@@ -23,7 +24,14 @@ let WorksController = class WorksController {
     constructor(worksService) {
         this.worksService = worksService;
     }
+    requireStaff(req) {
+        const user = req.user;
+        if (!user?.role || user.role === 'citizen' || user.tenantId !== String(req.tenant._id)) {
+            throw new common_2.ForbiddenException('Tenant staff access required');
+        }
+    }
     create(req, body) {
+        this.requireStaff(req);
         return this.worksService.create(req.tenant, body);
     }
     findAll(req, status, areaId, category, page, limit) {
@@ -32,10 +40,15 @@ let WorksController = class WorksController {
     getStats(req, category) {
         return this.worksService.getStatsByStatus(req.tenant, category);
     }
+    linkedComplaint(req, id) {
+        this.requireStaff(req);
+        return this.worksService.linkedComplaint(req.tenant, id);
+    }
     findOne(req, id) {
         return this.worksService.findOne(req.tenant, id);
     }
     update(req, id, body) {
+        this.requireStaff(req);
         return this.worksService.update(req.tenant, id, body);
     }
     remove(req, id) {
@@ -73,6 +86,15 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], WorksController.prototype, "getStats", null);
+__decorate([
+    (0, common_1.Get)(':id/complaint'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], WorksController.prototype, "linkedComplaint", null);
 __decorate([
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Req)()),

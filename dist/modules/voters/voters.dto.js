@@ -31,6 +31,12 @@ __decorate([
     __metadata("design:type", String)
 ], VoterUploadItemDto.prototype, "fatherOrHusbandName", void 0);
 __decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Matches)(/^\d{4}-\d{2}-\d{2}$/),
+    (0, class_validator_1.IsDateString)({ strict: true }),
+    __metadata("design:type", String)
+], VoterUploadItemDto.prototype, "dob", void 0);
+__decorate([
     (0, class_validator_1.IsNumber)(),
     (0, class_validator_1.IsOptional)(),
     (0, class_transformer_1.Type)(() => Number),

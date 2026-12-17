@@ -379,6 +379,10 @@ let RegistrationFormService = class RegistrationFormService {
                 customFields.voterSerialNumber = voterRecord.serialNumber || '';
                 customFields.voterMobile = voterRecord.mobile || '';
             }
+            else {
+                for (const key of ['voterBoothNumber', 'voterPartNumber', 'voterSerialNumber', 'voterConstituency', 'voterMobile', 'voterAddress', 'voterAge', 'voterGender'])
+                    delete customFields[key];
+            }
         }
         user.customFields = customFields;
         user.isProfileComplete = true;

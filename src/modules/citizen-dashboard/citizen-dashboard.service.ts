@@ -1,3 +1,4 @@
+import { GlobalNewsService } from '../global-news/global-news.service';
 import {
   Injectable,
   NotFoundException,
@@ -46,6 +47,7 @@ import { UpdateCitizenProfileDto, QueryFeedDto } from './citizen-dashboard.dto';
 @Injectable()
 export class CitizenDashboardService {
   constructor(
+    private readonly localNews: GlobalNewsService,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Area.name) private areaModel: Model<AreaDocument>,
     @InjectModel(AreaLevel.name) private areaLevelModel: Model<AreaLevelDocument>,
@@ -163,7 +165,7 @@ export class CitizenDashboardService {
 
     const worksFilter: any = { tenantId: tenant._id, isPublished: true };
     const eventsFilter: any = { tenantId: tenant._id, isPublished: true };
-    const newsFilter: any = { tenantId: tenant._id, status: NewsStatus.PUBLISHED };
+    
     const pollsFilter: any = { tenantId: tenant._id, isActive: true };
     const coordinatorFilter: any = { tenantId: tenant._id, status: 'active' };
     const complaintsFilter: any = {
@@ -174,7 +176,7 @@ export class CitizenDashboardService {
     if (relevantAreaIds.length > 0) {
       worksFilter.areaId = { $in: relevantAreaIds };
       eventsFilter.$or = [{ areaId: { $in: relevantAreaIds } }, { areaId: null }];
-      newsFilter.$or = [{ areaId: { $in: relevantAreaIds } }, { areaId: null }];
+      
       pollsFilter.$or = [{ targetAreaId: { $in: relevantAreaIds } }, { targetAreaId: null }];
       coordinatorFilter.assignedAreaId = { $in: relevantAreaIds };
       complaintsFilter.areaId = { $in: relevantAreaIds };
@@ -194,12 +196,7 @@ export class CitizenDashboardService {
           .sort({ startDate: 1 })
           .limit(6)
           .lean(),
-        this.newsModel
-          .find(newsFilter)
-          .populate('areaId', 'name code')
-          .sort({ publishDate: -1 })
-          .limit(6)
-          .lean(),
+        this.localNews.preview(tenant, 6),
         this.pollModel
           .find(pollsFilter)
           .sort({ createdAt: -1 })
@@ -355,22 +352,7 @@ export class CitizenDashboardService {
     const hierarchy = await this.resolveUserAreaHierarchy(tenant, user.areaId);
     const { page = 1, limit = 10 } = query;
 
-    const filter: any = { tenantId: tenant._id, status: NewsStatus.PUBLISHED };
-    if (hierarchy.relevantAreaIds.length > 0) {
-      filter.$or = [{ areaId: { $in: hierarchy.relevantAreaIds } }, { areaId: null }];
-    }
-
-    const [news, total] = await Promise.all([
-      this.newsModel
-        .find(filter)
-        .populate('areaId', 'name code')
-        .sort({ publishDate: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.newsModel.countDocuments(filter),
-    ]);
-
+    const { items: news, total } = await this.localNews.findAll(tenant, {page, limit});
     return {
       area: hierarchy.primaryArea,
       total,
@@ -595,18 +577,7 @@ export class CitizenDashboardService {
         .lean(),
 
       // Top 3 latest published news
-      this.newsModel
-        .find({
-          tenantId: tenant._id,
-          status: NewsStatus.PUBLISHED,
-          ...(relevantAreaIds.length > 0
-            ? { $or: [{ areaId: { $in: relevantAreaIds } }, { areaId: null }] }
-            : {}),
-        })
-        .sort({ publishDate: -1 })
-        .limit(3)
-        .select('title slug shortDescription coverImageUrl category publishDate')
-        .lean(),
+      this.localNews.preview(tenant, 3),
 
       // Unread notifications count
       this.notificationModel.countDocuments({

@@ -19,6 +19,7 @@ export declare class VotersService {
         boothNumber?: string;
         page?: number;
         limit?: number;
+        admin?: boolean;
     }): Promise<{
         items: any[];
         total: any;
@@ -27,6 +28,7 @@ export declare class VotersService {
         totalPages: number;
         constituencies: string[];
     }>;
+    suggest(tenantId: string | Types.ObjectId, value: string): Promise<string[]>;
     lookupByEpic(tenantId: string | Types.ObjectId, epicNumber: string): Promise<Voter & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {

@@ -190,8 +190,13 @@ export declare class NotificationsService {
     registerDeviceToken(tenant: TenantDocument, token: string, platform?: string, firebaseProjectId?: string): Promise<{
         success: boolean;
         message: string;
+        refreshToken?: undefined;
+    } | {
+        success: boolean;
+        refreshToken: boolean;
+        message: string;
     }>;
-    sendGlobalNewsPush(article: {
+    sendLocalNewsPush(tenantId: Types.ObjectId, newsAreaId: Types.ObjectId | null, article: {
         id: string;
         title: string;
         description?: string;

@@ -6,6 +6,7 @@ export declare class PushDevice {
     platform: string;
     firebaseProjectId: string;
     isActive: boolean;
+    needsRefresh?: boolean;
     lastSeenAt: Date;
 }
 export declare const PushDeviceSchema: import("mongoose").Schema<PushDevice, import("mongoose").Model<PushDevice, any, any, any, any, any, PushDevice>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, PushDevice, Document<unknown, {}, PushDevice, {
@@ -54,6 +55,15 @@ export declare const PushDeviceSchema: import("mongoose").Schema<PushDevice, imp
         id: string;
     }>> | undefined;
     isActive?: import("mongoose").SchemaDefinitionProperty<boolean, PushDevice, Document<unknown, {}, PushDevice, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<PushDevice & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    needsRefresh?: import("mongoose").SchemaDefinitionProperty<boolean | undefined, PushDevice, Document<unknown, {}, PushDevice, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<PushDevice & {
         _id: Types.ObjectId;

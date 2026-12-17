@@ -80,7 +80,7 @@ exports.AppModule = AppModule = __decorate([
             ]),
             throttler_1.ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
             serve_static_1.ServeStaticModule.forRoot({
-                rootPath: (0, path_1.join)(process.cwd(), 'uploads'),
+                rootPath: (0, path_1.join)(__dirname, '..', 'uploads'),
                 serveRoot: '/uploads',
             }),
             guards_module_1.GuardsModule,

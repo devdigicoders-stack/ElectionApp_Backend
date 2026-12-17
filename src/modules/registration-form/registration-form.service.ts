@@ -474,6 +474,9 @@ export class RegistrationFormService {
         customFields.voterPartNumber = voterRecord.partNumber || '';
         customFields.voterSerialNumber = voterRecord.serialNumber || '';
         customFields.voterMobile = voterRecord.mobile || '';
+      } else {
+        // The user appears as a new voter in listForTenant until an electoral record is uploaded.
+        for (const key of ['voterBoothNumber', 'voterPartNumber', 'voterSerialNumber', 'voterConstituency', 'voterMobile', 'voterAddress', 'voterAge', 'voterGender']) delete customFields[key];
       }
     }
     user.customFields = customFields;

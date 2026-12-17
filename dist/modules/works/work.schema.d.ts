@@ -16,6 +16,11 @@ export declare class Work {
     };
     status: WorkStatus;
     isPublished: boolean;
+    pdfEnabled: boolean;
+    complaintId?: Types.ObjectId;
+    complaintDate?: string;
+    startDate?: string;
+    endDate?: string;
 }
 export declare const WorkSchema: import("mongoose").Schema<Work, import("mongoose").Model<Work, any, any, any, any, any, Work>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Work, Document<unknown, {}, Work, {
     id: string;
@@ -120,6 +125,51 @@ export declare const WorkSchema: import("mongoose").Schema<Work, import("mongoos
         id: string;
     }>> | undefined;
     isPublished?: import("mongoose").SchemaDefinitionProperty<boolean, Work, Document<unknown, {}, Work, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    pdfEnabled?: import("mongoose").SchemaDefinitionProperty<boolean, Work, Document<unknown, {}, Work, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    complaintId?: import("mongoose").SchemaDefinitionProperty<Types.ObjectId | undefined, Work, Document<unknown, {}, Work, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    complaintDate?: import("mongoose").SchemaDefinitionProperty<string | undefined, Work, Document<unknown, {}, Work, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    startDate?: import("mongoose").SchemaDefinitionProperty<string | undefined, Work, Document<unknown, {}, Work, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    endDate?: import("mongoose").SchemaDefinitionProperty<string | undefined, Work, Document<unknown, {}, Work, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Work & {
         _id: Types.ObjectId;

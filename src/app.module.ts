@@ -65,7 +65,9 @@ import { SocialMediaModule } from './modules/social-media/social-media.module';
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
 
     ServeStaticModule.forRoot({
-      rootPath: join(process.cwd(), 'uploads'),
+      // Resolve from this backend module so uploads work whether the API is
+      // launched from backend/ or from the workspace root.
+      rootPath: join(__dirname, '..', 'uploads'),
       serveRoot: '/uploads',
     }),
 

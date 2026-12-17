@@ -612,6 +612,10 @@ export class NotificationsService {
       return { success: false, message: 'Invalid FCM token' };
     }
 
+    if (platform === 'android' && await this.pushDeviceModel.exists({token: cleanToken, needsRefresh: true})) {
+      return { success: false, refreshToken: true, message: 'Obtain a fresh FCM token' };
+    }
+
     // App startup registers the installation for its current tenant, even
     // before sign-in. Clear any prior tenant's account-level token entries.
     await Promise.all([
@@ -636,7 +640,7 @@ export class NotificationsService {
     return { success: true, message: 'Push device registered successfully' };
   }
 
-  async sendGlobalNewsPush(article: {
+  async sendLocalNewsPush(tenantId: Types.ObjectId, newsAreaId: Types.ObjectId | null, article: {
     id: string;
     title: string;
     description?: string;
@@ -645,7 +649,7 @@ export class NotificationsService {
     category: string;
   }) {
     const tenants = await this.tenantModel
-      .find({ status: { $in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } })
+      .find({ _id: tenantId, newsAreaId, status: { $in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } })
       .select('_id name branding')
       .lean();
     if (!tenants.length) {
@@ -749,12 +753,22 @@ export class NotificationsService {
         const tenantName = branding.platformName || branding.title || tenant.name || 'Campaign';
         const tokens = [...tokenSet];
         const result = await this.firebaseService.sendMulticastPush(tokens, {
+          onUnregistered: async (invalid) => {
+            const filter = { tenantId: tenant._id, fcmTokens: { $in: invalid } };
+            const remove = { $pull: { fcmTokens: { $in: invalid } } };
+            await Promise.all([
+              this.pushDeviceModel.updateMany({ tenantId: tenant._id, token: { $in: invalid } },
+                { $set: { isActive: false, needsRefresh: true } }),
+              this.userModel.updateMany(filter, remove),
+              this.adminUserModel.updateMany(filter, remove),
+            ]);
+          },
           title: `${tenantName} • Live News`.slice(0, 120),
           body: article.title.slice(0, 240),
           imageUrl: article.imageUrl || undefined,
           iconUrl,
           data: {
-            type: 'global_news',
+            type: 'global_news', tenantId: String(tenantId),
             articleId: article.id,
             articleUrl: article.articleUrl,
             category: article.category,

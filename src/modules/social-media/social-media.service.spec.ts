@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
+vi.mock('../notifications/notifications.service', () => ({ NotificationsService: class {} }));
 import { SocialMediaService } from './social-media.service';
 import { SocialMediaType, SocialPlatform } from './social-media-post.schema';
 import {
@@ -82,7 +83,24 @@ describe('SocialMediaService (Multi-Tenant)', () => {
       mockSyncStateModel,
       mockTenantModel,
       mockConfigService as ConfigService,
+      { sendQuickPush: vi.fn() } as any,
     );
+  });
+
+  it('shows only live Facebook videos and caches a live check per page', async () => {
+    const fetch = vi.spyOn(service as any, 'fetchGraphPage').mockResolvedValue({ data: [
+      { status: 'VOD', permalink_url: '/old' }, { status: 'LIVE', permalink_url: '/stream' },
+    ] });
+    expect(await service.getLiveBroadcast(sampleTenant)).toEqual({ url: 'https://www.facebook.com/stream' });
+    await service.getLiveBroadcast(sampleTenant);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides expired manual links without a connected page', async () => {
+    const tenant = { branding: { liveUrl: 'https://youtu.be/example', liveUntil: new Date(Date.now()+60000).toISOString() } } as any;
+    expect((await service.getLiveBroadcast(tenant)).url).toBe(tenant.branding.liveUrl);
+    tenant.branding.liveUntil = new Date(0).toISOString();
+    expect((await service.getLiveBroadcast(tenant)).url).toBe('');
   });
 
   afterEach(() => {
@@ -493,6 +511,7 @@ describe('SocialMediaService (Multi-Tenant)', () => {
       mockSyncStateModel,
       mockTenantModel,
       { get: vi.fn((k: string) => envWithGlobalSocial[k]) } as any,
+      { sendQuickPush: vi.fn() } as any,
     );
 
     await (isolatedService as any).bootstrapAndStartScheduler();

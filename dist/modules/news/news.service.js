@@ -55,7 +55,8 @@ let NewsService = NewsService_1 = class NewsService {
         const scheduledPublishDate = dto.scheduledPublishDate
             ? new Date(dto.scheduledPublishDate)
             : undefined;
-        const status = dto.status || types_1.NewsStatus.PUBLISHED;
+        const status = dto.status || types_1.NewsStatus.DRAFT;
+        this.checkReview(status, dto.leaderReviewed, dto);
         const created = await this.newsModel.create({
             tenantId: tenant._id,
             title: dto.title.trim(),
@@ -68,6 +69,7 @@ let NewsService = NewsService_1 = class NewsService {
             author,
             publishDate,
             status,
+            leaderReviewed: status === types_1.NewsStatus.PUBLISHED,
             scheduledPublishDate,
             areaId: dto.areaId ? new mongoose_2.Types.ObjectId(dto.areaId) : undefined,
             tags: dto.tags || [],
@@ -75,25 +77,14 @@ let NewsService = NewsService_1 = class NewsService {
             allowSharing: dto.allowSharing !== false,
             createdBy: user?.sub ? new mongoose_2.Types.ObjectId(user.sub) : undefined,
         });
-        if (status === types_1.NewsStatus.PUBLISHED) {
-            try {
-                const areaId = dto.areaId;
-                await this.notificationsService.sendQuickPush(tenant, {
-                    title: 'New Article: ' + created.title,
-                    body: created.shortDescription || 'New article published',
-                    data: {
-                        type: 'news',
-                        newsId: created._id.toString(),
-                        actionUrl: `/news/${created.slug}`,
-                        areaId: areaId,
-                    },
-                });
-            }
-            catch (err) {
-                this.logger.warn('FCM notification for new news failed', err);
-            }
-        }
         return created;
+    }
+    checkReview(status, reviewed, article) {
+        if (status !== types_1.NewsStatus.PUBLISHED)
+            return;
+        if (reviewed !== true || ![article.title, article.shortDescription, article.content].every(v => v?.replace(/<[^>]*>/g, '').trim())) {
+            throw new common_1.BadRequestException('Confirm this is verified, positive news about your leader before publishing');
+        }
     }
     async findAllPublished(tenant, query) {
         const page = Math.max(Number(query.page) || 1, 1);
@@ -102,7 +93,7 @@ let NewsService = NewsService_1 = class NewsService {
         const now = new Date();
         const filter = {
             tenantId: tenant._id,
-            status: types_1.NewsStatus.PUBLISHED,
+            status: types_1.NewsStatus.PUBLISHED, leaderReviewed: true,
             publishDate: { $lte: now },
         };
         if (query.category) {
@@ -203,6 +194,7 @@ let NewsService = NewsService_1 = class NewsService {
         };
         if (isPublic) {
             query.status = types_1.NewsStatus.PUBLISHED;
+            query.leaderReviewed = true;
             query.publishDate = { $lte: new Date() };
         }
         const news = await this.newsModel
@@ -220,7 +212,7 @@ let NewsService = NewsService_1 = class NewsService {
     }
     async getCategories(tenant) {
         const categories = await this.newsModel.aggregate([
-            { $match: { tenantId: tenant._id, status: types_1.NewsStatus.PUBLISHED } },
+            { $match: { tenantId: tenant._id, status: types_1.NewsStatus.PUBLISHED, leaderReviewed: true, publishDate: { $lte: new Date() } } },
             { $group: { _id: '$category', count: { $sum: 1 } } },
             { $sort: { count: -1 } },
         ]);
@@ -311,8 +303,11 @@ let NewsService = NewsService_1 = class NewsService {
             news.author = { ...news.author, ...dto.author };
         if (dto.publishDate !== undefined)
             news.publishDate = new Date(dto.publishDate);
+        const wasLive = news.status === types_1.NewsStatus.PUBLISHED && news.leaderReviewed;
         if (dto.status !== undefined)
             news.status = dto.status;
+        this.checkReview(news.status, dto.leaderReviewed, news);
+        news.leaderReviewed = news.status === types_1.NewsStatus.PUBLISHED;
         if (dto.scheduledPublishDate !== undefined) {
             news.scheduledPublishDate = dto.scheduledPublishDate ? new Date(dto.scheduledPublishDate) : undefined;
         }
@@ -336,6 +331,8 @@ let NewsService = NewsService_1 = class NewsService {
         });
         if (!news)
             throw new common_1.NotFoundException('News article not found');
+        this.checkReview(dto.status, dto.leaderReviewed, news);
+        news.leaderReviewed = dto.status === types_1.NewsStatus.PUBLISHED;
         const previousStatus = news.status;
         news.status = dto.status;
         if (dto.status === types_1.NewsStatus.PUBLISHED && !news.publishDate) {
@@ -345,24 +342,6 @@ let NewsService = NewsService_1 = class NewsService {
             news.scheduledPublishDate = new Date(dto.scheduledPublishDate);
         }
         await news.save();
-        if (dto.status === types_1.NewsStatus.PUBLISHED && previousStatus !== types_1.NewsStatus.PUBLISHED) {
-            try {
-                const areaId = news.areaId?.toString();
-                await this.notificationsService.sendQuickPush(tenant, {
-                    title: 'New Article: ' + news.title,
-                    body: news.shortDescription || 'New article published',
-                    data: {
-                        type: 'news',
-                        newsId: news._id.toString(),
-                        actionUrl: `/news/${news.slug}`,
-                        areaId: areaId,
-                    },
-                });
-            }
-            catch (err) {
-                this.logger.warn('FCM notification for published news failed', err);
-            }
-        }
         return news;
     }
     async remove(tenant, id) {

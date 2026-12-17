@@ -46,6 +46,9 @@ let ComplaintsController = class ComplaintsController {
     findPublic(req, query) {
         return this.complaintsService.findPublic(req.tenant, query);
     }
+    trackByLink(req, token) {
+        return this.complaintsService.trackByToken(req.tenant, token);
+    }
     getAnalytics(req) {
         return this.complaintsService.getAnalytics(req.tenant);
     }
@@ -151,6 +154,15 @@ __decorate([
     __metadata("design:paramtypes", [Object, complaints_dto_1.QueryPublicComplaintsDto]),
     __metadata("design:returntype", void 0)
 ], ComplaintsController.prototype, "findPublic", null);
+__decorate([
+    (0, common_1.Get)('track/:token'),
+    (0, common_1.SetMetadata)(jwt_auth_guard_1.IS_PUBLIC, true),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('token')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], ComplaintsController.prototype, "trackByLink", null);
 __decorate([
     (0, common_1.Get)('analytics'),
     __param(0, (0, common_1.Req)()),

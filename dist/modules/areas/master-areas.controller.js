@@ -14,6 +14,8 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MasterAreasController = void 0;
 const common_1 = require("@nestjs/common");
+const common_2 = require("@nestjs/common");
+const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const master_areas_service_1 = require("./master-areas.service");
 let MasterAreasController = class MasterAreasController {
     constructor(masterAreasService) {
@@ -59,7 +61,9 @@ let MasterAreasController = class MasterAreasController {
         const items = Array.isArray(body) ? body : body.items || [];
         return this.masterAreasService.createMasterAreaBulk(items);
     }
-    provisionTenant(tenantId, body) {
+    provisionTenant(req, tenantId, body) {
+        if (!req.user?.isSuperAdmin || req.user.isImpersonated)
+            throw new common_2.ForbiddenException();
         return this.masterAreasService.provisionTenantFromMaster(tenantId, body);
     }
     createMasterArea(body) {
@@ -176,10 +180,12 @@ __decorate([
 ], MasterAreasController.prototype, "createMasterAreaBulk", null);
 __decorate([
     (0, common_1.Post)('provision-tenant/:tenantId'),
-    __param(0, (0, common_1.Param)('tenantId')),
-    __param(1, (0, common_1.Body)()),
+    (0, common_2.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_2.Req)()),
+    __param(1, (0, common_1.Param)('tenantId')),
+    __param(2, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], MasterAreasController.prototype, "provisionTenant", null);
 __decorate([

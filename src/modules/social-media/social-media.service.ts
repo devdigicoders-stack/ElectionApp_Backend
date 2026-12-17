@@ -1105,6 +1105,37 @@ export class SocialMediaService implements OnModuleInit, OnModuleDestroy {
     return res?.deletedCount || 0;
   }
 
+  private liveCache = new Map<string, { expires: number; result: Promise<{ url: string }> }>();
+
+  async getLiveBroadcast(tenant: TenantDocument) {
+    const { liveUrl, liveUntil } = tenant.branding || {};
+    if (liveUrl && liveUntil && Date.parse(liveUntil) > Date.now() &&
+        /^https:\/\/(?:[a-z0-9-]+\.)*(?:facebook\.com|fb\.watch|instagram\.com|youtube\.com|youtu\.be)\//i.test(liveUrl)) {
+      return { url: liveUrl };
+    }
+    const config = sanitizeSocialIntegration(tenant.socialIntegration);
+    if (!config.enabled || !config.facebookPageId || !config.accessTokenConfigured) return { url: '' };
+    const key = String(tenant._id) + ':' + config.facebookPageId;
+    const cached = this.liveCache.get(key);
+    if (cached && cached.expires > Date.now()) return cached.result;
+    const result = this.facebookLive(tenant, config.graphVersion, config.facebookPageId)
+      .catch(() => ({ url: '' }));
+    this.liveCache.set(key, { expires: Date.now() + 45000, result });
+    return result;
+  }
+
+  private async facebookLive(tenant: TenantDocument, version: string, pageId: string) {
+    const token = decryptSocialToken(tenant.socialIntegration?.metaAccessTokenEncrypted, this.getCryptoSeed());
+    if (!token) return { url: '' };
+    const params = new URLSearchParams({ fields: 'id,status,permalink_url', broadcast_status: '["LIVE"]', limit: '5' });
+    const endpoint = 'https://graph.facebook.com/' + encodeURIComponent(version) + '/' + encodeURIComponent(pageId) + '/live_videos?' + params;
+    const feed = await this.fetchGraphPage(endpoint, token);
+    const live = feed.data?.find((row: any) => row.status === 'LIVE');
+    if (!live) return { url: '' };
+    const url = new URL(live.permalink_url || '/watch/?v=' + encodeURIComponent(live.id), 'https://www.facebook.com');
+    return { url: url.protocol === 'https:' && /(^|\.)facebook\.com$/.test(url.hostname) ? url.href : '' };
+  }
+
   async getPosts(tenant: TenantDocument, query: QuerySocialPostsDto) {
     const page = Math.max(1, Number(query.page || 1));
     const limit = Math.min(50, Math.max(1, Number(query.limit || 12)));

@@ -1,7 +1,9 @@
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 export type GlobalNewsDocument = GlobalNews & Document;
 export type RssSourceDocument = RssSource & Document;
 export declare class GlobalNews {
+    tenantId: Types.ObjectId;
+    scopeKey: string;
     title: string;
     description: string;
     imageUrl: string;
@@ -23,20 +25,41 @@ export declare class GlobalNews {
     isBreaking: boolean;
     isFeatured: boolean;
     isHidden: boolean;
+    pushPending?: boolean;
+    pushAttempts: number;
+    nextPushAt?: Date;
 }
 export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, import("mongoose").Model<GlobalNews, any, any, any, any, any, GlobalNews>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, GlobalNews, Document<unknown, {}, GlobalNews, {
     id: string;
 }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-    _id: import("mongoose").Types.ObjectId;
+    _id: Types.ObjectId;
 } & {
     __v: number;
 }, "id"> & import("mongoose").HydratedDocumentOverrides<{
     id: string;
 }>, {
+    tenantId?: import("mongoose").SchemaDefinitionProperty<Types.ObjectId, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    scopeKey?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
     title?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -45,7 +68,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     description?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -54,7 +77,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     imageUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -63,7 +86,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     videoUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -72,7 +95,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     mediaType?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -81,7 +104,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     articleUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -90,7 +113,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     sourceName?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -99,7 +122,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     sourceUrl?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -108,7 +131,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     category?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -117,7 +140,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     categories?: import("mongoose").SchemaDefinitionProperty<string[], GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -126,7 +149,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     country?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -135,7 +158,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     state?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -144,7 +167,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     district?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -153,7 +176,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     city?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -162,7 +185,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     language?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -171,7 +194,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     publishedAt?: import("mongoose").SchemaDefinitionProperty<Date, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -180,7 +203,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     fetchedAt?: import("mongoose").SchemaDefinitionProperty<Date, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -189,7 +212,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     guid?: import("mongoose").SchemaDefinitionProperty<string, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -198,7 +221,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     isBreaking?: import("mongoose").SchemaDefinitionProperty<boolean, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -207,7 +230,7 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     isFeatured?: import("mongoose").SchemaDefinitionProperty<boolean, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -216,7 +239,34 @@ export declare const GlobalNewsSchema: import("mongoose").Schema<GlobalNews, imp
     isHidden?: import("mongoose").SchemaDefinitionProperty<boolean, GlobalNews, Document<unknown, {}, GlobalNews, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    pushPending?: import("mongoose").SchemaDefinitionProperty<boolean | undefined, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    pushAttempts?: import("mongoose").SchemaDefinitionProperty<number, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    nextPushAt?: import("mongoose").SchemaDefinitionProperty<Date | undefined, GlobalNews, Document<unknown, {}, GlobalNews, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<GlobalNews & {
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -236,7 +286,7 @@ export declare class RssSource {
 export declare const RssSourceSchema: import("mongoose").Schema<RssSource, import("mongoose").Model<RssSource, any, any, any, any, any, RssSource>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, RssSource, Document<unknown, {}, RssSource, {
     id: string;
 }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-    _id: import("mongoose").Types.ObjectId;
+    _id: Types.ObjectId;
 } & {
     __v: number;
 }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -245,7 +295,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     name?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -254,7 +304,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     url?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -263,7 +313,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     category?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -272,7 +322,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     country?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -281,7 +331,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     language?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -290,7 +340,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     isEnabled?: import("mongoose").SchemaDefinitionProperty<boolean, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -299,7 +349,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     lastSyncedAt?: import("mongoose").SchemaDefinitionProperty<Date | undefined, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{
@@ -308,7 +358,7 @@ export declare const RssSourceSchema: import("mongoose").Schema<RssSource, impor
     lastError?: import("mongoose").SchemaDefinitionProperty<string, RssSource, Document<unknown, {}, RssSource, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<RssSource & {
-        _id: import("mongoose").Types.ObjectId;
+        _id: Types.ObjectId;
     } & {
         __v: number;
     }, "id"> & import("mongoose").HydratedDocumentOverrides<{

@@ -60,6 +60,26 @@ __decorate([
     (0, mongoose_1.Prop)({ default: true }),
     __metadata("design:type", Boolean)
 ], Work.prototype, "isPublished", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], Work.prototype, "pdfEnabled", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Complaint', select: false }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], Work.prototype, "complaintId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", String)
+], Work.prototype, "complaintDate", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", String)
+], Work.prototype, "startDate", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", String)
+], Work.prototype, "endDate", void 0);
 exports.Work = Work = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
 ], Work);

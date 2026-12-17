@@ -24,54 +24,8 @@ export declare class ComplaintsService {
     private generateNumber;
     private pushToAdmins;
     private pushToCitizen;
-    create(tenant: TenantDocument, userId: string, dto: CreateComplaintDto): Promise<(Complaint & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | {
-        internalRemarks: never[];
-        timeline: import("./complaint.schema").IComplaintTimelineEvent[];
-        tenantId: Types.ObjectId;
-        complaintNumber: string;
-        userId: Types.ObjectId;
-        areaId: Types.ObjectId;
-        category: string;
-        title: string;
-        description: string;
-        attachments: string[];
-        mediaUrls: string[];
-        videoUrl?: string;
-        status: ComplaintStatus;
-        priority: ComplaintPriority;
-        assignedTo?: Types.ObjectId;
-        assignedBy?: Types.ObjectId;
-        assignedAt?: Date;
-        publicRemarks: import("./complaint.schema").IComplaintRemark[];
-        resolutionDetails?: string;
-        resolutionProof: string[];
-        resolvedAt?: Date;
-        resolvedBy?: Types.ObjectId;
-        closedAt?: Date;
-        closedBy?: Types.ObjectId;
-        closingNote?: string;
-        rejectionReason?: string;
-        rejectedAt?: Date;
-        rejectedBy?: Types.ObjectId;
-        isPublic: boolean;
-        publishedAt?: Date;
-        publishedBy?: Types.ObjectId;
-        _id: Types.ObjectId;
-        $locals: Record<string, unknown>;
-        $op: "save" | "validate" | "remove" | null;
-        $where: Record<string, unknown>;
-        baseModelName?: string;
-        collection: import("mongoose").Collection;
-        db: import("mongoose").Connection;
-        errors?: import("mongoose").Error.ValidationError;
-        isNew: boolean;
-        schema: import("mongoose").Schema;
-        __v: number;
-    }>;
+    create(tenant: TenantDocument, userId: string, dto: CreateComplaintDto): Promise<any>;
+    trackByToken(tenant: TenantDocument, token: string): Promise<any>;
     createByVoter(tenant: TenantDocument, dto: CreateComplaintByVoterDto, adminUser: any): Promise<(Complaint & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {
@@ -106,6 +60,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -162,6 +117,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -231,6 +187,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -279,6 +236,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -327,6 +285,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -375,6 +334,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -423,6 +383,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -471,6 +432,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -519,6 +481,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;
@@ -567,6 +530,7 @@ export declare class ComplaintsService {
         rejectedAt?: Date;
         rejectedBy?: Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: Types.ObjectId;
         _id: Types.ObjectId;

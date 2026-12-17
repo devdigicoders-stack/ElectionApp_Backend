@@ -48,6 +48,9 @@ export declare class AuthService {
                 platformName?: string;
                 title?: string;
                 logoUrl?: string;
+                partyLogoUrl?: string;
+                liveUrl?: string;
+                liveUntil?: string;
                 logo?: string;
                 faviconUrl?: string;
                 pwaIconUrl?: string;
@@ -115,6 +118,9 @@ export declare class AuthService {
                 platformName?: string;
                 title?: string;
                 logoUrl?: string;
+                partyLogoUrl?: string;
+                liveUrl?: string;
+                liveUntil?: string;
                 logo?: string;
                 faviconUrl?: string;
                 pwaIconUrl?: string;

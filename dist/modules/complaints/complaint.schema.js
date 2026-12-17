@@ -159,6 +159,10 @@ __decorate([
     __metadata("design:type", Boolean)
 ], Complaint.prototype, "isPublic", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ select: false }),
+    __metadata("design:type", String)
+], Complaint.prototype, "trackingTokenHash", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: null }),
     __metadata("design:type", Date)
 ], Complaint.prototype, "publishedAt", void 0);
@@ -198,4 +202,5 @@ exports.ComplaintSchema.index({ tenantId: 1, userId: 1 });
 exports.ComplaintSchema.index({ tenantId: 1, assignedTo: 1 });
 exports.ComplaintSchema.index({ tenantId: 1, createdAt: -1 });
 exports.ComplaintSchema.index({ tenantId: 1, complaintNumber: 1 });
+exports.ComplaintSchema.index({ trackingTokenHash: 1 }, { sparse: true });
 //# sourceMappingURL=complaint.schema.js.map

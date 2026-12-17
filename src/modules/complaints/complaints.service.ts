@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { createHash, randomBytes } from 'crypto';
 import { Response } from 'express';
 import { Complaint, ComplaintDocument } from './complaint.schema';
 import { ComplaintCategory, ComplaintCategoryDocument } from './complaint-category.schema';
@@ -139,6 +140,7 @@ export class ComplaintsService {
     }
 
     const complaintNumber = await this.generateNumber(tenant._id);
+    const trackingToken = randomBytes(32).toString('base64url');
     const mediaUrls = dto.mediaUrls || dto.attachments || [];
     const attachments = dto.attachments || dto.mediaUrls || [];
 
@@ -184,6 +186,7 @@ export class ComplaintsService {
       userId: new Types.ObjectId(userId),
       areaId: new Types.ObjectId(dto.areaId),
       complaintNumber,
+      trackingTokenHash: createHash('sha256').update(trackingToken).digest('hex'),
       title: dto.title.trim(),
       description: dto.description.trim(),
       category: categoryTrimmed,
@@ -222,7 +225,22 @@ export class ComplaintsService {
       matchedStaff?._id,
     );
 
-    return saved;
+    return { ...(saved as any), trackingToken };
+  }
+
+  async trackByToken(tenant: TenantDocument, token: string) {
+    if (!token || token.length > 128) throw new NotFoundException('Tracking link is invalid or expired');
+    const trackingTokenHash = createHash('sha256').update(token).digest('hex');
+    const complaint = await this.complaintModel.findOne({ tenantId: tenant._id, trackingTokenHash })
+      .populate('areaId', 'name')
+      .select('complaintNumber title category status priority createdAt updatedAt areaId timeline publicRemarks resolutionDetails resolutionProof')
+      .lean();
+    if (!complaint) throw new NotFoundException('Tracking link is invalid or expired');
+    const { timeline = [], ...details } = complaint as any;
+    return {
+      ...details,
+      timeline: timeline.filter((event: any) => !event.isInternal),
+    };
   }
 
   /**

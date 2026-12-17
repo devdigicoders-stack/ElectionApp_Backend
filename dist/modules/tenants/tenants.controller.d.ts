@@ -305,6 +305,7 @@ export declare class TenantsController {
             totalLevels: number;
             totalStaff: number;
         };
+        newsAreaId?: import("mongoose").Types.ObjectId;
         slug: string;
         name: string;
         title?: string;
@@ -339,6 +340,9 @@ export declare class TenantsController {
             platformName?: string;
             title?: string;
             logoUrl?: string;
+            partyLogoUrl?: string;
+            liveUrl?: string;
+            liveUntil?: string;
             logo?: string;
             faviconUrl?: string;
             pwaIconUrl?: string;

@@ -52,3 +52,5 @@ tsconfig.build.tsbuildinfo
 *firebase-adminsdk*.json
 firebase-adminsdk*.json
 service-account*.json
+
+.local-build/

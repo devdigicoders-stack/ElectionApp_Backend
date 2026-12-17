@@ -60,6 +60,11 @@ __decorate([
 ], CreateNewsDto.prototype, "publishDate", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], CreateNewsDto.prototype, "leaderReviewed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsEnum)(types_1.NewsStatus),
     __metadata("design:type", String)
 ], CreateNewsDto.prototype, "status", void 0);
@@ -140,6 +145,11 @@ __decorate([
 ], UpdateNewsDto.prototype, "publishDate", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpdateNewsDto.prototype, "leaderReviewed", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsEnum)(types_1.NewsStatus),
     __metadata("design:type", String)
 ], UpdateNewsDto.prototype, "status", void 0);
@@ -172,6 +182,11 @@ __decorate([
 class UpdateNewsStatusDto {
 }
 exports.UpdateNewsStatusDto = UpdateNewsStatusDto;
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], UpdateNewsStatusDto.prototype, "leaderReviewed", void 0);
 __decorate([
     (0, class_validator_1.IsEnum)(types_1.NewsStatus),
     __metadata("design:type", String)

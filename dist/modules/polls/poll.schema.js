@@ -140,6 +140,10 @@ __decorate([
     __metadata("design:type", Array)
 ], PollVote.prototype, "optionIds", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: String, trim: true }),
+    __metadata("design:type", String)
+], PollVote.prototype, "boothNumber", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Area', default: null }),
     __metadata("design:type", mongoose_2.Types.ObjectId)
 ], PollVote.prototype, "areaId", void 0);

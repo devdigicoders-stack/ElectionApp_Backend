@@ -36,6 +36,10 @@ __decorate([
     __metadata("design:type", Boolean)
 ], PushDevice.prototype, "isActive", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], PushDevice.prototype, "needsRefresh", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: Date.now }),
     __metadata("design:type", Date)
 ], PushDevice.prototype, "lastSeenAt", void 0);

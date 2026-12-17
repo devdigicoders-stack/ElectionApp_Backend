@@ -73,6 +73,10 @@ __decorate([
     __metadata("design:type", String)
 ], News.prototype, "status", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], News.prototype, "leaderReviewed", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: null }),
     __metadata("design:type", Date)
 ], News.prototype, "scheduledPublishDate", void 0);

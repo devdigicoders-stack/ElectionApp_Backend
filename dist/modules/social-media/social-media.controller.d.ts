@@ -5,6 +5,9 @@ import { TenantRequest } from '../../common/middleware/tenant.middleware';
 export declare class SocialMediaController {
     private readonly socialMediaService;
     constructor(socialMediaService: SocialMediaService);
+    live(req: TenantRequest): Promise<{
+        url: string;
+    }>;
     getPosts(req: TenantRequest, query: QuerySocialPostsDto): Promise<{
         items: any[];
         total: number;

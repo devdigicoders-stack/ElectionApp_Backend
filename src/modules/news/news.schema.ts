@@ -55,6 +55,9 @@ export class News {
   })
   status: NewsStatus;
 
+  @Prop({ default: false })
+  leaderReviewed: boolean;
+
   @Prop({ default: null })
   scheduledPublishDate?: Date;
 

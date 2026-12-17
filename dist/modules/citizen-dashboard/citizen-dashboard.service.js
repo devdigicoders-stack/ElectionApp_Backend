@@ -13,6 +13,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CitizenDashboardService = void 0;
+const global_news_service_1 = require("../global-news/global-news.service");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
@@ -30,7 +31,8 @@ const banner_schema_1 = require("../banners/banner.schema");
 const notification_schema_1 = require("../notifications/notification.schema");
 const types_1 = require("../../shared/types");
 let CitizenDashboardService = class CitizenDashboardService {
-    constructor(userModel, areaModel, areaLevelModel, workModel, eventModel, eventRsvpModel, pollModel, pollVoteModel, newsModel, complaintModel, membershipModel, volunteerModel, bannerModel, notificationModel, notificationReadModel) {
+    constructor(localNews, userModel, areaModel, areaLevelModel, workModel, eventModel, eventRsvpModel, pollModel, pollVoteModel, newsModel, complaintModel, membershipModel, volunteerModel, bannerModel, notificationModel, notificationReadModel) {
+        this.localNews = localNews;
         this.userModel = userModel;
         this.areaModel = areaModel;
         this.areaLevelModel = areaLevelModel;
@@ -123,7 +125,6 @@ let CitizenDashboardService = class CitizenDashboardService {
         const relevantAreaIds = hierarchy.relevantAreaIds;
         const worksFilter = { tenantId: tenant._id, isPublished: true };
         const eventsFilter = { tenantId: tenant._id, isPublished: true };
-        const newsFilter = { tenantId: tenant._id, status: types_1.NewsStatus.PUBLISHED };
         const pollsFilter = { tenantId: tenant._id, isActive: true };
         const coordinatorFilter = { tenantId: tenant._id, status: 'active' };
         const complaintsFilter = {
@@ -133,7 +134,6 @@ let CitizenDashboardService = class CitizenDashboardService {
         if (relevantAreaIds.length > 0) {
             worksFilter.areaId = { $in: relevantAreaIds };
             eventsFilter.$or = [{ areaId: { $in: relevantAreaIds } }, { areaId: null }];
-            newsFilter.$or = [{ areaId: { $in: relevantAreaIds } }, { areaId: null }];
             pollsFilter.$or = [{ targetAreaId: { $in: relevantAreaIds } }, { targetAreaId: null }];
             coordinatorFilter.assignedAreaId = { $in: relevantAreaIds };
             complaintsFilter.areaId = { $in: relevantAreaIds };
@@ -151,12 +151,7 @@ let CitizenDashboardService = class CitizenDashboardService {
                 .sort({ startDate: 1 })
                 .limit(6)
                 .lean(),
-            this.newsModel
-                .find(newsFilter)
-                .populate('areaId', 'name code')
-                .sort({ publishDate: -1 })
-                .limit(6)
-                .lean(),
+            this.localNews.preview(tenant, 6),
             this.pollModel
                 .find(pollsFilter)
                 .sort({ createdAt: -1 })
@@ -284,20 +279,7 @@ let CitizenDashboardService = class CitizenDashboardService {
         const user = await this.getCitizenUser(tenant, userId);
         const hierarchy = await this.resolveUserAreaHierarchy(tenant, user.areaId);
         const { page = 1, limit = 10 } = query;
-        const filter = { tenantId: tenant._id, status: types_1.NewsStatus.PUBLISHED };
-        if (hierarchy.relevantAreaIds.length > 0) {
-            filter.$or = [{ areaId: { $in: hierarchy.relevantAreaIds } }, { areaId: null }];
-        }
-        const [news, total] = await Promise.all([
-            this.newsModel
-                .find(filter)
-                .populate('areaId', 'name code')
-                .sort({ publishDate: -1 })
-                .skip((page - 1) * limit)
-                .limit(limit)
-                .lean(),
-            this.newsModel.countDocuments(filter),
-        ]);
+        const { items: news, total } = await this.localNews.findAll(tenant, { page, limit });
         return {
             area: hierarchy.primaryArea,
             total,
@@ -463,18 +445,7 @@ let CitizenDashboardService = class CitizenDashboardService {
                 .sort({ sortOrder: 1 })
                 .limit(5)
                 .lean(),
-            this.newsModel
-                .find({
-                tenantId: tenant._id,
-                status: types_1.NewsStatus.PUBLISHED,
-                ...(relevantAreaIds.length > 0
-                    ? { $or: [{ areaId: { $in: relevantAreaIds } }, { areaId: null }] }
-                    : {}),
-            })
-                .sort({ publishDate: -1 })
-                .limit(3)
-                .select('title slug shortDescription coverImageUrl category publishDate')
-                .lean(),
+            this.localNews.preview(tenant, 3),
             this.notificationModel.countDocuments({
                 tenantId: tenant._id,
                 isSent: true,
@@ -757,22 +728,23 @@ let CitizenDashboardService = class CitizenDashboardService {
 exports.CitizenDashboardService = CitizenDashboardService;
 exports.CitizenDashboardService = CitizenDashboardService = __decorate([
     (0, common_1.Injectable)(),
-    __param(0, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __param(1, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
-    __param(2, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
-    __param(3, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
-    __param(4, (0, mongoose_1.InjectModel)(event_schema_1.Event.name)),
-    __param(5, (0, mongoose_1.InjectModel)(event_rsvp_schema_1.EventRsvp.name)),
-    __param(6, (0, mongoose_1.InjectModel)(poll_schema_1.Poll.name)),
-    __param(7, (0, mongoose_1.InjectModel)(poll_schema_1.PollVote.name)),
-    __param(8, (0, mongoose_1.InjectModel)(news_schema_1.News.name)),
-    __param(9, (0, mongoose_1.InjectModel)(complaint_schema_1.Complaint.name)),
-    __param(10, (0, mongoose_1.InjectModel)(membership_schema_1.Membership.name)),
-    __param(11, (0, mongoose_1.InjectModel)(volunteer_schema_1.Volunteer.name)),
-    __param(12, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
-    __param(13, (0, mongoose_1.InjectModel)(notification_schema_1.Notification.name)),
-    __param(14, (0, mongoose_1.InjectModel)(notification_schema_1.NotificationRead.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
+    __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
+    __param(2, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
+    __param(3, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
+    __param(4, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
+    __param(5, (0, mongoose_1.InjectModel)(event_schema_1.Event.name)),
+    __param(6, (0, mongoose_1.InjectModel)(event_rsvp_schema_1.EventRsvp.name)),
+    __param(7, (0, mongoose_1.InjectModel)(poll_schema_1.Poll.name)),
+    __param(8, (0, mongoose_1.InjectModel)(poll_schema_1.PollVote.name)),
+    __param(9, (0, mongoose_1.InjectModel)(news_schema_1.News.name)),
+    __param(10, (0, mongoose_1.InjectModel)(complaint_schema_1.Complaint.name)),
+    __param(11, (0, mongoose_1.InjectModel)(membership_schema_1.Membership.name)),
+    __param(12, (0, mongoose_1.InjectModel)(volunteer_schema_1.Volunteer.name)),
+    __param(13, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
+    __param(14, (0, mongoose_1.InjectModel)(notification_schema_1.Notification.name)),
+    __param(15, (0, mongoose_1.InjectModel)(notification_schema_1.NotificationRead.name)),
+    __metadata("design:paramtypes", [global_news_service_1.GlobalNewsService,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,

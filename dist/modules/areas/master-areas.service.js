@@ -505,10 +505,37 @@ let MasterAreasService = class MasterAreasService {
         const tenant = await this.tenantModel.findById(tenantId);
         if (!tenant)
             throw new common_1.NotFoundException('Tenant not found');
+        if (!mongoose_2.Types.ObjectId.isValid(options.stateId) || !mongoose_2.Types.ObjectId.isValid(options.scopeId)) {
+            throw new common_1.BadRequestException('Choose a valid master area');
+        }
         const stateObjId = new mongoose_2.Types.ObjectId(options.stateId);
         const scopeObjId = new mongoose_2.Types.ObjectId(options.scopeId);
+        const selected = await this.masterAreaModel.findOne({
+            _id: scopeObjId, isActive: true, levelType: options.scopeType,
+        });
+        if (!selected || (selected.levelType === 'state' ? !scopeObjId.equals(stateObjId) :
+            !stateObjId.equals(selected.stateId)))
+            throw new common_1.BadRequestException('Area does not match the selected state');
+        const electedLevel = tenant.electionType?.toLowerCase();
+        if (electedLevel && ['vidhan_sabha', 'lok_sabha', 'block'].includes(electedLevel)
+            && selected.levelType !== electedLevel) {
+            throw new common_1.BadRequestException('Choose the registered election area: ' + electedLevel);
+        }
+        await this.tenantModel.updateOne({ _id: tenant._id }, { $set: { newsAreaId: scopeObjId } });
+        if (!['state', 'district', 'lok_sabha', 'vidhan_sabha'].includes(selected.levelType)) {
+            const name = selected.levelType.replace(/_/g, ' ');
+            let level = await this.areaLevelModel.findOne({ tenantId: tenant._id, name: new RegExp('^' + name + '$', 'i') });
+            if (!level) {
+                const last = await this.areaLevelModel.findOne({ tenantId: tenant._id }).sort({ levelOrder: -1 });
+                level = await this.areaLevelModel.create({ tenantId: tenant._id, levelOrder: (last?.levelOrder || 0) + 1, name });
+            }
+            await this.areaModel.updateOne({ tenantId: tenant._id, levelId: level._id, name: selected.name }, { $set: { isActive: true, code: selected.code } }, { upsert: true });
+            return { success: true, scope: selected.name };
+        }
         const levelNames = ['District', 'Vidhan Sabha', 'Block', 'Gram Panchayat', 'Ward'];
         const createdLevels = [];
+        const lastLevel = await this.areaLevelModel.findOne({ tenantId: tenant._id }).sort({ levelOrder: -1 });
+        let lastOrder = lastLevel?.levelOrder || 0;
         for (let i = 0; i < levelNames.length; i++) {
             let lvl = await this.areaLevelModel.findOne({
                 tenantId: tenant._id,
@@ -517,7 +544,7 @@ let MasterAreasService = class MasterAreasService {
             if (!lvl) {
                 lvl = await this.areaLevelModel.create({
                     tenantId: tenant._id,
-                    levelOrder: i + 1,
+                    levelOrder: ++lastOrder,
                     name: levelNames[i],
                     isRequired: true,
                 });

@@ -1,3 +1,4 @@
+import { GlobalNewsService } from '../global-news/global-news.service';
 import { Model, Types } from 'mongoose';
 import { UserDocument } from '../users/user.schema';
 import { TenantDocument } from '../tenants/tenant.schema';
@@ -6,7 +7,7 @@ import { Work, WorkDocument } from '../works/work.schema';
 import { Event, EventDocument } from '../events/event.schema';
 import { EventRsvpDocument } from '../events/event-rsvp.schema';
 import { Poll, PollDocument, PollVoteDocument } from '../polls/poll.schema';
-import { News, NewsDocument } from '../news/news.schema';
+import { NewsDocument } from '../news/news.schema';
 import { Complaint, ComplaintDocument } from '../complaints/complaint.schema';
 import { Membership, MembershipDocument } from '../membership/membership.schema';
 import { Volunteer, VolunteerDocument } from '../volunteers/volunteer.schema';
@@ -15,6 +16,7 @@ import { NotificationDocument, NotificationReadDocument } from '../notifications
 import { VolunteerStatus } from '../../shared/types';
 import { UpdateCitizenProfileDto, QueryFeedDto } from './citizen-dashboard.dto';
 export declare class CitizenDashboardService {
+    private readonly localNews;
     private userModel;
     private areaModel;
     private areaLevelModel;
@@ -30,7 +32,7 @@ export declare class CitizenDashboardService {
     private bannerModel;
     private notificationModel;
     private notificationReadModel;
-    constructor(userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, areaLevelModel: Model<AreaLevelDocument>, workModel: Model<WorkDocument>, eventModel: Model<EventDocument>, eventRsvpModel: Model<EventRsvpDocument>, pollModel: Model<PollDocument>, pollVoteModel: Model<PollVoteDocument>, newsModel: Model<NewsDocument>, complaintModel: Model<ComplaintDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, bannerModel: Model<BannerDocument>, notificationModel: Model<NotificationDocument>, notificationReadModel: Model<NotificationReadDocument>);
+    constructor(localNews: GlobalNewsService, userModel: Model<UserDocument>, areaModel: Model<AreaDocument>, areaLevelModel: Model<AreaLevelDocument>, workModel: Model<WorkDocument>, eventModel: Model<EventDocument>, eventRsvpModel: Model<EventRsvpDocument>, pollModel: Model<PollDocument>, pollVoteModel: Model<PollVoteDocument>, newsModel: Model<NewsDocument>, complaintModel: Model<ComplaintDocument>, membershipModel: Model<MembershipDocument>, volunteerModel: Model<VolunteerDocument>, bannerModel: Model<BannerDocument>, notificationModel: Model<NotificationDocument>, notificationReadModel: Model<NotificationReadDocument>);
     private getCitizenUser;
     resolveUserAreaHierarchy(tenant: TenantDocument, areaId?: Types.ObjectId | null): Promise<{
         hasArea: boolean;
@@ -99,11 +101,7 @@ export declare class CitizenDashboardService {
         };
         localNews: {
             total: number;
-            items: (News & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-                _id: Types.ObjectId;
-            }> & {
-                __v: number;
-            })[];
+            items: any[];
         };
         localPolls: {
             total: number;
@@ -234,11 +232,7 @@ export declare class CitizenDashboardService {
         page: number;
         limit: number;
         totalPages: number;
-        news: (News & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        news: any[];
     }>;
     getMyAreaPolls(tenant: TenantDocument, userId: string): Promise<{
         area: {
@@ -502,11 +496,7 @@ export declare class CitizenDashboardService {
         }> & {
             __v: number;
         })[];
-        latestNews: (News & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        latestNews: any[];
         unreadNotificationsCount: number;
     }>;
     getCitizenProfile(tenant: TenantDocument, userId: string): Promise<{

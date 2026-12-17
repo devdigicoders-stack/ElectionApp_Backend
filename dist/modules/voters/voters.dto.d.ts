@@ -2,6 +2,7 @@ export declare class VoterUploadItemDto {
     epicNumber: string;
     name: string;
     fatherOrHusbandName?: string;
+    dob?: string;
     age?: number;
     gender?: string;
     boothNumber?: string;

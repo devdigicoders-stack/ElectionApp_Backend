@@ -4,6 +4,7 @@ import { WorkStatus } from '../../shared/types';
 export declare class WorksController {
     private worksService;
     constructor(worksService: WorksService);
+    private requireStaff;
     create(req: TenantRequest, body: any): Promise<import("mongoose").Document<unknown, {}, import("./work.schema").WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./work.schema").Work & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {
@@ -24,6 +25,11 @@ export declare class WorksController {
         limit: number;
     }>;
     getStats(req: TenantRequest, category?: string): Promise<any[]>;
+    linkedComplaint(req: TenantRequest, id: string): Promise<(import("../complaints/complaint.schema").Complaint & {
+        _id: import("mongoose").Types.ObjectId;
+    } & {
+        __v: number;
+    }) | null>;
     findOne(req: TenantRequest, id: string): Promise<import("mongoose").Document<unknown, {}, import("./work.schema").WorkDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./work.schema").Work & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: import("mongoose").Types.ObjectId;
     }> & {

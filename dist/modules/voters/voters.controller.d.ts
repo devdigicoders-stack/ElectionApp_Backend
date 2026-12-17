@@ -51,6 +51,7 @@ export declare class AdminVotersController {
 }
 export declare class CitizenVotersController {
     private readonly votersService;
+    suggestions(req: TenantRequest, prefix: string): Promise<string[]>;
     constructor(votersService: VotersService);
     listVoters(req: TenantRequest, search?: string, constituency?: string, boothNumber?: string, page?: number, limit?: number): Promise<{
         items: any[];

@@ -5,6 +5,7 @@ export declare class CreateInquiryDto {
     email?: string;
     role?: string;
     constituency?: string;
+    city?: string;
     state?: string;
     message?: string;
     source?: string;

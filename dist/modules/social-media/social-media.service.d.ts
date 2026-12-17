@@ -135,6 +135,11 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         rateLimitUntil?: undefined;
     }>;
     purgeTenantPosts(tenantId: Types.ObjectId | string, platforms?: SocialPlatform[]): Promise<number>;
+    private liveCache;
+    getLiveBroadcast(tenant: TenantDocument): Promise<{
+        url: string;
+    }>;
+    private facebookLive;
     getPosts(tenant: TenantDocument, query: QuerySocialPostsDto): Promise<{
         items: any[];
         total: number;

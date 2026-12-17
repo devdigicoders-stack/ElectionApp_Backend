@@ -17,6 +17,10 @@ let Tenant = class Tenant {
 };
 exports.Tenant = Tenant;
 __decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'MasterArea' }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], Tenant.prototype, "newsAreaId", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ required: true, unique: true, lowercase: true, trim: true }),
     __metadata("design:type", String)
 ], Tenant.prototype, "slug", void 0);

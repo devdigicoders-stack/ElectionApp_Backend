@@ -21,6 +21,11 @@ import { TenantRequest } from '../../common/middleware/tenant.middleware';
 export class SocialMediaController {
   constructor(private readonly socialMediaService: SocialMediaService) {}
 
+  @Get('live')
+  live(@Req() req: TenantRequest) {
+    return this.socialMediaService.getLiveBroadcast(req.tenant);
+  }
+
   @Get('posts')
   getPosts(@Req() req: TenantRequest, @Query() query: QuerySocialPostsDto) {
     return this.socialMediaService.getPosts(req.tenant, query);

@@ -58,9 +58,11 @@ describe('NotificationsService FCM registration', () => {
   it('stores the device token for the authenticated citizen account', async () => {
     const userId = new Types.ObjectId('507f1f77bcf86cd799439011');
     const userModel = {
+      updateMany: vi.fn().mockResolvedValue({}),
       findByIdAndUpdate: vi.fn().mockResolvedValue({ _id: userId }),
     };
     const adminUserModel = {
+      updateMany: vi.fn().mockResolvedValue({}),
       findByIdAndUpdate: vi.fn().mockResolvedValue(null),
     };
     const service = createService(userModel, adminUserModel);
@@ -74,6 +76,7 @@ describe('NotificationsService FCM registration', () => {
     expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
       userId,
       { $addToSet: { fcmTokens: 'fcm-device-token-123456789' } },
+      { new: true },
     );
   });
 
@@ -115,6 +118,38 @@ describe('NotificationsService FCM registration', () => {
       '507f1f77bcf86cd799439011',
       'fcm-device-token-123456789',
     );
+  });
+
+  it('requires Android to replace an unregistered token instead of reactivating it',async()=>{
+    const service = Object.create(NotificationsService.prototype);
+    service.pushDeviceModel = {exists:vi.fn().mockResolvedValue(true)};
+    const result = await service.registerDeviceToken({_id:new Types.ObjectId()},'t'.repeat(120),'android');
+    expect(result).toMatchObject({success:false,refreshToken:true});
+  });
+
+  it('sends local news only to the selected tenant native and PWA installations', async () => {
+    const tenantId = new Types.ObjectId();
+    const newsAreaId = new Types.ObjectId();
+    const model = (rows:any[])=>({find:vi.fn(()=>({select:()=>({lean:async()=>rows})}))});
+    const tenants = model([{_id:tenantId,name:'Local'}]);
+    const devices = model([
+      {tenantId,token:'native-token-111'},
+      {tenantId,token:'pwa-token-222'},
+      {tenantId:new Types.ObjectId(),token:'other-tenant-333'},
+    ]);
+    const sendMulticastPush = vi.fn().mockResolvedValue({successCount:2,failureCount:0});
+    const service = new NotificationsService(
+      {findOneAndUpdate:vi.fn().mockResolvedValue({_id:'item'})} as any, {} as any,
+      model([]) as any, {} as any, {} as any, {} as any, {} as any, model([]) as any,
+      tenants as any, devices as any, {sendMulticastPush} as any);
+    await service.sendLocalNewsPush(tenantId,newsAreaId,{
+      id:'story', title:'Seat update', category:'Local News', articleUrl:'https://example.org'
+    });
+    expect(tenants.find).toHaveBeenCalledWith(expect.objectContaining({_id:tenantId,newsAreaId}));
+    expect(sendMulticastPush).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(sendMulticastPush.mock.calls)).toContain('native-token-111');
+    expect(JSON.stringify(sendMulticastPush.mock.calls)).toContain('pwa-token-222');
+    expect(JSON.stringify(sendMulticastPush.mock.calls)).not.toContain('other-tenant-333');
   });
 
   it('includes native citizen tokens in tenant-wide platform push broadcasts', async () => {

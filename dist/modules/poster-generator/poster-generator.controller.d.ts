@@ -1,37 +1,83 @@
+import { Model, Types } from 'mongoose';
 import { Response } from 'express';
 import { PosterGeneratorService } from './poster-generator.service';
+import { PosterWorkspaceItem, PosterWorkspaceItemDocument } from './poster-workspace.schema';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
 import { QueryPosterTemplatesDto } from './poster.dto';
 export declare class PosterGeneratorController {
     private posterService;
-    constructor(posterService: PosterGeneratorService);
-    createTemplate(req: TenantRequest, body: any, file?: Express.Multer.File): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    private workspaceModel;
+    constructor(posterService: PosterGeneratorService, workspaceModel: Model<PosterWorkspaceItemDocument>);
+    getWorkspace(req: TenantRequest & {
+        user: any;
+    }): import("mongoose").Query<(PosterWorkspaceItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[], import("mongoose").Document<unknown, {}, PosterWorkspaceItemDocument, {}, import("mongoose").DefaultSchemaOptions> & PosterWorkspaceItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }, {}, PosterWorkspaceItemDocument, "find", {}>;
+    uploadWorkspaceAsset(req: TenantRequest & {
+        user: any;
+    }, body: {
+        kind?: string;
+        name?: string;
+    }, file?: Express.Multer.File): Promise<import("mongoose").Document<unknown, {}, PosterWorkspaceItemDocument, {}, import("mongoose").DefaultSchemaOptions> & PosterWorkspaceItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
         id: string;
     }>;
-    getAdminTemplates(req: TenantRequest, query: QueryPosterTemplatesDto): Promise<(import("./poster-template.schema").PosterTemplate & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    saveWorkspaceDesign(req: TenantRequest & {
+        user: any;
+    }, body: {
+        name?: string;
+        previewUrl?: string;
+        designData?: Record<string, any>;
+    }): Promise<import("mongoose").Document<unknown, {}, PosterWorkspaceItemDocument, {}, import("mongoose").DefaultSchemaOptions> & PosterWorkspaceItem & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    deleteWorkspaceItem(req: TenantRequest & {
+        user: any;
+    }, id: string): Promise<{
+        message: string;
+    }>;
+    createTemplate(req: TenantRequest, body: any, file?: Express.Multer.File): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    getAdminTemplates(req: TenantRequest, query: QueryPosterTemplatesDto): Promise<(import("./poster-template.schema").PosterTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     })[]>;
     getCategories(req: TenantRequest): Promise<string[]>;
-    getTemplates(req: TenantRequest, query: QueryPosterTemplatesDto): Promise<(import("./poster-template.schema").PosterTemplate & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    getTemplates(req: TenantRequest, query: QueryPosterTemplatesDto): Promise<(import("./poster-template.schema").PosterTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     })[]>;
-    getTemplate(req: TenantRequest, id: string): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    getTemplate(req: TenantRequest, id: string): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
         id: string;
     }>;
-    updateTemplate(req: TenantRequest, id: string, body: any, file?: Express.Multer.File): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    updateTemplate(req: TenantRequest, id: string, body: any, file?: Express.Multer.File): Promise<import("mongoose").Document<unknown, {}, import("./poster-template.schema").PosterTemplateDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./poster-template.schema").PosterTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     } & {
@@ -53,7 +99,7 @@ export declare class PosterGeneratorController {
     generatePoster(req: TenantRequest & {
         user: any;
     }, templateId: string, body: any, photo?: Express.Multer.File): Promise<{
-        recordId: import("mongoose").Types.ObjectId;
+        recordId: Types.ObjectId;
         outputUrl: string;
         downloadUrl: string;
         format: string;
@@ -63,7 +109,7 @@ export declare class PosterGeneratorController {
             preset: string;
         };
         template: {
-            id: import("mongoose").Types.ObjectId;
+            id: Types.ObjectId;
             title: string;
             category: string;
         };
@@ -78,8 +124,8 @@ export declare class PosterGeneratorController {
     downloadPoster(req: TenantRequest, id: string, res: Response): Promise<void>;
     getMyPosters(req: TenantRequest & {
         user: any;
-    }): Promise<(import("./generated-poster.schema").GeneratedPoster & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
+    }): Promise<(import("./generated-poster.schema").GeneratedPoster & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
     }> & {
         __v: number;
     })[]>;
@@ -100,8 +146,8 @@ export declare class PosterGeneratorController {
         limit?: number;
         search?: string;
     }): Promise<{
-        data: (import("./generated-poster.schema").GeneratedPoster & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
+        data: (import("./generated-poster.schema").GeneratedPoster & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
         }> & {
             __v: number;
         })[];

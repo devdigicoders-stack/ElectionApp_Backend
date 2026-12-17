@@ -14,6 +14,7 @@ const poster_generator_controller_1 = require("./poster-generator.controller");
 const background_removal_service_1 = require("./background-removal.service");
 const poster_template_schema_1 = require("./poster-template.schema");
 const generated_poster_schema_1 = require("./generated-poster.schema");
+const poster_workspace_schema_1 = require("./poster-workspace.schema");
 const tenant_feature_schema_1 = require("../features/tenant-feature.schema");
 const user_schema_1 = require("../users/user.schema");
 let PosterGeneratorModule = class PosterGeneratorModule {
@@ -25,6 +26,7 @@ exports.PosterGeneratorModule = PosterGeneratorModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: poster_template_schema_1.PosterTemplate.name, schema: poster_template_schema_1.PosterTemplateSchema },
                 { name: generated_poster_schema_1.GeneratedPoster.name, schema: generated_poster_schema_1.GeneratedPosterSchema },
+                { name: poster_workspace_schema_1.PosterWorkspaceItem.name, schema: poster_workspace_schema_1.PosterWorkspaceItemSchema },
                 { name: tenant_feature_schema_1.TenantFeature.name, schema: tenant_feature_schema_1.TenantFeatureSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
             ]),

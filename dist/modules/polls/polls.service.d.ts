@@ -218,6 +218,11 @@ export declare class PollsService {
             totalEligibleUsers: number;
             participationRate: number;
         };
+        boothBreakdown: {
+            booth: any;
+            responses: any;
+            counts: any[];
+        }[];
         options: {
             optionId: string;
             text: string;

@@ -154,6 +154,7 @@ export class FirebaseService implements OnModuleInit {
   async sendMulticastPush(
     tokens: string[],
     payload: {
+      onUnregistered?: (tokens: string[]) => Promise<void>;
       title: string;
       body: string;
       data?: Record<string, string>;
@@ -223,6 +224,7 @@ export class FirebaseService implements OnModuleInit {
           },
         };
 
+        const unregistered = new Set<string>();
         for (const firebaseApp of this.firebaseApps) {
           if (!pendingTokens.length) break;
           try {
@@ -235,6 +237,9 @@ export class FirebaseService implements OnModuleInit {
               if (resp.success) {
                 totalSuccess += 1;
               } else {
+                if (resp.error?.code === 'messaging/registration-token-not-registered') {
+                  unregistered.add(pendingTokens[idx]);
+                }
                 retryTokens.push(pendingTokens[idx]);
               }
             });
@@ -244,10 +249,10 @@ export class FirebaseService implements OnModuleInit {
           }
         }
         totalFailure += pendingTokens.length;
-        if (pendingTokens.length) {
-          for (const token of pendingTokens) {
-            this.logger.debug(`FCM delivery failed for token ${token.slice(0, 10)}...`);
-          }
+        // Only retire tokens which failed across every configured project.
+        const retired = pendingTokens.filter(token => unregistered.has(token));
+        if (retired.length && payload.onUnregistered) {
+          await payload.onUnregistered(retired).catch(() => this.logger.warn('FCM token cleanup failed'));
         }
       }
 

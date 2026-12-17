@@ -20,6 +20,9 @@ export class PushDevice {
   @Prop({ default: true, index: true })
   isActive: boolean;
 
+  @Prop({ default: false })
+  needsRefresh?: boolean;
+
   @Prop({ default: Date.now })
   lastSeenAt: Date;
 }

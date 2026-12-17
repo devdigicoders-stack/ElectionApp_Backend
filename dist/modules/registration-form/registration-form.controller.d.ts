@@ -13,6 +13,9 @@ export declare class RegistrationFormController {
                 platformName?: string;
                 title?: string;
                 logoUrl?: string;
+                partyLogoUrl?: string;
+                liveUrl?: string;
+                liveUntil?: string;
                 logo?: string;
                 faviconUrl?: string;
                 pwaIconUrl?: string;

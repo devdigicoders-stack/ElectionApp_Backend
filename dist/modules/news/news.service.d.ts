@@ -16,6 +16,7 @@ export declare class NewsService {
     } & {
         id: string;
     }>;
+    private checkReview;
     findAllPublished(tenant: TenantDocument, query: QueryNewsDto): Promise<{
         data: (News & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
             _id: Types.ObjectId;

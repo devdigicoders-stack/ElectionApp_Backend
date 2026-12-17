@@ -27,6 +27,7 @@ export class MasterArea {
   code?: string; // e.g. "UP", "PC-79", "AC-398", "GP-01", "W-05"
 
   @Prop({
+    type: String,
     required: true,
     enum: [
       'state',

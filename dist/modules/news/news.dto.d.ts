@@ -13,6 +13,7 @@ export declare class CreateNewsDto {
         avatarUrl?: string;
     };
     publishDate?: string;
+    leaderReviewed?: boolean;
     status?: NewsStatus;
     scheduledPublishDate?: string;
     areaId?: string;
@@ -34,6 +35,7 @@ export declare class UpdateNewsDto {
         avatarUrl?: string;
     };
     publishDate?: string;
+    leaderReviewed?: boolean;
     status?: NewsStatus;
     scheduledPublishDate?: string;
     areaId?: string;
@@ -42,6 +44,7 @@ export declare class UpdateNewsDto {
     allowSharing?: boolean;
 }
 export declare class UpdateNewsStatusDto {
+    leaderReviewed?: boolean;
     status: NewsStatus;
     scheduledPublishDate?: string;
 }

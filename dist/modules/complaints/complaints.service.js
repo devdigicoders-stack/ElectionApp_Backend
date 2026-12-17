@@ -16,6 +16,7 @@ exports.ComplaintsService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
+const crypto_1 = require("crypto");
 const complaint_schema_1 = require("./complaint.schema");
 const complaint_category_schema_1 = require("./complaint-category.schema");
 const types_1 = require("../../shared/types");
@@ -109,6 +110,7 @@ let ComplaintsService = class ComplaintsService {
             throw new common_1.BadRequestException('Complete your profile with a valid voter ID before filing a complaint.');
         }
         const complaintNumber = await this.generateNumber(tenant._id);
+        const trackingToken = (0, crypto_1.randomBytes)(32).toString('base64url');
         const mediaUrls = dto.mediaUrls || dto.attachments || [];
         const attachments = dto.attachments || dto.mediaUrls || [];
         const categoryTrimmed = dto.category.trim();
@@ -149,6 +151,7 @@ let ComplaintsService = class ComplaintsService {
             userId: new mongoose_2.Types.ObjectId(userId),
             areaId: new mongoose_2.Types.ObjectId(dto.areaId),
             complaintNumber,
+            trackingTokenHash: (0, crypto_1.createHash)('sha256').update(trackingToken).digest('hex'),
             title: dto.title.trim(),
             description: dto.description.trim(),
             category: categoryTrimmed,
@@ -178,7 +181,23 @@ let ComplaintsService = class ComplaintsService {
             body: `${citizen.name || 'Citizen'} • Voter ID ${citizenVoterId} • ${categoryTrimmed} • ${complaint.title} (${complaint.complaintNumber})`,
             data: { type: 'complaint_new', complaintId: complaint._id.toString(), complaintNumber: complaint.complaintNumber, voterId: citizenVoterId, citizenName: citizen.name || 'Citizen', category: categoryTrimmed },
         }, matchedStaff?._id);
-        return saved;
+        return { ...saved, trackingToken };
+    }
+    async trackByToken(tenant, token) {
+        if (!token || token.length > 128)
+            throw new common_1.NotFoundException('Tracking link is invalid or expired');
+        const trackingTokenHash = (0, crypto_1.createHash)('sha256').update(token).digest('hex');
+        const complaint = await this.complaintModel.findOne({ tenantId: tenant._id, trackingTokenHash })
+            .populate('areaId', 'name')
+            .select('complaintNumber title category status priority createdAt updatedAt areaId timeline publicRemarks resolutionDetails resolutionProof')
+            .lean();
+        if (!complaint)
+            throw new common_1.NotFoundException('Tracking link is invalid or expired');
+        const { timeline = [], ...details } = complaint;
+        return {
+            ...details,
+            timeline: timeline.filter((event) => !event.isInternal),
+        };
     }
     async createByVoter(tenant, dto, adminUser) {
         if (!mongoose_2.Types.ObjectId.isValid(dto.voterId)) {

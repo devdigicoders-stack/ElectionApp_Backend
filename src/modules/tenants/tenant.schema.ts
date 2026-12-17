@@ -6,6 +6,9 @@ export type TenantDocument = Tenant & Document;
 
 @Schema({ timestamps: true })
 export class Tenant {
+  @Prop({ type: Types.ObjectId, ref: 'MasterArea' })
+  newsAreaId?: Types.ObjectId;
+
   @Prop({ required: true, unique: true, lowercase: true, trim: true })
   slug: string;
 
@@ -84,6 +87,9 @@ export class Tenant {
     platformName?: string;
     title?: string;
     logoUrl?: string;
+    partyLogoUrl?: string;
+    liveUrl?: string;
+    liveUntil?: string;
     logo?: string;
     faviconUrl?: string;
     pwaIconUrl?: string;

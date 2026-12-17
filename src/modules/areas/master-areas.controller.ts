@@ -8,6 +8,8 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
+import { UseGuards, Req, ForbiddenException } from '@nestjs/common';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { MasterAreasService } from './master-areas.service';
 import { AreaLevelType } from './master-area.schema';
 
@@ -111,15 +113,18 @@ export class MasterAreasController {
   }
 
   @Post('provision-tenant/:tenantId')
+  @UseGuards(JwtAuthGuard)
   provisionTenant(
+    @Req() req: any,
     @Param('tenantId') tenantId: string,
     @Body()
     body: {
       stateId: string;
-      scopeType: 'lok_sabha' | 'vidhan_sabha' | 'district' | 'state';
+      scopeType: AreaLevelType;
       scopeId: string;
     },
   ) {
+    if (!req.user?.isSuperAdmin || req.user.isImpersonated) throw new ForbiddenException();
     return this.masterAreasService.provisionTenantFromMaster(tenantId, body);
   }
 

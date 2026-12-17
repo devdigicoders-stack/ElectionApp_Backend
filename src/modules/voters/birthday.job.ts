@@ -8,8 +8,6 @@ import { Voter, VoterDocument } from './voter.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationTarget, TenantStatus } from '../../shared/types';
 
-const timezone = 'Asia/Kolkata';
-
 @Injectable()
 export class BirthdayJob implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BirthdayJob.name);
@@ -24,7 +22,7 @@ export class BirthdayJob implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.task = cron.schedule('0 9 * * *', () =>
-      this.run().catch(error => this.logger.error(error)), { timezone });
+      this.run().catch(error => this.logger.error(error)), { timezone: 'Asia/Kolkata' });
   }
 
   onModuleDestroy() {
@@ -32,7 +30,11 @@ export class BirthdayJob implements OnModuleInit, OnModuleDestroy {
   }
 
   async run(now = new Date()) {
-    const today = now.toLocaleDateString('sv-SE', { timeZone: timezone });
+    const dateParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now);
+    const datePart = (type: string) => dateParts.find(part => part.type === type)?.value || '';
+    const today = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
     const tenants = this.tenants.find({ status: { $in: [TenantStatus.ACTIVE, TenantStatus.TRIAL] } }).cursor();
     for await (const tenant of tenants) {
       const recipients = this.users.aggregate([
@@ -50,7 +52,7 @@ export class BirthdayJob implements OnModuleInit, OnModuleDestroy {
         } },
         { $project: { dob: { $ifNull: ['$dob', { $first: '$record.dob' }] } } },
         { $match: { dob: { $type: 'date', $lt: now }, $expr: {
-          $eq: [{ $dateToString: { date: '$dob', format: '%m-%d', timezone } }, today.slice(5)],
+              $eq: [{ $dateToString: { date: '$dob', format: '%m-%d', timezone: 'Asia/Kolkata' } }, today.slice(5)],
         } } },
       ]).cursor();
       for await (const user of recipients) {

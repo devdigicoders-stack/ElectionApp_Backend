@@ -48,6 +48,7 @@ export declare class Complaint {
     rejectedAt?: Date;
     rejectedBy?: Types.ObjectId;
     isPublic: boolean;
+    trackingTokenHash?: string;
     publishedAt?: Date;
     publishedBy?: Types.ObjectId;
     timeline: IComplaintTimelineEvent[];
@@ -305,6 +306,15 @@ export declare const ComplaintSchema: import("mongoose").Schema<Complaint, impor
         id: string;
     }>> | undefined;
     isPublic?: import("mongoose").SchemaDefinitionProperty<boolean, Complaint, Document<unknown, {}, Complaint, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Complaint & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    trackingTokenHash?: import("mongoose").SchemaDefinitionProperty<string | undefined, Complaint, Document<unknown, {}, Complaint, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Complaint & {
         _id: Types.ObjectId;

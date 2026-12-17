@@ -77,3 +77,4 @@ exports.WebsiteInquirySchema = mongoose_1.SchemaFactory.createForClass(WebsiteIn
 exports.WebsiteInquirySchema.index({ createdAt: -1 });
 exports.WebsiteInquirySchema.index({ status: 1 });
 exports.WebsiteInquirySchema.index({ phone: 1 });
+//# sourceMappingURL=inquiry.schema.js.map

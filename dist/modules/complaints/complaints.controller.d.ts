@@ -73,6 +73,7 @@ export declare class ComplaintsController {
             totalPages: number;
         };
     }>;
+    trackByLink(req: TenantRequest, token: string): Promise<any>;
     getAnalytics(req: TenantRequest): Promise<{
         summary: {
             totalComplaints: number;
@@ -112,54 +113,7 @@ export declare class ComplaintsController {
     getStats(req: TenantRequest, category?: string): Promise<any>;
     create(req: TenantRequest & {
         user: any;
-    }, dto: CreateComplaintDto): Promise<(import("./complaint.schema").Complaint & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | {
-        internalRemarks: never[];
-        timeline: import("./complaint.schema").IComplaintTimelineEvent[];
-        tenantId: import("mongoose").Types.ObjectId;
-        complaintNumber: string;
-        userId: import("mongoose").Types.ObjectId;
-        areaId: import("mongoose").Types.ObjectId;
-        category: string;
-        title: string;
-        description: string;
-        attachments: string[];
-        mediaUrls: string[];
-        videoUrl?: string;
-        status: ComplaintStatus;
-        priority: import("../../shared/types").ComplaintPriority;
-        assignedTo?: import("mongoose").Types.ObjectId;
-        assignedBy?: import("mongoose").Types.ObjectId;
-        assignedAt?: Date;
-        publicRemarks: import("./complaint.schema").IComplaintRemark[];
-        resolutionDetails?: string;
-        resolutionProof: string[];
-        resolvedAt?: Date;
-        resolvedBy?: import("mongoose").Types.ObjectId;
-        closedAt?: Date;
-        closedBy?: import("mongoose").Types.ObjectId;
-        closingNote?: string;
-        rejectionReason?: string;
-        rejectedAt?: Date;
-        rejectedBy?: import("mongoose").Types.ObjectId;
-        isPublic: boolean;
-        publishedAt?: Date;
-        publishedBy?: import("mongoose").Types.ObjectId;
-        _id: import("mongoose").Types.ObjectId;
-        $locals: Record<string, unknown>;
-        $op: "save" | "validate" | "remove" | null;
-        $where: Record<string, unknown>;
-        baseModelName?: string;
-        collection: import("mongoose").Collection;
-        db: import("mongoose").Connection;
-        errors?: import("mongoose").Error.ValidationError;
-        isNew: boolean;
-        schema: import("mongoose").Schema;
-        __v: number;
-    }>;
+    }, dto: CreateComplaintDto): Promise<any>;
     createByVoter(req: TenantRequest & {
         user: any;
     }, dto: CreateComplaintByVoterDto): Promise<(import("./complaint.schema").Complaint & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
@@ -196,6 +150,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -264,6 +219,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -314,6 +270,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -364,6 +321,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -414,6 +372,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -464,6 +423,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -514,6 +474,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -564,6 +525,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -617,6 +579,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;
@@ -667,6 +630,7 @@ export declare class ComplaintsController {
         rejectedAt?: Date;
         rejectedBy?: import("mongoose").Types.ObjectId;
         isPublic: boolean;
+        trackingTokenHash?: string;
         publishedAt?: Date;
         publishedBy?: import("mongoose").Types.ObjectId;
         _id: import("mongoose").Types.ObjectId;

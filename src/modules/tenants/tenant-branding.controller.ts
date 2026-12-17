@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { TenantsService } from './tenants.service';
 import { UpdateBrandingDto } from './tenant.dto';
+import { TenantEditorGuard } from '../../common/guards/tenant-editor.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
 
@@ -36,6 +37,7 @@ export class TenantBrandingController {
    * PATCH /dashboard/branding
    */
   @Patch()
+  @UseGuards(TenantEditorGuard)
   async updateMyBranding(
     @Req() req: TenantRequest,
     @Body() dto: UpdateBrandingDto,

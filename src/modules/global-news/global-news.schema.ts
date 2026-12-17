@@ -1,11 +1,17 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 export type GlobalNewsDocument = GlobalNews & Document;
 export type RssSourceDocument = RssSource & Document;
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, collection: 'tenant_local_news' })
 export class GlobalNews {
+  @Prop({ type: Types.ObjectId, required: true })
+  tenantId: Types.ObjectId;
+
+  @Prop({ required: true })
+  scopeKey: string;
+
   @Prop({ required: true, trim: true })
   title: string;
 
@@ -68,10 +74,21 @@ export class GlobalNews {
 
   @Prop({ default: false, index: true })
   isHidden: boolean;
+
+  // Only newly archived articles enter the push queue.
+  @Prop({ type: Boolean })
+  pushPending?: boolean;
+
+  @Prop({ default: 0 })
+  pushAttempts: number;
+
+  @Prop({ type: Date })
+  nextPushAt?: Date;
 }
 
 export const GlobalNewsSchema = SchemaFactory.createForClass(GlobalNews);
-GlobalNewsSchema.index({ guid: 1 }, { unique: true });
+GlobalNewsSchema.index({ tenantId: 1, scopeKey: 1, publishedAt: -1 });
+GlobalNewsSchema.index({ tenantId: 1, scopeKey: 1, guid: 1 }, { unique: true });
 GlobalNewsSchema.index({ articleUrl: 1 });
 GlobalNewsSchema.index({ category: 1, language: 1, publishedAt: -1 });
 GlobalNewsSchema.index({ categories: 1, language: 1, publishedAt: -1 });

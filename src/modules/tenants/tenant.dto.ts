@@ -187,6 +187,10 @@ export class UpdateWebsiteCmsDto {
 }
 
 export class UpdateBrandingDto {
+  @IsOptional() @IsString() partyLogoUrl?: string;
+  @IsOptional() @IsString() liveUrl?: string;
+  @IsOptional() @IsString() liveUntil?: string;
+
   @IsOptional()
   @IsString()
   platformName?: string;

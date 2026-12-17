@@ -95,6 +95,11 @@ export class AdminVotersController {
 
 @Controller('voters')
 export class CitizenVotersController {
+  @Get('suggestions')
+  suggestions(@Req() req: TenantRequest, @Query('prefix') prefix: string) {
+    return this.votersService.suggest(req.tenant._id, prefix);
+  }
+
   constructor(private readonly votersService: VotersService) {}
 
   @Get()

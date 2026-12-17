@@ -49,11 +49,7 @@ export declare class MyAreaController {
         };
         localNews: {
             total: number;
-            items: (import("../news/news.schema").News & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-                _id: import("mongoose").Types.ObjectId;
-            }> & {
-                __v: number;
-            })[];
+            items: any[];
         };
         localPolls: {
             total: number;
@@ -192,11 +188,7 @@ export declare class MyAreaController {
         page: number;
         limit: number;
         totalPages: number;
-        news: (import("../news/news.schema").News & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        news: any[];
     }>;
     getMyAreaPolls(req: TenantRequest & {
         user: any;

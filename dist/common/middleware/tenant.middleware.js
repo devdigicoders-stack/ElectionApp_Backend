@@ -25,6 +25,10 @@ let TenantMiddleware = class TenantMiddleware {
     async use(req, res, next) {
         const headerSlug = req.headers['x-tenant-slug'] || req.headers['x-tenant'];
         const headerTenantId = req.headers['x-tenant-id'];
+        const localFeed = /\/(api\/news|admin\/rss)(?:\/|$)/.test(req.originalUrl.split('?')[0]);
+        if (localFeed && (!headerSlug && !headerTenantId || req.query.tenantId || req.query.tenant)) {
+            throw new common_1.BadRequestException('Local news requires a tenant header and disallows tenant query overrides');
+        }
         const querySlug = req.query?.['tenant'];
         const queryTenantId = req.query?.['tenantId'];
         const explicitDomainRaw = req.query?.['domain'] ||

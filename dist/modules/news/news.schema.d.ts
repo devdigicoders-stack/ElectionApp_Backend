@@ -17,6 +17,7 @@ export declare class News {
     };
     publishDate: Date;
     status: NewsStatus;
+    leaderReviewed: boolean;
     scheduledPublishDate?: Date;
     areaId?: Types.ObjectId;
     tags: string[];
@@ -129,6 +130,15 @@ export declare const NewsSchema: import("mongoose").Schema<News, import("mongoos
         id: string;
     }>> | undefined;
     status?: import("mongoose").SchemaDefinitionProperty<NewsStatus, News, Document<unknown, {}, News, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<News & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    leaderReviewed?: import("mongoose").SchemaDefinitionProperty<boolean, News, Document<unknown, {}, News, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<News & {
         _id: Types.ObjectId;

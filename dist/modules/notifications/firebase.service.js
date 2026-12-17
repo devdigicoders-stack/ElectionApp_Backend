@@ -239,6 +239,7 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                         },
                     },
                 };
+                const unregistered = new Set();
                 for (const firebaseApp of this.firebaseApps) {
                     if (!pendingTokens.length)
                         break;
@@ -253,6 +254,9 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                                 totalSuccess += 1;
                             }
                             else {
+                                if (resp.error?.code === 'messaging/registration-token-not-registered') {
+                                    unregistered.add(pendingTokens[idx]);
+                                }
                                 retryTokens.push(pendingTokens[idx]);
                             }
                         });
@@ -263,10 +267,9 @@ let FirebaseService = FirebaseService_1 = class FirebaseService {
                     }
                 }
                 totalFailure += pendingTokens.length;
-                if (pendingTokens.length) {
-                    for (const token of pendingTokens) {
-                        this.logger.debug(`FCM delivery failed for token ${token.slice(0, 10)}...`);
-                    }
+                const retired = pendingTokens.filter(token => unregistered.has(token));
+                if (retired.length && payload.onUnregistered) {
+                    await payload.onUnregistered(retired).catch(() => this.logger.warn('FCM token cleanup failed'));
                 }
             }
             return { successCount: totalSuccess, failureCount: totalFailure };

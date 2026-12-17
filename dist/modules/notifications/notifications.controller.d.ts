@@ -88,6 +88,11 @@ export declare class NotificationsController {
     registerDeviceToken(req: TenantRequest, token: string, platform?: string, firebaseProjectId?: string): Promise<{
         success: boolean;
         message: string;
+        refreshToken?: undefined;
+    } | {
+        success: boolean;
+        refreshToken: boolean;
+        message: string;
     }>;
     debugTokens(req: any): Promise<{
         userId: any;

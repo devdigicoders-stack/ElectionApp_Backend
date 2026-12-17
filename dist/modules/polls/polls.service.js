@@ -677,6 +677,7 @@ let PollsService = PollsService_1 = class PollsService {
             userId: user._id,
             optionId: selectedOptionIds[0],
             optionIds: selectedOptionIds,
+            boothNumber: String(user.customFields?.voterBoothNumber || '').trim() || undefined,
             areaId: user.areaId || undefined,
             gender: user.gender || undefined,
             age: snapshotAge,
@@ -743,6 +744,17 @@ let PollsService = PollsService_1 = class PollsService {
             votes: opt.votes,
             percentage: totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 1000) / 10 : 0,
         }));
+        const boothBreakdown = await this.voteModel.aggregate([
+            { $match: { tenantId: tenant._id, pollId: poll._id, boothNumber: { $type: 'string', $ne: '' } } },
+            { $project: { boothNumber: 1, choices: { $cond: [
+                            { $gt: [{ $size: { $ifNull: ['$optionIds', []] } }, 0] }, '$optionIds', ['$optionId'],
+                        ] } } },
+            { $group: { _id: '$boothNumber', responses: { $sum: 1 },
+                    ...Object.fromEntries(poll.options.map((option, index) => ['option' + index,
+                        { $sum: { $cond: [{ $in: [{ $literal: option.optionId }, '$choices'] }, 1, 0] } }])) } },
+            { $match: { responses: { $gte: 5 } } },
+            { $sort: { _id: 1 } },
+        ]);
         const areaAgg = await this.voteModel.aggregate([
             { $match: { tenantId: tenant._id, pollId: poll._id, areaId: { $ne: null } } },
             { $group: { _id: '$areaId', count: { $sum: 1 } } },
@@ -835,6 +847,10 @@ let PollsService = PollsService_1 = class PollsService {
                 totalEligibleUsers: totalUsers,
                 participationRate,
             },
+            boothBreakdown: boothBreakdown.map(row => ({
+                booth: row._id, responses: row.responses,
+                counts: poll.options.map((_, index) => row['option' + index]),
+            })),
             options: optionsBreakdown,
             areaBreakdown,
             genderBreakdown,

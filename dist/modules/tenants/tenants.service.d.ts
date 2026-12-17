@@ -350,6 +350,7 @@ export declare class TenantsService implements OnModuleInit {
             totalLevels: number;
             totalStaff: number;
         };
+        newsAreaId?: Types.ObjectId;
         slug: string;
         name: string;
         title?: string;
@@ -384,6 +385,9 @@ export declare class TenantsService implements OnModuleInit {
             platformName?: string;
             title?: string;
             logoUrl?: string;
+            partyLogoUrl?: string;
+            liveUrl?: string;
+            liveUntil?: string;
             logo?: string;
             faviconUrl?: string;
             pwaIconUrl?: string;
@@ -593,6 +597,9 @@ export declare class TenantsService implements OnModuleInit {
             platformName?: string;
             title?: string;
             logoUrl?: string;
+            partyLogoUrl?: string;
+            liveUrl?: string;
+            liveUntil?: string;
             logo?: string;
             faviconUrl?: string;
             pwaIconUrl?: string;
@@ -696,6 +703,9 @@ export declare class TenantsService implements OnModuleInit {
             platformName?: string;
             title?: string;
             logoUrl?: string;
+            partyLogoUrl?: string;
+            liveUrl?: string;
+            liveUntil?: string;
             logo?: string;
             faviconUrl?: string;
             pwaIconUrl?: string;
@@ -799,6 +809,9 @@ export declare class TenantsService implements OnModuleInit {
             platformName?: string;
             title?: string;
             logoUrl?: string;
+            partyLogoUrl?: string;
+            liveUrl?: string;
+            liveUntil?: string;
             logo?: string;
             faviconUrl?: string;
             pwaIconUrl?: string;

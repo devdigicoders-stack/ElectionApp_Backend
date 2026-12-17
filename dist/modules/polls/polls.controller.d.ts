@@ -188,6 +188,11 @@ export declare class PollsController {
             totalEligibleUsers: number;
             participationRate: number;
         };
+        boothBreakdown: {
+            booth: any;
+            responses: any;
+            counts: any[];
+        }[];
         options: {
             optionId: string;
             text: string;

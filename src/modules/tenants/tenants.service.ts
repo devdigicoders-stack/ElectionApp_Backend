@@ -910,6 +910,12 @@ export class TenantsService implements OnModuleInit {
     const existing = await this.tenantModel.findById(queryId);
     if (!existing) throw new NotFoundException('Tenant not found');
 
+    if (branding.liveUrl) {
+      if (!/^https:\/\/(?:[a-z0-9-]+\.)*(?:facebook\.com|fb\.watch|instagram\.com|youtube\.com|youtu\.be)\/[^\s]+$/i.test(branding.liveUrl) ||
+          !Number.isFinite(Date.parse(branding.liveUntil))) {
+        throw new BadRequestException('Use a Facebook, Instagram or YouTube HTTPS link and specify when the live broadcast ends.');
+      }
+    }
     const title = branding.title || branding.platformName || branding.appName;
     const logo = branding.logoUrl || branding.logo;
 

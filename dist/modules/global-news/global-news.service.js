@@ -16,45 +16,81 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 var GlobalNewsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.GlobalNewsService = exports.NEWS_CATEGORIES = void 0;
+exports.GlobalNewsService = void 0;
+exports.matchesArea = matchesArea;
+exports.isPositiveLeaderNews = isPositiveLeaderNews;
+const node_crypto_1 = require("node:crypto");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const rss_parser_1 = __importDefault(require("rss-parser"));
 const notifications_service_1 = require("../notifications/notifications.service");
 const global_news_schema_1 = require("./global-news.schema");
-exports.NEWS_CATEGORIES = [
-    'All News', 'Latest News', 'Breaking News', 'World News', 'National News',
-    'Politics', 'Sports', 'Business', 'Finance', 'Technology', 'Entertainment',
-    'Health', 'Education', 'Science', 'Crime', 'Environment', 'Lifestyle',
-    'Agriculture', 'Automobile', 'State News', 'District News', 'Local News',
-];
+const area_schema_1 = require("../areas/area.schema");
+const master_area_schema_1 = require("../areas/master-area.schema");
+const tenant_schema_1 = require("../tenants/tenant.schema");
+const types_1 = require("../../shared/types");
 const RSS_FEED_REQUEST_SIZE = 100;
-const GOOGLE_NEWS_TOPIC_MAP = {
-    'World News': 'WORLD',
-    'National News': 'NATION',
-    'Business': 'BUSINESS',
-    'Technology': 'TECHNOLOGY',
-    'Entertainment': 'ENTERTAINMENT',
-    'Sports': 'SPORTS',
-    'Science': 'SCIENCE',
-    'Health': 'HEALTH',
-};
+const normalize = (value) => (value || '').normalize('NFKC').toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+const spellings = [
+    ['lucknow north', 'north lucknow', 'लखनऊ उत्तर', 'उत्तर लखनऊ', 'उत्तरी लखनऊ', 'लखनऊ उत्तरी', 'लखनऊ नॉर्थ'],
+    ['lucknow', 'लखनऊ'],
+    ['चांदगंज', 'चाँदगंज', 'चांद गंज', 'chandganj', 'chand ganj'],
+    ['शेखपुरा', 'shekhpura', 'sheikhpura'],
+    ['चंद्रलोक कॉलोनी', 'चन्द्रलोक कॉलोनी', 'chandralok colony'],
+    ['चौधरी टोला', 'chaudhary tola', 'chaudhry tola'],
+    ['रवीन्द्र गार्डन', 'रविंद्र गार्डन', 'रवींद्र गार्डन', 'ravindra garden'],
+    ...['ए', 'बी', 'एफ', 'आई'].map((letter, index) => {
+        const latin = ['a', 'b', 'f', 'i'][index];
+        return ['अलीगंज सेक्टर ' + letter, 'अलीगंज सेक्टर ' + latin, 'सेक्टर ' + letter + ' अलीगंज',
+            'aliganj sector ' + latin, 'sector ' + latin + ' aliganj'];
+    }),
+].map(group => group.map(normalize));
+const expand = (names) => [...new Set(names.flatMap(name => spellings.find(group => group.includes(name)) ?? [name]))];
+function matchesArea(title, scope) {
+    let text = ' ' + normalize(title) + ' ';
+    if (scope.terms.includes('लखनऊ उत्तर')) {
+        text = text.replace(/ लखनऊ उत्तर प्रदेश /gu, ' लखनऊ प्रदेश ');
+    }
+    const matches = (term) => text.includes(' ' + term + ' ');
+    if (scope.terms.some(matches) && (!scope.context.length || scope.context.some(matches)))
+        return true;
+    return !!(scope.city?.some(matches) && scope.localities?.some(matches));
+}
+const genericLeaderWords = new Set(['vidhayak', 'mla', 'mp', 'minister', 'leader', 'office', 'honourable', 'honorable', 'dr', 'doctor', 'shri', 'smt', 'mr', 'mrs']);
+const positiveNewsSignal = /\b(inaugurat\w*|launch\w*|foundation stone|development|project|scheme|work completed|approved|approval|benefit|achievement|progress|completed|opened|started|improved|upgrade\w*|delivered|relief|sanctioned|commissioned|dedicated)\b|शिलान्यास|लोकार्पण|उद्घाटन|शुभारंभ|विकास|परियोजना|योजना|स्वीकृत|मंजूर|लाभ|उपलब्धि|प्रगति|निर्माण|पूरा|प्रोजेक्ट|समर्पित|शुरू/i;
+const negativeNewsSignal = /\b(controvers\w*|accused|arrested|fraud|corruption|scam|allegation\w*|protest\w*|critic\w*|resign\w*|fail\w*|illegal|dispute|misconduct)\b|आरोप|गिरफ्तार|घोटाला|भ्रष्टाचार|विवाद|विरोध|गबन|विफल|असफल|धोखाधड़ी/i;
+function isPositiveLeaderNews(title, description, leaderName) {
+    const words = normalize(leaderName).split(' ').filter(word => word && !genericLeaderWords.has(word));
+    if (!words.length || (words.length === 1 && words[0].length < 6))
+        return false;
+    const articleText = `${title} ${description}`;
+    const normalizedText = ` ${normalize(articleText)} `;
+    if (!words.every(word => normalizedText.includes(` ${word} `)))
+        return false;
+    return !negativeNewsSignal.test(articleText) && positiveNewsSignal.test(articleText);
+}
 let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
-    constructor(globalNewsModel, notificationsService) {
+    constructor(globalNewsModel, notificationsService, tenants, master, areas, areaLevels) {
         this.globalNewsModel = globalNewsModel;
         this.notificationsService = notificationsService;
+        this.tenants = tenants;
+        this.master = master;
+        this.areas = areas;
+        this.areaLevels = areaLevels;
         this.logger = new common_1.Logger(GlobalNewsService_1.name);
         this.parser = new rss_parser_1.default({
             timeout: 10000,
             customFields: { item: ['media:content', 'media:thumbnail', 'content:encoded'] },
         });
         this.cache = new Map();
-        this.articleMediaCache = new Map();
         this.CACHE_TTL_MS = 30 * 1000;
         this.POLL_INTERVAL_MS = 60 * 1000;
         this.syncTimer = null;
         this.syncInProgress = false;
+        this.running = new Map();
+        this.lastRun = new Map();
     }
     onModuleInit() {
         if (process.env.NODE_ENV === 'test')
@@ -86,15 +122,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             params.set('q', opts.query);
             return `https://news.google.com/rss/search?${params.toString()}`;
         }
-        const topic = opts.category ? GOOGLE_NEWS_TOPIC_MAP[opts.category] : null;
-        if (topic) {
-            return `https://news.google.com/rss/headlines/section/topic/${topic}?${params.toString()}`;
-        }
-        if (opts.category && opts.category !== 'All News' && opts.category !== 'Latest News') {
-            params.set('q', opts.category);
-            return `https://news.google.com/rss/search?${params.toString()}`;
-        }
-        return `https://news.google.com/rss?${params.toString()}`;
+        throw new Error('Local news requires an area query');
     }
     mediaFieldUrl(value) {
         if (typeof value === 'string')
@@ -121,94 +149,6 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
         catch {
             return '';
         }
-    }
-    readHtmlAttributes(tag) {
-        const attrs = {};
-        const pattern = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
-        let match;
-        while ((match = pattern.exec(tag))) {
-            attrs[match[1].toLowerCase()] = (match[2] || match[3] || match[4] || '').replace(/&amp;/g, '&');
-        }
-        return attrs;
-    }
-    extractPageMedia(html, pageUrl) {
-        let imageUrl = '';
-        let videoUrl = '';
-        const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
-        for (const tag of metaTags) {
-            const attrs = this.readHtmlAttributes(tag);
-            const key = (attrs.property || attrs.name || attrs.itemprop || '').toLowerCase();
-            const content = attrs.content || '';
-            if (!content)
-                continue;
-            if (!imageUrl && ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src', 'image'].includes(key)) {
-                imageUrl = this.resolveWebUrl(content, pageUrl);
-            }
-            if (!videoUrl && ['og:video', 'og:video:url', 'og:video:secure_url', 'twitter:player:stream', 'video'].includes(key)) {
-                videoUrl = this.resolveWebUrl(content, pageUrl);
-            }
-        }
-        if (!imageUrl) {
-            const imageTag = (html.match(/<link\b[^>]*\brel\s*=\s*["']?image_src["']?[^>]*>/i) || [])[0];
-            if (imageTag)
-                imageUrl = this.resolveWebUrl(this.readHtmlAttributes(imageTag).href || '', pageUrl);
-        }
-        if (!imageUrl) {
-            const imageTag = (html.match(/<img\b[^>]*\bsrc\s*=\s*(?:"[^"]+"|'[^']+'|[^\s>]+)/i) || [])[0];
-            if (imageTag)
-                imageUrl = this.resolveWebUrl(this.readHtmlAttributes(imageTag).src || '', pageUrl);
-        }
-        if (!videoUrl) {
-            const videoTag = (html.match(/<(?:video|source)\b[^>]*\bsrc\s*=\s*(?:"[^"]+"|'[^']+'|[^\s>]+)/i) || [])[0];
-            if (videoTag)
-                videoUrl = this.resolveWebUrl(this.readHtmlAttributes(videoTag).src || '', pageUrl);
-        }
-        return { imageUrl, videoUrl };
-    }
-    async fetchGoogleArticleMedia(articleUrl) {
-        const cached = this.articleMediaCache.get(articleUrl);
-        if (cached && Date.now() - cached.ts < 24 * 60 * 60 * 1000)
-            return cached.media;
-        try {
-            const response = await fetch(articleUrl, {
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (compatible; NewsMetadataBot/1.0)',
-                    Accept: 'text/html,application/xhtml+xml',
-                },
-                signal: AbortSignal.timeout(6000),
-            });
-            if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
-                return { imageUrl: '', videoUrl: '' };
-            }
-            const media = this.extractPageMedia(await response.text(), response.url || articleUrl);
-            if (this.articleMediaCache.size >= 500) {
-                const oldestUrl = this.articleMediaCache.keys().next().value;
-                if (oldestUrl)
-                    this.articleMediaCache.delete(oldestUrl);
-            }
-            this.articleMediaCache.set(articleUrl, { ts: Date.now(), media });
-            return media;
-        }
-        catch {
-            return { imageUrl: '', videoUrl: '' };
-        }
-    }
-    async enrichGoogleArticleMedia(items) {
-        let nextIndex = 0;
-        const worker = async () => {
-            while (nextIndex < items.length) {
-                const item = items[nextIndex++];
-                if (item.imageUrl && item.videoUrl)
-                    continue;
-                if (!/^https:\/\/news\.google\.com\/rss\/articles\//i.test(item.articleUrl))
-                    continue;
-                const media = await this.fetchGoogleArticleMedia(item.articleUrl);
-                item.imageUrl ||= media.imageUrl;
-                item.videoUrl ||= media.videoUrl;
-                item.mediaType = item.videoUrl ? 'video' : item.imageUrl ? 'image' : '';
-            }
-        };
-        await Promise.all(Array.from({ length: Math.min(5, items.length) }, worker));
     }
     async fetchLiveFeed(opts) {
         const url = this.buildGoogleNewsUrl(opts);
@@ -240,7 +180,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             const videoUrl = rawVideoUrl ? this.resolveWebUrl(rawVideoUrl, articleUrl || url) : '';
             const guid = (item.guid || articleUrl || `${idx}-${item.title}`).toString().trim();
             return {
-                _id: Buffer.from(guid).toString('base64url').slice(0, 24),
+                _id: (0, node_crypto_1.createHash)('sha256').update(guid).digest('hex'),
                 guid,
                 title: (item.title || '').trim(),
                 description: rawDesc.slice(0, 500),
@@ -260,203 +200,275 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
                 status: 'published',
             };
         });
-        await this.enrichGoogleArticleMedia(items.slice(0, 25));
+        for (const [key, entry] of this.cache)
+            if (Date.now() - entry.ts > this.CACHE_TTL_MS)
+                this.cache.delete(key);
         this.cache.set(url, { ts: Date.now(), items });
         return items;
     }
-    async persistItems(items, location = {}) {
-        if (!items.length)
-            return;
-        const fetchedAt = new Date();
-        await this.globalNewsModel.bulkWrite(items
-            .filter((item) => item.title && item.articleUrl && item.guid)
-            .map((item) => ({
-            updateOne: {
-                filter: { guid: item.guid },
-                update: {
-                    $set: {
-                        title: item.title,
-                        description: item.description,
-                        ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
-                        ...(item.videoUrl ? { videoUrl: item.videoUrl } : {}),
-                        ...(item.mediaType ? { mediaType: item.mediaType } : {}),
-                        articleUrl: item.articleUrl,
-                        sourceName: item.sourceName,
-                        sourceUrl: item.sourceUrl,
-                        country: item.country,
-                        language: item.language,
-                        state: location.state || item.state || '',
-                        district: location.district || item.district || '',
-                        city: location.city || item.city || '',
-                        publishedAt: item.publishedAt,
-                        fetchedAt,
-                        guid: item.guid,
-                        isBreaking: item.isBreaking,
-                        isFeatured: item.isFeatured,
-                    },
-                    $setOnInsert: {
-                        category: item.category || 'Latest News',
-                    },
-                    $addToSet: {
-                        categories: item.category || 'Latest News',
-                    },
-                },
-                upsert: true,
-            },
-        })), { ordered: false });
-    }
-    async syncAllSources() {
-        this.cache.clear();
-        const result = await this.syncLatestNews(true);
-        return { success: true, ...result, mode: 'live-direct-rss' };
-    }
-    async syncLatestNews(throwOnError = false) {
-        if (this.syncInProgress) {
-            return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+    async scope(tenant) {
+        if (!tenant?._id || ![types_1.TenantStatus.ACTIVE, types_1.TenantStatus.TRIAL].includes(tenant.status))
+            return null;
+        const tenantId = tenant._id;
+        const newsAreaId = tenant.newsAreaId || null;
+        const leaderName = String(tenant.branding?.leaderName || '').trim();
+        const election = String(tenant.electionType || '').toLowerCase();
+        const target = election === 'mla' ? 'vidhan_sabha' : election === 'mp' ? 'lok_sabha' : election;
+        const elected = target === 'vidhan_sabha' || target === 'lok_sabha' || target === 'block';
+        const aliases = (row) => [row.name, row.nameHindi].map(normalize).filter(Boolean);
+        let rows, context = [];
+        if (newsAreaId) {
+            let root = await this.master.findOne({ _id: newsAreaId, isActive: true }).lean();
+            if (!root)
+                return null;
+            if (elected && root.levelType !== target) {
+                const seatId = target === 'vidhan_sabha' ? root.vidhanSabhaId :
+                    target === 'lok_sabha' ? root.lokSabhaId : root.blockId;
+                if (!seatId || !root.stateId)
+                    return null;
+                root = await this.master.findOne({
+                    _id: seatId, levelType: target, isActive: true, stateId: root.stateId,
+                }).lean();
+                if (!root)
+                    return null;
+            }
+            rows = [root];
+            const parentId = root.levelType === 'ward' ? root.parentId || root.gramId || root.districtId :
+                !['district', 'state', 'lok_sabha'].includes(root.levelType) ? root.districtId || root.parentId : null;
+            if (parentId && String(parentId) !== String(root._id)) {
+                const parent = await this.master.findOne({ _id: parentId, isActive: true }).lean();
+                if (!parent)
+                    return null;
+                context = aliases(parent).filter(name => !aliases(root).includes(name));
+            }
+            else if (root.levelType === 'ward')
+                return null;
+            if (!context.length && root.stateId && root.levelType !== 'state' &&
+                await this.master.exists({ _id: { $ne: root._id }, levelType: root.levelType,
+                    name: root.name, stateId: { $ne: root.stateId }, isActive: true })) {
+                const state = await this.master.findOne({ _id: root.stateId, isActive: true }).lean();
+                if (!state)
+                    return null;
+                context = aliases(state);
+            }
         }
+        else {
+            if (elected) {
+                const levels = await this.areaLevels.find({ tenantId,
+                    name: target === 'vidhan_sabha' ? /^(vidhan[ _-]?sabha|assembly constituency|mla)$/i :
+                        target === 'lok_sabha' ? /^(lok[ _-]?sabha|parliamentary constituency|mp)$/i : /^block$/i
+                }).select('_id').lean();
+                if (!levels.length)
+                    return null;
+                rows = await this.areas.find({ tenantId, isActive: true, levelId: { $in: levels.map(level => level._id) } })
+                    .select('name parentId').limit(2).lean();
+                if (rows.length !== 1)
+                    return null;
+                if (rows[0].parentId) {
+                    const parent = await this.areas.findOne({ _id: rows[0].parentId, tenantId, isActive: true }).lean();
+                    if (!parent)
+                        return null;
+                    context = aliases(parent).filter(name => !aliases(rows[0]).includes(name));
+                }
+            }
+            else {
+                rows = await this.areas.find({ tenantId, isActive: true, parentId: null })
+                    .select('name nameHindi').sort({ _id: 1 }).lean();
+                if (!rows.length || rows.length > 20)
+                    return null;
+                for (let depth = 0; rows.length === 1 && depth < 12; depth++) {
+                    const children = await this.areas.find({ tenantId, isActive: true, parentId: rows[0]._id })
+                        .select('name').limit(2).lean();
+                    if (children.length !== 1)
+                        break;
+                    context = aliases(rows[0]).filter(name => !aliases(children[0]).includes(name));
+                    rows = children;
+                }
+            }
+        }
+        const terms = [...new Set(rows.flatMap(aliases))].filter(term => /\p{L}/u.test(term) && term.length >= 2);
+        if (!terms.length)
+            return null;
+        const identity = [rows.map(row => row._id), terms, context, normalize(leaderName)];
+        const expanded = expand(terms);
+        const city = expanded.includes('lucknow north') ? expand(['lucknow']) : expand(context);
+        let localities = [];
+        if (target === 'vidhan_sabha' && city.length) {
+            const children = newsAreaId
+                ? await this.master.find({ isActive: true, parentId: rows[0]._id }).select('name nameHindi').lean()
+                : await this.areas.find({ tenantId, isActive: true, parentId: rows[0]._id }).select('name').lean();
+            localities = expand(children.flatMap(aliases)).filter(name => name.length >= 3 && /\p{L}/u.test(name) && !city.includes(name) && !expanded.includes(name)).sort();
+            if (localities.length)
+                identity.push(['locality-v3', ...localities]);
+        }
+        const scopeKey = (0, node_crypto_1.createHash)('sha256').update(JSON.stringify(identity)).digest('hex');
+        return { tenantId, newsAreaId, scopeKey, terms: expanded, context: expand(context), leaderName,
+            localities, city, areaNames: rows.map(row => row.name) };
+    }
+    refresh(scope) {
+        const key = scope.tenantId + ':' + scope.scopeKey;
+        if (Date.now() - (this.lastRun.get(key) || 0) < this.POLL_INTERVAL_MS - 1000)
+            return Promise.resolve();
+        const active = this.running.get(key);
+        if (active)
+            return active;
+        const job = this.importFeed(scope).catch(error => this.logger.warn(String(error))).finally(() => {
+            this.running.delete(key);
+            this.lastRun.set(key, Date.now());
+        });
+        this.running.set(key, job);
+        return job;
+    }
+    async importFeed(scope) {
+        const group = (terms) => '(' + terms.map(term => '"' + term + '"').join(' OR ') + ')';
+        const queries = [[group(scope.terms), scope.context.length ? group(scope.context) : '', 'when:7d'].join(' ')];
+        const places = scope.localities || [];
+        const batches = Math.ceil(places.length / 8);
+        for (let i = 0; i < Math.min(3, batches); i++) {
+            const offset = ((Math.floor(Date.now() / this.POLL_INTERVAL_MS) * 3 + i) % batches) * 8;
+            queries.push([group(places.slice(offset, offset + 8)), group(scope.city), 'when:7d'].join(' '));
+        }
+        const feeds = await Promise.all(queries.flatMap(query => ['hi', 'en'].map(language => this.fetchLiveFeed({ query, language, category: 'Local News' })
+            .catch(error => { this.logger.warn(String(error)); return []; }))));
+        const { tenantId, scopeKey } = scope;
+        const fresh = feeds.flat().filter(item => /^https?:\/\//i.test(item.articleUrl) &&
+            item.publishedAt.getTime() <= Date.now() && item.publishedAt.getTime() >= Date.now() - 604800000 &&
+            matchesArea(item.title.replace(/ - [^-]+$/, ''), scope) &&
+            isPositiveLeaderNews(item.title, item.description, scope.leaderName))
+            .sort((a, b) => +b.publishedAt - +a.publishedAt);
+        const now = new Date();
+        const seen = new Set();
+        for (const { _id, ...item } of fresh) {
+            const parts = item.title.split(' - ');
+            const publisher = parts.length > 1 ? normalize(parts[parts.length - 1]) : '';
+            const headline = [normalize(parts[0]).slice(0, 100), publisher, Math.floor(+item.publishedAt / 3600000)].join(':');
+            if (seen.has(headline))
+                continue;
+            seen.add(headline);
+            if (scope.localities?.length) {
+                item.guid = (0, node_crypto_1.createHash)('sha256').update(headline).digest('hex');
+            }
+            const pushPending = +now - +item.publishedAt < 3600000;
+            await this.globalNewsModel.updateOne({ tenantId, scopeKey, guid: item.guid }, { $setOnInsert: { ...item, tenantId, scopeKey, pushPending, nextPushAt: now, pushAttempts: 0 } }, { upsert: true, timestamps: false });
+        }
+        await this.deliverPending(scope);
+    }
+    async deliverPending(scope) {
+        const { tenantId, scopeKey } = scope;
+        for (let i = 0; i < 5; i++) {
+            const row = await this.globalNewsModel.findOneAndUpdate({
+                tenantId, scopeKey, isHidden: { $ne: true }, pushPending: true,
+                publishedAt: { $gte: new Date(Date.now() - 3600000) },
+                nextPushAt: { $lte: new Date() }, pushAttempts: { $lt: 4 },
+            }, {
+                $inc: { pushAttempts: 1 },
+                $set: { nextPushAt: new Date(Date.now() + 180000) },
+            }, { new: true, sort: { publishedAt: -1 } }).lean();
+            if (!row)
+                return;
+            const current = await this.scope(await this.tenants.findById(tenantId).lean());
+            if (current?.scopeKey !== scopeKey)
+                return;
+            const result = await this.notificationsService.sendLocalNewsPush(tenantId, scope.newsAreaId, { ...row, id: String(row._id) }).catch(error => {
+                this.logger.warn('Local news push failed: ' + error.name);
+                return null;
+            });
+            const accepted = !!result && result.successCount > 0;
+            if (!accepted || result?.failureCount) {
+                this.logger.warn('News ' + row._id + ' FCM attempt ' + row.pushAttempts +
+                    ': accepted ' + (result?.successCount || 0) + '/' + (result?.tokensTargeted || 0));
+            }
+            if (accepted || row.pushAttempts >= 4) {
+                await this.globalNewsModel.updateOne({ _id: row._id, tenantId, scopeKey }, { $set: { pushPending: false } });
+            }
+        }
+    }
+    async syncLatestNews() {
+        if (this.syncInProgress)
+            return;
         this.syncInProgress = true;
         try {
-            const items = await this.fetchLiveFeed({
-                category: 'Latest News',
-                country: 'IN',
-                language: 'en',
-            });
-            const validItems = items.filter((item) => item.title && item.articleUrl && item.guid);
-            if (!validItems.length) {
-                return { totalFetched: items.length, newArticles: 0, pushSuccessCount: 0 };
+            const tenants = await this.tenants.find({ status: { $in: [types_1.TenantStatus.ACTIVE, types_1.TenantStatus.TRIAL] } })
+                .select('_id status newsAreaId electionType branding.leaderName').lean();
+            for (let i = 0; i < tenants.length; i += 5) {
+                await Promise.all(tenants.slice(i, i + 5).map(async (tenant) => {
+                    const scope = await this.scope(tenant);
+                    if (scope)
+                        await this.refresh(scope);
+                }));
             }
-            const hadBaseline = Boolean(await this.globalNewsModel.exists({}));
-            const guids = validItems.map((item) => item.guid);
-            const existing = await this.globalNewsModel
-                .find({ guid: { $in: guids } })
-                .select('guid')
-                .lean();
-            const existingGuids = new Set(existing.map((item) => item.guid));
-            const newItems = validItems.filter((item) => !existingGuids.has(item.guid));
-            await this.persistItems(validItems);
-            let pushSuccessCount = 0;
-            if (hadBaseline && newItems.length) {
-                const pushResults = await Promise.all(newItems.slice(0, 5).map((item) => this.notificationsService.sendGlobalNewsPush({
-                    id: item._id,
-                    title: item.title,
-                    description: item.description,
-                    imageUrl: item.imageUrl,
-                    articleUrl: item.articleUrl,
-                    category: item.category,
-                })));
-                pushSuccessCount = pushResults.reduce((total, result) => total + result.successCount, 0);
-                this.logger.log(`Global RSS sync found ${newItems.length} new articles; delivered ${pushSuccessCount} push notifications.`);
-            }
-            return {
-                totalFetched: items.length,
-                newArticles: newItems.length,
-                pushSuccessCount,
-            };
         }
-        catch (err) {
-            this.logger.warn(`Global RSS sync warning: ${err?.message}`);
-            if (throwOnError)
-                throw err;
-            return { totalFetched: 0, newArticles: 0, pushSuccessCount: 0 };
+        catch (error) {
+            this.logger.warn(String(error));
         }
         finally {
             this.syncInProgress = false;
         }
     }
-    async findAll(query) {
-        const page = Math.max(1, Number(query.page) || 1);
-        const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
-        const locationQuery = [query.city, query.district, query.state].filter(Boolean).join(' ');
-        const searchQuery = [query.q, locationQuery].filter(Boolean).join(' ').trim() || undefined;
-        let liveItems = [];
-        try {
-            liveItems = await this.fetchLiveFeed({
-                category: query.isBreaking ? 'Breaking News' : query.category,
-                query: searchQuery,
-                language: query.language || 'en',
-                country: query.country === 'Worldwide' ? 'US' : query.country || 'IN',
-            });
-            await this.persistItems(liveItems, {
-                state: query.state,
-                district: query.district,
-                city: query.city,
-            });
-        }
-        catch (err) {
-            this.logger.warn(`Live RSS fetch warning: ${err?.message}`);
-        }
-        const filter = { isHidden: { $ne: true } };
-        if (query.category && query.category !== 'All') {
-            filter.$or = [
-                { category: query.category },
-                { categories: query.category },
-            ];
-        }
-        filter.country = query.country === 'Worldwide'
-            ? 'US'
-            : (query.country || 'IN').toUpperCase();
-        filter.language = query.language || 'en';
-        if (query.state)
-            filter.state = query.state;
-        if (query.district)
-            filter.district = query.district;
-        if (query.city)
-            filter.city = query.city;
-        if (query.isBreaking)
-            filter.isBreaking = true;
-        if (searchQuery)
-            filter.$text = { $search: searchQuery };
-        const [items, total] = await Promise.all([
-            this.globalNewsModel
-                .find(filter)
-                .sort({ publishedAt: -1, _id: -1 })
-                .skip((page - 1) * limit)
-                .limit(limit)
-                .lean(),
+    present(row) {
+        return { ...row, publishDate: row.publishedAt, coverImageUrl: row.imageUrl,
+            shortDescription: row.description, status: row.isHidden ? 'paused' : 'published', slug: String(row._id) };
+    }
+    async findAll(tenant, query = {}, preview = false, includePaused = false) {
+        const page = Math.min(10000, Math.max(1, Math.floor(Number(query.page) || 1)));
+        const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit) || 20)));
+        const scope = await this.scope(tenant);
+        const empty = { items: [], total: 0, liveTotal: 0, page, limit, totalPages: 1, hasMore: false, areaNames: [] };
+        if (!scope)
+            return empty;
+        const { tenantId, scopeKey, areaNames } = scope;
+        const filter = { tenantId, scopeKey, publishedAt: { $gte: new Date(Date.now() - 604800000) } };
+        if (!includePaused)
+            filter.isHidden = { $ne: true };
+        const job = this.refresh(scope);
+        if (!preview && !(await this.globalNewsModel.exists(filter)))
+            await job;
+        const activeFilter = { ...filter, isHidden: { $ne: true } };
+        const q = normalize(String(query.q || query.search || query.keyword || '').slice(0, 100));
+        if (q)
+            filter.title = { $regex: q, $options: 'i' };
+        const [items, total, liveTotal] = await Promise.all([
+            this.globalNewsModel.find(filter).sort({ publishedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
             this.globalNewsModel.countDocuments(filter),
+            includePaused ? this.globalNewsModel.countDocuments(activeFilter) : undefined,
         ]);
-        const totalPages = Math.ceil(total / limit) || 1;
-        const selectedCategory = query.isBreaking
-            ? 'Breaking News'
-            : query.category;
-        const responseItems = selectedCategory && selectedCategory !== 'All'
-            ? items.map((item) => ({ ...item, category: selectedCategory }))
-            : items;
-        return {
-            items: responseItems,
-            total,
-            page,
-            limit,
-            totalPages,
-            hasMore: page < totalPages,
-        };
+        return { items: items.map(row => this.present(row)), total, liveTotal: liveTotal ?? total, page, limit, areaNames,
+            totalPages: Math.ceil(total / limit) || 1, hasMore: page * limit < total };
     }
-    async findById(id) {
-        for (const entry of this.cache.values()) {
-            const found = entry.items.find((i) => i._id === id);
-            if (found)
-                return found;
-        }
-        const filter = mongoose_2.Types.ObjectId.isValid(id)
-            ? { _id: new mongoose_2.Types.ObjectId(id) }
-            : { guid: id };
-        const found = await this.globalNewsModel.findOne(filter).lean();
-        if (found)
-            return found;
-        throw new common_1.NotFoundException('News article not found');
+    async preview(tenant, limit) {
+        return (await this.findAll(tenant, { limit }, true)).items;
     }
-    getCategories() {
-        return exports.NEWS_CATEGORIES;
+    async setPaused(tenant, id, paused) {
+        const scope = await this.scope(tenant);
+        const row = scope && mongoose_2.Types.ObjectId.isValid(id) && await this.globalNewsModel.findOneAndUpdate({ _id: id, tenantId: scope.tenantId, scopeKey: scope.scopeKey }, { $set: { isHidden: paused, ...(paused ? { pushPending: false } : {}) } }, { new: true }).lean();
+        if (!row)
+            throw new common_1.NotFoundException('Local news not found');
+        return this.present(row);
     }
-    async getStats() {
-        return { totalNews: 0, todaysNews: 0, breakingNews: 0, mode: 'live-direct-rss', sources: [] };
+    async findOne(tenant, id, includePaused = false) {
+        const scope = await this.scope(tenant);
+        const row = scope && mongoose_2.Types.ObjectId.isValid(id) && await this.globalNewsModel.findOne({
+            _id: id, tenantId: scope.tenantId, scopeKey: scope.scopeKey,
+            ...(includePaused ? {} : { isHidden: { $ne: true } })
+        }).lean();
+        if (!row)
+            throw new common_1.NotFoundException('Local news not found');
+        return this.present(row);
     }
 };
 exports.GlobalNewsService = GlobalNewsService;
 exports.GlobalNewsService = GlobalNewsService = GlobalNewsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(global_news_schema_1.GlobalNews.name)),
+    __param(2, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
+    __param(3, (0, mongoose_1.InjectModel)(master_area_schema_1.MasterArea.name)),
+    __param(4, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
+    __param(5, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
-        notifications_service_1.NotificationsService])
+        notifications_service_1.NotificationsService,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model])
 ], GlobalNewsService);
 //# sourceMappingURL=global-news.service.js.map

@@ -2,6 +2,7 @@ import { Document, Types } from 'mongoose';
 import { TenantStatus } from '../../shared/types';
 export type TenantDocument = Tenant & Document;
 export declare class Tenant {
+    newsAreaId?: Types.ObjectId;
     slug: string;
     name: string;
     title?: string;
@@ -36,6 +37,9 @@ export declare class Tenant {
         platformName?: string;
         title?: string;
         logoUrl?: string;
+        partyLogoUrl?: string;
+        liveUrl?: string;
+        liveUntil?: string;
         logo?: string;
         faviconUrl?: string;
         pwaIconUrl?: string;
@@ -113,6 +117,15 @@ export declare const TenantSchema: import("mongoose").Schema<Tenant, import("mon
 }, "id"> & import("mongoose").HydratedDocumentOverrides<{
     id: string;
 }>, {
+    newsAreaId?: import("mongoose").SchemaDefinitionProperty<Types.ObjectId | undefined, Tenant, Document<unknown, {}, Tenant, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
     slug?: import("mongoose").SchemaDefinitionProperty<string, Tenant, Document<unknown, {}, Tenant, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Tenant & {
@@ -275,6 +288,9 @@ export declare const TenantSchema: import("mongoose").Schema<Tenant, import("mon
         platformName?: string;
         title?: string;
         logoUrl?: string;
+        partyLogoUrl?: string;
+        liveUrl?: string;
+        liveUntil?: string;
         logo?: string;
         faviconUrl?: string;
         pwaIconUrl?: string;

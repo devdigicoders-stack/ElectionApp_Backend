@@ -109,7 +109,7 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
             try {
                 const [usersWithTokens, adminsWithTokens, devicesWithTokens] = await Promise.all([
                     userIds.length > 0 ? this.userModel.find({ _id: { $in: userIds } }).select('fcmTokens') : [],
-                    this.adminUserModel.find({ tenantId: tenant._id }).select('fcmTokens'),
+                    notification.target === types_1.NotificationTarget.SPECIFIC ? [] : this.adminUserModel.find({ tenantId: tenant._id }).select('fcmTokens'),
                     notification.target === types_1.NotificationTarget.ALL
                         ? this.pushDeviceModel.find({ tenantId: tenant._id, isActive: true }).select('token')
                         : [],
@@ -500,6 +500,9 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         if (cleanToken.length < 100 || cleanToken.length > 4096) {
             return { success: false, message: 'Invalid FCM token' };
         }
+        if (platform === 'android' && await this.pushDeviceModel.exists({ token: cleanToken, needsRefresh: true })) {
+            return { success: false, refreshToken: true, message: 'Obtain a fresh FCM token' };
+        }
         await Promise.all([
             this.userModel.updateMany({ fcmTokens: cleanToken }, { $pull: { fcmTokens: cleanToken } }),
             this.adminUserModel.updateMany({ fcmTokens: cleanToken }, { $pull: { fcmTokens: cleanToken } }),
@@ -515,9 +518,9 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
         }, { upsert: true, new: true, setDefaultsOnInsert: true });
         return { success: true, message: 'Push device registered successfully' };
     }
-    async sendGlobalNewsPush(article) {
+    async sendLocalNewsPush(tenantId, newsAreaId, article) {
         const tenants = await this.tenantModel
-            .find({ status: { $in: [types_1.TenantStatus.ACTIVE, types_1.TenantStatus.TRIAL] } })
+            .find({ _id: tenantId, newsAreaId, status: { $in: [types_1.TenantStatus.ACTIVE, types_1.TenantStatus.TRIAL] } })
             .select('_id name branding')
             .lean();
         if (!tenants.length) {
@@ -607,12 +610,21 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
             const tenantName = branding.platformName || branding.title || tenant.name || 'Campaign';
             const tokens = [...tokenSet];
             const result = await this.firebaseService.sendMulticastPush(tokens, {
+                onUnregistered: async (invalid) => {
+                    const filter = { tenantId: tenant._id, fcmTokens: { $in: invalid } };
+                    const remove = { $pull: { fcmTokens: { $in: invalid } } };
+                    await Promise.all([
+                        this.pushDeviceModel.updateMany({ tenantId: tenant._id, token: { $in: invalid } }, { $set: { isActive: false, needsRefresh: true } }),
+                        this.userModel.updateMany(filter, remove),
+                        this.adminUserModel.updateMany(filter, remove),
+                    ]);
+                },
                 title: `${tenantName} • Live News`.slice(0, 120),
                 body: article.title.slice(0, 240),
                 imageUrl: article.imageUrl || undefined,
                 iconUrl,
                 data: {
-                    type: 'global_news',
+                    type: 'global_news', tenantId: String(tenantId),
                     articleId: article.id,
                     articleUrl: article.articleUrl,
                     category: article.category,

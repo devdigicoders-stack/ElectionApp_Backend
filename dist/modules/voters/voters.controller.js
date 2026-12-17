@@ -27,7 +27,7 @@ let SuperAdminVotersController = class SuperAdminVotersController {
         return this.votersService.bulkUploadForTenant(tenantId, dto);
     }
     listForTenant(tenantId, search, constituency, boothNumber, page, limit) {
-        return this.votersService.listForTenant(tenantId, {
+        return this.votersService.listForTenant(tenantId, { admin: true,
             search,
             constituency,
             boothNumber,
@@ -79,7 +79,7 @@ let AdminVotersController = class AdminVotersController {
         this.votersService = votersService;
     }
     listVoters(req, search, constituency, boothNumber, page, limit) {
-        return this.votersService.listForTenant(req.tenant._id, {
+        return this.votersService.listForTenant(req.tenant._id, { admin: true,
             search,
             constituency,
             boothNumber,
@@ -131,6 +131,9 @@ exports.AdminVotersController = AdminVotersController = __decorate([
     __metadata("design:paramtypes", [voters_service_1.VotersService])
 ], AdminVotersController);
 let CitizenVotersController = class CitizenVotersController {
+    suggestions(req, prefix) {
+        return this.votersService.suggest(req.tenant._id, prefix);
+    }
     constructor(votersService) {
         this.votersService = votersService;
     }
@@ -148,6 +151,14 @@ let CitizenVotersController = class CitizenVotersController {
     }
 };
 exports.CitizenVotersController = CitizenVotersController;
+__decorate([
+    (0, common_1.Get)('suggestions'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Query)('prefix')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], CitizenVotersController.prototype, "suggestions", null);
 __decorate([
     (0, common_1.Get)(),
     __param(0, (0, common_1.Req)()),

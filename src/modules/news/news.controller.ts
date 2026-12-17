@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { NewsService } from './news.service';
 import { TenantRequest } from '../../common/middleware/tenant.middleware';
+import { TenantEditorGuard } from '../../common/guards/tenant-editor.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import {
   CreateNewsDto,
@@ -29,7 +30,7 @@ export class NewsController {
    * POST /news
    */
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   create(@Req() req: TenantRequest & { user: any }, @Body() dto: CreateNewsDto) {
     return this.newsService.create(req.tenant, dto, req.user);
   }
@@ -48,7 +49,7 @@ export class NewsController {
    * GET /news/admin
    */
   @Get('admin')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   findAllAdmin(@Req() req: TenantRequest, @Query() query: QueryNewsDto) {
     return this.newsService.findAllAdmin(req.tenant, query);
   }
@@ -67,7 +68,7 @@ export class NewsController {
    * GET /news/stats
    */
   @Get('stats')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   getStats(@Req() req: TenantRequest) {
     return this.newsService.getStats(req.tenant);
   }
@@ -77,7 +78,7 @@ export class NewsController {
    * GET /news/admin/:id
    */
   @Get('admin/:id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   findOneAdmin(@Req() req: TenantRequest, @Param('id') id: string) {
     return this.newsService.findOne(req.tenant, id, false);
   }
@@ -96,7 +97,7 @@ export class NewsController {
    * PATCH /news/:id
    */
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   update(
     @Req() req: TenantRequest,
     @Param('id') id: string,
@@ -110,7 +111,7 @@ export class NewsController {
    * PATCH /news/:id/status
    */
   @Patch(':id/status')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   updateStatus(
     @Req() req: TenantRequest,
     @Param('id') id: string,
@@ -124,7 +125,7 @@ export class NewsController {
    * DELETE /news/:id
    */
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TenantEditorGuard)
   remove(@Req() req: TenantRequest, @Param('id') id: string) {
     return this.newsService.remove(req.tenant, id);
   }

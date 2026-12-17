@@ -15,6 +15,7 @@ export declare class FirebaseService implements OnModuleInit {
         projectId?: string;
     }>;
     sendMulticastPush(tokens: string[], payload: {
+        onUnregistered?: (tokens: string[]) => Promise<void>;
         title: string;
         body: string;
         data?: Record<string, string>;

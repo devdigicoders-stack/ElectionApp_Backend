@@ -24,6 +24,9 @@ let SocialMediaController = class SocialMediaController {
     constructor(socialMediaService) {
         this.socialMediaService = socialMediaService;
     }
+    live(req) {
+        return this.socialMediaService.getLiveBroadcast(req.tenant);
+    }
     getPosts(req, query) {
         return this.socialMediaService.getPosts(req.tenant, query);
     }
@@ -51,6 +54,13 @@ let SocialMediaController = class SocialMediaController {
     }
 };
 exports.SocialMediaController = SocialMediaController;
+__decorate([
+    (0, common_1.Get)('live'),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], SocialMediaController.prototype, "live", null);
 __decorate([
     (0, common_1.Get)('posts'),
     __param(0, (0, common_1.Req)()),

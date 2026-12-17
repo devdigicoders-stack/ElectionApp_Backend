@@ -152,6 +152,11 @@ export class Complaint {
   @Prop({ default: false })
   isPublic: boolean;
 
+  // Hash of a high-entropy citizen tracking link token. The raw token is only
+  // returned once at submission and never stored in the database.
+  @Prop({ select: false })
+  trackingTokenHash?: string;
+
   @Prop({ default: null })
   publishedAt?: Date;
 
@@ -190,3 +195,4 @@ ComplaintSchema.index({ tenantId: 1, userId: 1 });
 ComplaintSchema.index({ tenantId: 1, assignedTo: 1 });
 ComplaintSchema.index({ tenantId: 1, createdAt: -1 });
 ComplaintSchema.index({ tenantId: 1, complaintNumber: 1 });
+ComplaintSchema.index({ trackingTokenHash: 1 }, { sparse: true });

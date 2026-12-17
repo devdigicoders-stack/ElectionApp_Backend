@@ -348,12 +348,19 @@ export declare class MasterAreasService {
     }>;
     provisionTenantFromMaster(tenantId: string, options: {
         stateId: string;
-        scopeType: 'lok_sabha' | 'vidhan_sabha' | 'district' | 'state';
+        scopeType: AreaLevelType;
         scopeId: string;
     }): Promise<{
+        success: boolean;
+        scope: string;
+        message?: undefined;
+        levelsConfigured?: undefined;
+        areasCreated?: undefined;
+    } | {
         success: boolean;
         message: string;
         levelsConfigured: string[];
         areasCreated: number;
+        scope?: undefined;
     }>;
 }

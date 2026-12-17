@@ -234,6 +234,16 @@ export class VotersService {
     };
   }
 
+  async suggest(tenantId: string | Types.ObjectId, value: string) {
+    const prefix = String(value || '').trim().toUpperCase();
+    // Indian EPIC numbers have three letters followed by seven digits. Allow
+    // suggestions from the first digit so the picker stays useful while typing.
+    if (!/^[A-Z]{3}\d{1,6}$/.test(prefix)) return [];
+    const rows = await this.voterModel.find({ tenantId, epicNumber: new RegExp('^' + prefix + '\\d{' + (10 - prefix.length) + '}$') })
+      .select('epicNumber -_id').sort({ epicNumber: 1 }).limit(6).lean();
+    return rows.map(row => row.epicNumber);
+  }
+
   async lookupByEpic(tenantId: string | Types.ObjectId, epicNumber: string) {
     const tId = typeof tenantId === 'string' ? this.toObjectId(tenantId) : tenantId;
     const epic = epicNumber.trim().toUpperCase();

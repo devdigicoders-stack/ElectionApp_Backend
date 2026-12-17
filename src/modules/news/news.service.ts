@@ -67,7 +67,9 @@ export class NewsService {
       ? new Date(dto.scheduledPublishDate)
       : undefined;
 
-    const status = dto.status || NewsStatus.PUBLISHED;
+    const status = dto.status || NewsStatus.DRAFT;
+    this.checkReview(status, dto.leaderReviewed, dto);
+
 
     const created = await this.newsModel.create({
       tenantId: tenant._id,
@@ -81,6 +83,7 @@ export class NewsService {
       author,
       publishDate,
       status,
+      leaderReviewed: status === NewsStatus.PUBLISHED,
       scheduledPublishDate,
       areaId: dto.areaId ? new Types.ObjectId(dto.areaId) : undefined,
       tags: dto.tags || [],
@@ -89,31 +92,19 @@ export class NewsService {
       createdBy: user?.sub ? new Types.ObjectId(user.sub) : undefined,
     });
 
-    // Send FCM notification for new published news
-    if (status === NewsStatus.PUBLISHED) {
-      try {
-        const areaId = dto.areaId;
-        await this.notificationsService.sendQuickPush(tenant, {
-          title: 'New Article: ' + created.title,
-          body: created.shortDescription || 'New article published',
-          data: {
-            type: 'news',
-            newsId: created._id.toString(),
-            actionUrl: `/news/${created.slug}`,
-            areaId: areaId,
-          },
-        });
-      } catch (err) {
-        this.logger.warn('FCM notification for new news failed', err);
-      }
-    }
-
     return created;
   }
 
   /**
    * Public list of published news/articles with search and filtering
    */
+  private checkReview(status: NewsStatus, reviewed: boolean | undefined, article: {title?: string; content?: string; shortDescription?: string}) {
+    if (status !== NewsStatus.PUBLISHED) return;
+    if (reviewed !== true || ![article.title, article.shortDescription, article.content].every(v => v?.replace(/<[^>]*>/g, '').trim())) {
+      throw new BadRequestException('Confirm this is verified, positive news about your leader before publishing');
+    }
+  }
+
   async findAllPublished(tenant: TenantDocument, query: QueryNewsDto) {
     const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
@@ -122,7 +113,7 @@ export class NewsService {
     const now = new Date();
     const filter: any = {
       tenantId: tenant._id,
-      status: NewsStatus.PUBLISHED,
+      status: NewsStatus.PUBLISHED, leaderReviewed: true,
       publishDate: { $lte: now },
     };
 
@@ -248,6 +239,7 @@ export class NewsService {
 
     if (isPublic) {
       query.status = NewsStatus.PUBLISHED;
+      query.leaderReviewed = true;
       query.publishDate = { $lte: new Date() };
     }
 
@@ -274,7 +266,7 @@ export class NewsService {
    */
   async getCategories(tenant: TenantDocument) {
     const categories = await this.newsModel.aggregate([
-      { $match: { tenantId: tenant._id, status: NewsStatus.PUBLISHED } },
+      { $match: { tenantId: tenant._id, status: NewsStatus.PUBLISHED, leaderReviewed: true, publishDate: { $lte: new Date() } } },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);
@@ -368,7 +360,10 @@ export class NewsService {
     if (dto.category !== undefined) news.category = dto.category.trim();
     if (dto.author !== undefined) news.author = { ...news.author, ...dto.author };
     if (dto.publishDate !== undefined) news.publishDate = new Date(dto.publishDate);
+    const wasLive = news.status === NewsStatus.PUBLISHED && news.leaderReviewed;
     if (dto.status !== undefined) news.status = dto.status;
+    this.checkReview(news.status, dto.leaderReviewed, news);
+    news.leaderReviewed = news.status === NewsStatus.PUBLISHED;
     if (dto.scheduledPublishDate !== undefined) {
       news.scheduledPublishDate = dto.scheduledPublishDate ? new Date(dto.scheduledPublishDate) : undefined;
     }
@@ -394,6 +389,8 @@ export class NewsService {
     });
     if (!news) throw new NotFoundException('News article not found');
 
+    this.checkReview(dto.status, dto.leaderReviewed, news);
+    news.leaderReviewed = dto.status === NewsStatus.PUBLISHED;
     const previousStatus = news.status;
     news.status = dto.status;
     if (dto.status === NewsStatus.PUBLISHED && !news.publishDate) {
@@ -404,25 +401,6 @@ export class NewsService {
     }
 
     await news.save();
-
-    // Send FCM notification when article is published
-    if (dto.status === NewsStatus.PUBLISHED && previousStatus !== NewsStatus.PUBLISHED) {
-      try {
-        const areaId = news.areaId?.toString();
-        await this.notificationsService.sendQuickPush(tenant, {
-          title: 'New Article: ' + news.title,
-          body: news.shortDescription || 'New article published',
-          data: {
-            type: 'news',
-            newsId: news._id.toString(),
-            actionUrl: `/news/${news.slug}`,
-            areaId: areaId,
-          },
-        });
-      } catch (err) {
-        this.logger.warn('FCM notification for published news failed', err);
-      }
-    }
 
     return news;
   }

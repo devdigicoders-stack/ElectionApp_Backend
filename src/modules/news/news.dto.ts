@@ -51,6 +51,10 @@ export class CreateNewsDto {
   publishDate?: string;
 
   @IsOptional()
+  @IsBoolean()
+  leaderReviewed?: boolean;
+
+  @IsOptional()
   @IsEnum(NewsStatus)
   status?: NewsStatus;
 
@@ -119,6 +123,10 @@ export class UpdateNewsDto {
   publishDate?: string;
 
   @IsOptional()
+  @IsBoolean()
+  leaderReviewed?: boolean;
+
+  @IsOptional()
   @IsEnum(NewsStatus)
   status?: NewsStatus;
 
@@ -145,6 +153,10 @@ export class UpdateNewsDto {
 }
 
 export class UpdateNewsStatusDto {
+  @IsOptional()
+  @IsBoolean()
+  leaderReviewed?: boolean;
+
   @IsEnum(NewsStatus)
   status: NewsStatus;
 

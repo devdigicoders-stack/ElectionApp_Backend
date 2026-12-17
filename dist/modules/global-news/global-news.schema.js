@@ -11,9 +11,18 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RssSourceSchema = exports.RssSource = exports.GlobalNewsSchema = exports.GlobalNews = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 let GlobalNews = class GlobalNews {
 };
 exports.GlobalNews = GlobalNews;
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, required: true }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], GlobalNews.prototype, "tenantId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ required: true }),
+    __metadata("design:type", String)
+], GlobalNews.prototype, "scopeKey", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true }),
     __metadata("design:type", String)
@@ -98,11 +107,24 @@ __decorate([
     (0, mongoose_1.Prop)({ default: false, index: true }),
     __metadata("design:type", Boolean)
 ], GlobalNews.prototype, "isHidden", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean }),
+    __metadata("design:type", Boolean)
+], GlobalNews.prototype, "pushPending", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: 0 }),
+    __metadata("design:type", Number)
+], GlobalNews.prototype, "pushAttempts", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], GlobalNews.prototype, "nextPushAt", void 0);
 exports.GlobalNews = GlobalNews = __decorate([
-    (0, mongoose_1.Schema)({ timestamps: true })
+    (0, mongoose_1.Schema)({ timestamps: true, collection: 'tenant_local_news' })
 ], GlobalNews);
 exports.GlobalNewsSchema = mongoose_1.SchemaFactory.createForClass(GlobalNews);
-exports.GlobalNewsSchema.index({ guid: 1 }, { unique: true });
+exports.GlobalNewsSchema.index({ tenantId: 1, scopeKey: 1, publishedAt: -1 });
+exports.GlobalNewsSchema.index({ tenantId: 1, scopeKey: 1, guid: 1 }, { unique: true });
 exports.GlobalNewsSchema.index({ articleUrl: 1 });
 exports.GlobalNewsSchema.index({ category: 1, language: 1, publishedAt: -1 });
 exports.GlobalNewsSchema.index({ categories: 1, language: 1, publishedAt: -1 });

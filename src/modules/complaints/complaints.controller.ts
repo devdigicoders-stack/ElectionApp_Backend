@@ -120,6 +120,12 @@ export class ComplaintsController {
     return this.complaintsService.findPublic(req.tenant, query);
   }
 
+  @Get('track/:token')
+  @SetMetadata(IS_PUBLIC, true)
+  trackByLink(@Req() req: TenantRequest, @Param('token') token: string) {
+    return this.complaintsService.trackByToken(req.tenant, token);
+  }
+
   // ══════════════════════════════════════════════════════════════
   // COMPLAINT ANALYTICS (SRS Sec 17)
   // ══════════════════════════════════════════════════════════════

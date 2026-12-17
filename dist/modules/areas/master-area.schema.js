@@ -25,6 +25,7 @@ __decorate([
 ], MasterArea.prototype, "code", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
+        type: String,
         required: true,
         enum: [
             'state',

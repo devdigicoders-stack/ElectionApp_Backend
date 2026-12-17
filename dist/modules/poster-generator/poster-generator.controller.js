@@ -14,11 +14,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PosterGeneratorController = void 0;
 const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
 const platform_express_1 = require("@nestjs/platform-express");
 const multer_1 = require("multer");
 const path_1 = require("path");
 const fs_1 = require("fs");
 const poster_generator_service_1 = require("./poster-generator.service");
+const poster_workspace_schema_1 = require("./poster-workspace.schema");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
 const feature_guard_1 = require("../../common/guards/feature.guard");
@@ -26,8 +29,63 @@ const feature_decorator_1 = require("../../common/decorators/feature.decorator")
 const types_1 = require("../../shared/types");
 const poster_dto_1 = require("./poster.dto");
 let PosterGeneratorController = class PosterGeneratorController {
-    constructor(posterService) {
+    constructor(posterService, workspaceModel) {
         this.posterService = posterService;
+        this.workspaceModel = workspaceModel;
+    }
+    getWorkspace(req) {
+        return this.workspaceModel
+            .find({ tenantId: req.tenant._id, userId: req.user.sub })
+            .sort({ createdAt: -1 })
+            .lean();
+    }
+    async uploadWorkspaceAsset(req, body, file) {
+        if (!file)
+            throw new common_1.BadRequestException('Please upload a PNG, JPG, or WebP image.');
+        const kind = body.kind || 'photo';
+        if (!['photo', 'template', 'preview'].includes(kind)) {
+            throw new common_1.BadRequestException('Unsupported poster asset type.');
+        }
+        const relativePath = file.path
+            .replace(process.cwd(), '')
+            .replace(/\\/g, '/');
+        return this.workspaceModel.create({
+            tenantId: req.tenant._id,
+            userId: new mongoose_2.Types.ObjectId(req.user.sub),
+            kind,
+            name: body.name?.trim() || file.originalname,
+            fileUrl: relativePath.startsWith('/') ? relativePath : `/${relativePath}`,
+        });
+    }
+    async saveWorkspaceDesign(req, body) {
+        if (!body.designData || typeof body.designData !== 'object') {
+            throw new common_1.BadRequestException('Poster design data is required.');
+        }
+        return this.workspaceModel.create({
+            tenantId: req.tenant._id,
+            userId: new mongoose_2.Types.ObjectId(req.user.sub),
+            kind: 'design',
+            name: body.name?.trim() || 'Saved poster',
+            previewUrl: body.previewUrl || '',
+            designData: body.designData,
+        });
+    }
+    async deleteWorkspaceItem(req, id) {
+        if (!mongoose_2.Types.ObjectId.isValid(id))
+            throw new common_1.BadRequestException('Invalid poster library item.');
+        const item = await this.workspaceModel.findOneAndDelete({
+            _id: id,
+            tenantId: req.tenant._id,
+            userId: req.user.sub,
+        });
+        if (!item)
+            throw new common_1.NotFoundException('Poster library item not found.');
+        if (item.fileUrl) {
+            const filePath = (0, path_1.join)(process.cwd(), item.fileUrl.replace(/^\//, ''));
+            if ((0, fs_1.existsSync)(filePath))
+                (0, fs_1.unlinkSync)(filePath);
+        }
+        return { message: 'Poster library item deleted.' };
     }
     createTemplate(req, body, file) {
         let parsedFields = body.fields;
@@ -192,6 +250,61 @@ let PosterGeneratorController = class PosterGeneratorController {
     }
 };
 exports.PosterGeneratorController = PosterGeneratorController;
+__decorate([
+    (0, common_1.Get)('workspace'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], PosterGeneratorController.prototype, "getWorkspace", null);
+__decorate([
+    (0, common_1.Post)('workspace/assets'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('asset', {
+        storage: (0, multer_1.diskStorage)({
+            destination: (req, _file, cb) => {
+                const tenantSlug = req.tenant?.slug || 'general';
+                const userId = String(req.user?.sub || 'user').replace(/[^A-Za-z0-9_-]/g, '_');
+                const dir = (0, path_1.join)(process.cwd(), 'uploads', tenantSlug, 'poster-workspace', userId);
+                if (!(0, fs_1.existsSync)(dir))
+                    (0, fs_1.mkdirSync)(dir, { recursive: true });
+                cb(null, dir);
+            },
+            filename: (_req, file, cb) => {
+                cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${(0, path_1.extname)(file.originalname).toLowerCase()}`);
+            },
+        }),
+        limits: { fileSize: 15 * 1024 * 1024 },
+        fileFilter: (_req, file, cb) => {
+            cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype));
+        },
+    })),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.UploadedFile)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object, Object]),
+    __metadata("design:returntype", Promise)
+], PosterGeneratorController.prototype, "uploadWorkspaceAsset", null);
+__decorate([
+    (0, common_1.Post)('workspace/designs'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], PosterGeneratorController.prototype, "saveWorkspaceDesign", null);
+__decorate([
+    (0, common_1.Delete)('workspace/:id'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", Promise)
+], PosterGeneratorController.prototype, "deleteWorkspaceItem", null);
 __decorate([
     (0, common_1.Post)('templates'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
@@ -393,6 +506,8 @@ exports.PosterGeneratorController = PosterGeneratorController = __decorate([
     (0, common_1.Controller)('poster-generator'),
     (0, common_1.UseGuards)(feature_guard_1.FeatureGuard),
     (0, feature_decorator_1.RequireFeature)(types_1.FeatureKey.POSTER_GENERATOR),
-    __metadata("design:paramtypes", [poster_generator_service_1.PosterGeneratorService])
+    __param(1, (0, mongoose_1.InjectModel)(poster_workspace_schema_1.PosterWorkspaceItem.name)),
+    __metadata("design:paramtypes", [poster_generator_service_1.PosterGeneratorService,
+        mongoose_2.Model])
 ], PosterGeneratorController);
 //# sourceMappingURL=poster-generator.controller.js.map

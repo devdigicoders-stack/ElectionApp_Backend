@@ -67,6 +67,10 @@ __decorate([
     __metadata("design:type", String)
 ], Voter.prototype, "fatherOrHusbandName", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], Voter.prototype, "dob", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: Number, default: null }),
     __metadata("design:type", Object)
 ], Voter.prototype, "age", void 0);

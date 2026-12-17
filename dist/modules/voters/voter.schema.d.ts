@@ -78,6 +78,7 @@ export declare class Voter {
     epicNumber: string;
     name: string;
     fatherOrHusbandName: string;
+    dob?: Date;
     age?: number | null;
     gender: string;
     boothNumber: string;
@@ -136,6 +137,15 @@ export declare const VoterSchema: import("mongoose").Schema<Voter, import("mongo
         id: string;
     }>> | undefined;
     fatherOrHusbandName?: import("mongoose").SchemaDefinitionProperty<string, Voter, Document<unknown, {}, Voter, {
+        id: string;
+    }, import("mongoose").DefaultSchemaOptions> & Omit<Voter & {
+        _id: Types.ObjectId;
+    } & {
+        __v: number;
+    }, "id"> & import("mongoose").HydratedDocumentOverrides<{
+        id: string;
+    }>> | undefined;
+    dob?: import("mongoose").SchemaDefinitionProperty<Date | undefined, Voter, Document<unknown, {}, Voter, {
         id: string;
     }, import("mongoose").DefaultSchemaOptions> & Omit<Voter & {
         _id: Types.ObjectId;

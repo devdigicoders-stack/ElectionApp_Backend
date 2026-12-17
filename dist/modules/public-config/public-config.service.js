@@ -13,6 +13,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PublicConfigService = void 0;
+const global_news_service_1 = require("../global-news/global-news.service");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
@@ -25,11 +26,11 @@ const about_leader_schema_1 = require("../about-leader/about-leader.schema");
 const news_schema_1 = require("../news/news.schema");
 const event_schema_1 = require("../events/event.schema");
 const manifesto_schema_1 = require("../manifesto/manifesto.schema");
-const types_1 = require("../../shared/types");
 const website_cms_defaults_1 = require("../tenants/website-cms.defaults");
 const social_token_crypto_1 = require("../social-media/social-token.crypto");
 let PublicConfigService = class PublicConfigService {
-    constructor(featureModel, areaLevelModel, bannerModel, galleryModel, workModel, aboutLeaderModel, newsModel, eventModel, manifestoModel) {
+    constructor(localNews, featureModel, areaLevelModel, bannerModel, galleryModel, workModel, aboutLeaderModel, newsModel, eventModel, manifestoModel) {
+        this.localNews = localNews;
         this.featureModel = featureModel;
         this.areaLevelModel = areaLevelModel;
         this.bannerModel = bannerModel;
@@ -54,7 +55,7 @@ let PublicConfigService = class PublicConfigService {
             this.bannerModel.find({ ...scope, isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
             this.galleryModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).select('-__v').lean(),
             this.workModel.find({ ...scope, isPublished: true }).sort({ createdAt: -1 }).limit(30).select('-__v').lean(),
-            this.newsModel.find({ ...scope, status: types_1.NewsStatus.PUBLISHED }).sort({ publishDate: -1, createdAt: -1 }).limit(24).select('-__v').lean(),
+            this.localNews.preview(tenant, 24),
             this.eventModel.find({ ...scope, isPublished: true, isActive: { $ne: false } }).sort({ startDate: -1 }).limit(24).select('-__v').lean(),
             this.manifestoModel.find({ ...scope, isPublished: true }).sort({ sortOrder: 1, createdAt: -1 }).limit(30).select('-__v').lean(),
         ]);
@@ -113,16 +114,17 @@ let PublicConfigService = class PublicConfigService {
 exports.PublicConfigService = PublicConfigService;
 exports.PublicConfigService = PublicConfigService = __decorate([
     (0, common_1.Injectable)(),
-    __param(0, (0, mongoose_1.InjectModel)(tenant_feature_schema_1.TenantFeature.name)),
-    __param(1, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
-    __param(2, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
-    __param(3, (0, mongoose_1.InjectModel)(gallery_schema_1.GalleryItem.name)),
-    __param(4, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
-    __param(5, (0, mongoose_1.InjectModel)(about_leader_schema_1.AboutLeader.name)),
-    __param(6, (0, mongoose_1.InjectModel)(news_schema_1.News.name)),
-    __param(7, (0, mongoose_1.InjectModel)(event_schema_1.Event.name)),
-    __param(8, (0, mongoose_1.InjectModel)(manifesto_schema_1.Manifesto.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
+    __param(1, (0, mongoose_1.InjectModel)(tenant_feature_schema_1.TenantFeature.name)),
+    __param(2, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
+    __param(3, (0, mongoose_1.InjectModel)(banner_schema_1.Banner.name)),
+    __param(4, (0, mongoose_1.InjectModel)(gallery_schema_1.GalleryItem.name)),
+    __param(5, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
+    __param(6, (0, mongoose_1.InjectModel)(about_leader_schema_1.AboutLeader.name)),
+    __param(7, (0, mongoose_1.InjectModel)(news_schema_1.News.name)),
+    __param(8, (0, mongoose_1.InjectModel)(event_schema_1.Event.name)),
+    __param(9, (0, mongoose_1.InjectModel)(manifesto_schema_1.Manifesto.name)),
+    __metadata("design:paramtypes", [global_news_service_1.GlobalNewsService,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,

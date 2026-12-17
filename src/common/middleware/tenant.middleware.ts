@@ -17,6 +17,10 @@ export class TenantMiddleware implements NestMiddleware {
     // 1. Header resolution (Postman, mobile apps, direct API clients)
     const headerSlug = (req.headers['x-tenant-slug'] as string) || (req.headers['x-tenant'] as string);
     const headerTenantId = req.headers['x-tenant-id'] as string;
+    const localFeed = /\/(api\/news|admin\/rss)(?:\/|$)/.test(req.originalUrl.split('?')[0]);
+    if (localFeed && (!headerSlug && !headerTenantId || req.query.tenantId || req.query.tenant)) {
+      throw new BadRequestException('Local news requires a tenant header and disallows tenant query overrides');
+    }
     const querySlug = req.query?.['tenant'] as string;
     const queryTenantId = req.query?.['tenantId'] as string;
     const explicitDomainRaw =

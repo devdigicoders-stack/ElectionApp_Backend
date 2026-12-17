@@ -170,11 +170,7 @@ export declare class CitizenDashboardController {
         }> & {
             __v: number;
         })[];
-        latestNews: (import("../news/news.schema").News & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        latestNews: any[];
         unreadNotificationsCount: number;
     }>;
     getCitizenProfile(req: TenantRequest & {
@@ -457,11 +453,7 @@ export declare class DashboardCitizenAliasController {
         }> & {
             __v: number;
         })[];
-        latestNews: (import("../news/news.schema").News & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        latestNews: any[];
         unreadNotificationsCount: number;
     }>;
 }

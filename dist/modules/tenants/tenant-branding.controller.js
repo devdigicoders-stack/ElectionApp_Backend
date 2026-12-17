@@ -16,6 +16,7 @@ exports.TenantBrandingController = void 0;
 const common_1 = require("@nestjs/common");
 const tenants_service_1 = require("./tenants.service");
 const tenant_dto_1 = require("./tenant.dto");
+const tenant_editor_guard_1 = require("../../common/guards/tenant-editor.guard");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 let TenantBrandingController = class TenantBrandingController {
     constructor(tenantsService) {
@@ -39,6 +40,7 @@ __decorate([
 ], TenantBrandingController.prototype, "getMyBranding", null);
 __decorate([
     (0, common_1.Patch)(),
+    (0, common_1.UseGuards)(tenant_editor_guard_1.TenantEditorGuard),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
