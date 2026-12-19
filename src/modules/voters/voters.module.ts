@@ -5,6 +5,7 @@ import { User, UserSchema } from '../users/user.schema';
 import { BirthdayJob } from './birthday.job';
 import { Tenant, TenantSchema } from '../tenants/tenant.schema';
 import { VotersService } from './voters.service';
+import { DltSmsService } from '../../common/services/dlt-sms.service';
 import {
   SuperAdminVotersController,
   AdminVotersController,
@@ -18,7 +19,7 @@ import {
     { name: User.name, schema: UserSchema },
   ])],
   controllers: [SuperAdminVotersController, AdminVotersController, CitizenVotersController],
-  providers: [VotersService, BirthdayJob],
-  exports: [VotersService],
+  providers: [VotersService, BirthdayJob, DltSmsService],
+  exports: [VotersService, DltSmsService],
 })
 export class VotersModule {}

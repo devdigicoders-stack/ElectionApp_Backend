@@ -178,7 +178,16 @@ let NotificationsService = NotificationsService_1 = class NotificationsService {
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
             .limit(limit);
-        return readRecords.filter((r) => r.notificationId !== null);
+        const filtered = readRecords.filter((r) => r.notificationId !== null);
+        if (filtered.length > 0)
+            return filtered;
+        const fallback = await this.notificationModel
+            .find({ tenantId: tenant._id })
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean();
+        return fallback.map((n) => ({ notificationId: n, isRead: false, createdAt: n.createdAt }));
     }
     async markRead(userId, notificationId) {
         return this.readModel.findOneAndUpdate({ userId, notificationId }, { isRead: true }, { new: true });

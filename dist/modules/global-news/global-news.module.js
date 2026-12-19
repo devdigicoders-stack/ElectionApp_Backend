@@ -14,6 +14,7 @@ const global_news_schema_1 = require("./global-news.schema");
 const global_news_service_1 = require("./global-news.service");
 const global_news_controller_1 = require("./global-news.controller");
 const notifications_module_1 = require("../notifications/notifications.module");
+const voters_module_1 = require("../voters/voters.module");
 let GlobalNewsModule = class GlobalNewsModule {
 };
 exports.GlobalNewsModule = GlobalNewsModule;
@@ -21,7 +22,7 @@ exports.GlobalNewsModule = GlobalNewsModule = __decorate([
     (0, common_1.Global)(),
     (0, common_1.Module)({
         imports: [
-            areas_module_1.AreasModule, notifications_module_1.NotificationsModule,
+            areas_module_1.AreasModule, notifications_module_1.NotificationsModule, voters_module_1.VotersModule,
             mongoose_1.MongooseModule.forFeature([
                 { name: global_news_schema_1.GlobalNews.name, schema: global_news_schema_1.GlobalNewsSchema },
                 { name: global_news_schema_1.RssSource.name, schema: global_news_schema_1.RssSourceSchema },

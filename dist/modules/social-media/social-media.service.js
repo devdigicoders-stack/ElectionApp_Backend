@@ -21,8 +21,13 @@ const mongoose_2 = require("mongoose");
 const node_stream_1 = require("node:stream");
 const social_media_post_schema_1 = require("./social-media-post.schema");
 const social_sync_state_schema_1 = require("./social-sync-state.schema");
-const tenant_schema_1 = require("../tenants/tenant.schema");
+const social_media_config_schema_1 = require("./schemas/social-media-config.schema");
+const social_media_sync_log_schema_1 = require("./schemas/social-media-sync-log.schema");
+const social_media_live_session_schema_1 = require("./schemas/social-media-live-session.schema");
+const social_media_notification_event_schema_1 = require("./schemas/social-media-notification-event.schema");
 const social_token_crypto_1 = require("./social-token.crypto");
+const tenant_schema_1 = require("../tenants/tenant.schema");
+const social_token_crypto_2 = require("./social-token.crypto");
 const notifications_service_1 = require("../notifications/notifications.service");
 const TOKEN_ERROR_CODES = new Set([190]);
 const RATE_LIMIT_ERROR_CODES = new Set([4, 17, 32, 613]);
@@ -32,10 +37,14 @@ const REQUEST_TIMEOUT_MS = 12000;
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
 const SCHEDULER_TICK_MS = 15000;
 let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
-    constructor(postModel, syncStateModel, tenantModel, configService, notificationsService) {
+    constructor(postModel, syncStateModel, tenantModel, socialConfigModel, syncLogModel, liveSessionModel, notifEventModel, configService, notificationsService) {
         this.postModel = postModel;
         this.syncStateModel = syncStateModel;
         this.tenantModel = tenantModel;
+        this.socialConfigModel = socialConfigModel;
+        this.syncLogModel = syncLogModel;
+        this.liveSessionModel = liveSessionModel;
+        this.notifEventModel = notifEventModel;
         this.configService = configService;
         this.notificationsService = notificationsService;
         this.logger = new common_1.Logger(SocialMediaService_1.name);
@@ -211,8 +220,8 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
     }
     async fetchAndStoreFreshPostMedia(tenant, post) {
         const rawSocial = (tenant.socialIntegration || {});
-        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(rawSocial);
-        const accessToken = (0, social_token_crypto_1.decryptSocialToken)(rawSocial.metaAccessTokenEncrypted, this.getCryptoSeed());
+        const safeSocial = (0, social_token_crypto_2.sanitizeSocialIntegration)(rawSocial);
+        const accessToken = (0, social_token_crypto_2.decryptSocialToken)(rawSocial.metaAccessTokenEncrypted, this.getCryptoSeed());
         if (!safeSocial.enabled || !accessToken) {
             throw new common_1.ForbiddenException('Social media integration is not configured');
         }
@@ -507,7 +516,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         const results = [];
         for (const tenant of tenants) {
             const tenantKey = tenant._id.toString();
-            const safe = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+            const safe = (0, social_token_crypto_2.sanitizeSocialIntegration)(tenant.socialIntegration);
             if (!safe.accessTokenConfigured || (!safe.facebookPageId && !safe.instagramBusinessId)) {
                 continue;
             }
@@ -554,7 +563,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             };
         }
         const rawSocial = (tenant.socialIntegration || {});
-        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(rawSocial);
+        const safeSocial = (0, social_token_crypto_2.sanitizeSocialIntegration)(rawSocial);
         if (!options.ignoreDisabled && !safeSocial.enabled) {
             return {
                 skipped: true,
@@ -562,7 +571,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
                 reason: 'Social media sync is disabled for this tenant',
             };
         }
-        const accessToken = (0, social_token_crypto_1.decryptSocialToken)(rawSocial.metaAccessTokenEncrypted, this.getCryptoSeed());
+        const accessToken = (0, social_token_crypto_2.decryptSocialToken)(rawSocial.metaAccessTokenEncrypted, this.getCryptoSeed());
         if (!accessToken) {
             const msg = 'Meta Page Access Token is not configured for this tenant.';
             await this.syncStateModel.findOneAndUpdate({ key: stateKey }, {
@@ -635,16 +644,9 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
                                 .limit(fbCount)
                                 .lean();
                             for (const post of newPosts) {
-                                await this.notificationsService.sendQuickPush(tenant, {
-                                    title: 'New Facebook Post',
-                                    body: post.caption || 'New post from Facebook page',
-                                    data: {
-                                        type: 'social_media',
-                                        platform: 'facebook',
-                                        postId: post._id.toString(),
-                                        actionUrl: `/social-media/posts/${post._id}`,
-                                    },
-                                });
+                                if (post.notificationSentAt)
+                                    continue;
+                                await this.sendPostNotificationManually(tenantIdStr, post._id.toString()).catch(() => { });
                             }
                         }
                         catch (err) {
@@ -682,16 +684,9 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
                                 .limit(igCount)
                                 .lean();
                             for (const post of newPosts) {
-                                await this.notificationsService.sendQuickPush(tenant, {
-                                    title: 'New Instagram Post',
-                                    body: post.caption || 'New post from Instagram',
-                                    data: {
-                                        type: 'social_media',
-                                        platform: 'instagram',
-                                        postId: post._id.toString(),
-                                        actionUrl: `/social-media/posts/${post._id}`,
-                                    },
-                                });
+                                if (post.notificationSentAt)
+                                    continue;
+                                await this.sendPostNotificationManually(tenantIdStr, post._id.toString()).catch(() => { });
                             }
                         }
                         catch (err) {
@@ -840,7 +835,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             /^https:\/\/(?:[a-z0-9-]+\.)*(?:facebook\.com|fb\.watch|instagram\.com|youtube\.com|youtu\.be)\//i.test(liveUrl)) {
             return { url: liveUrl };
         }
-        const config = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+        const config = (0, social_token_crypto_2.sanitizeSocialIntegration)(tenant.socialIntegration);
         if (!config.enabled || !config.facebookPageId || !config.accessTokenConfigured)
             return { url: '' };
         const key = String(tenant._id) + ':' + config.facebookPageId;
@@ -853,7 +848,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         return result;
     }
     async facebookLive(tenant, version, pageId) {
-        const token = (0, social_token_crypto_1.decryptSocialToken)(tenant.socialIntegration?.metaAccessTokenEncrypted, this.getCryptoSeed());
+        const token = (0, social_token_crypto_2.decryptSocialToken)(tenant.socialIntegration?.metaAccessTokenEncrypted, this.getCryptoSeed());
         if (!token)
             return { url: '' };
         const params = new URLSearchParams({ fields: 'id,status,permalink_url', broadcast_status: '["LIVE"]', limit: '5' });
@@ -869,7 +864,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
         const page = Math.max(1, Number(query.page || 1));
         const limit = Math.min(50, Math.max(1, Number(query.limit || 12)));
         const skip = (page - 1) * limit;
-        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+        const safeSocial = (0, social_token_crypto_2.sanitizeSocialIntegration)(tenant.socialIntegration);
         const hasFb = Boolean(safeSocial.facebookPageId);
         const hasIg = Boolean(safeSocial.instagramBusinessId);
         const hasCredentials = safeSocial.accessTokenConfigured && (hasFb || hasIg);
@@ -978,7 +973,7 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
     async getStatusForTenant(tenant) {
         const tenantIdStr = tenant._id.toString();
         const stateKey = this.getStateKey(tenant._id);
-        const safeSocial = (0, social_token_crypto_1.sanitizeSocialIntegration)(tenant.socialIntegration);
+        const safeSocial = (0, social_token_crypto_2.sanitizeSocialIntegration)(tenant.socialIntegration);
         const [syncState, totalCount, fbCount, igCount] = await Promise.all([
             this.syncStateModel.findOne({ key: stateKey }).lean(),
             this.postModel.countDocuments({ tenantId: tenant._id, isActive: true }),
@@ -1024,6 +1019,447 @@ let SocialMediaService = SocialMediaService_1 = class SocialMediaService {
             instagram: syncState?.instagram || null,
         };
     }
+    sanitizeConfigDoc(doc) {
+        if (!doc)
+            return null;
+        const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+        const hasToken = Boolean(obj.encryptedFacebookAccessToken);
+        delete obj.encryptedFacebookAccessToken;
+        return { ...obj, hasAccessToken: hasToken };
+    }
+    async getSanitizedConfig(tenantId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const cfg = await this.socialConfigModel.findOne({ tenantId: tId }).lean();
+        if (!cfg) {
+            return {
+                tenantId,
+                facebookEnabled: false,
+                instagramEnabled: false,
+                facebookLiveEnabled: false,
+                instagramLiveEnabled: false,
+                autoSyncEnabled: true,
+                autoPublishEnabled: true,
+                notificationEnabled: true,
+                syncIntervalMinutes: 5,
+                historicalImportLimit: 25,
+                connectionStatus: 'disconnected',
+                hasAccessToken: false,
+            };
+        }
+        return this.sanitizeConfigDoc(cfg);
+    }
+    async upsertTenantConfig(tenantId, body, userId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const update = { updatedBy: userId ? new mongoose_2.Types.ObjectId(userId) : null };
+        const allowed = [
+            'facebookEnabled',
+            'instagramEnabled',
+            'facebookLiveEnabled',
+            'instagramLiveEnabled',
+            'autoSyncEnabled',
+            'autoPublishEnabled',
+            'notificationEnabled',
+            'syncIntervalMinutes',
+            'historicalImportLimit',
+        ];
+        for (const key of allowed) {
+            if (body[key] !== undefined)
+                update[key] = body[key];
+        }
+        const doc = await this.socialConfigModel.findOneAndUpdate({ tenantId: tId }, { $set: update, $setOnInsert: { tenantId: tId, createdBy: update.updatedBy } }, { new: true, upsert: true });
+        return this.sanitizeConfigDoc(doc);
+    }
+    async connectTenantAccounts(tenantId, body, userId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const tenant = await this.tenantModel.findById(tId);
+        if (!tenant)
+            throw new common_1.NotFoundException('Tenant not found');
+        const fbPageId = String(body.facebookPageId || '').trim();
+        const igBusinessId = String(body.instagramBusinessId || '').trim();
+        const rawToken = String(body.facebookAccessToken || '').trim();
+        const encSecret = this.configService.get('SOCIAL_TOKEN_ENCRYPTION_KEY') ||
+            this.configService.get('JWT_SECRET') ||
+            'fallback-social-key';
+        const update = {
+            facebookPageId: fbPageId || undefined,
+            instagramBusinessId: igBusinessId || undefined,
+            facebookEnabled: body.facebookEnabled !== undefined ? Boolean(body.facebookEnabled) : Boolean(fbPageId),
+            instagramEnabled: body.instagramEnabled !== undefined ? Boolean(body.instagramEnabled) : Boolean(igBusinessId),
+            autoSyncEnabled: body.autoSyncEnabled !== undefined ? Boolean(body.autoSyncEnabled) : true,
+            autoPublishEnabled: body.autoPublishEnabled !== undefined ? Boolean(body.autoPublishEnabled) : true,
+            notificationEnabled: body.notificationEnabled !== undefined ? Boolean(body.notificationEnabled) : true,
+            syncIntervalMinutes: Number(body.syncIntervalMinutes) || 5,
+            connectionStatus: 'connected',
+            lastError: '',
+            updatedBy: userId ? new mongoose_2.Types.ObjectId(userId) : null,
+        };
+        if (rawToken) {
+            update.encryptedFacebookAccessToken = (0, social_token_crypto_1.encryptSocialToken)(rawToken, encSecret);
+            update.tokenValid = true;
+            update.lastTokenVerifiedAt = new Date();
+        }
+        const tenantSocialUpdate = {};
+        if (fbPageId)
+            tenantSocialUpdate['socialMedia.facebookPageId'] = fbPageId;
+        if (igBusinessId)
+            tenantSocialUpdate['socialMedia.instagramBusinessId'] = igBusinessId;
+        if (rawToken)
+            tenantSocialUpdate['socialMedia.facebookAccessToken'] = (0, social_token_crypto_1.encryptSocialToken)(rawToken, encSecret);
+        if (Object.keys(tenantSocialUpdate).length) {
+            await this.tenantModel.updateOne({ _id: tId }, { $set: tenantSocialUpdate });
+        }
+        const doc = await this.socialConfigModel.findOneAndUpdate({ tenantId: tId }, { $set: update, $setOnInsert: { tenantId: tId, createdBy: update.updatedBy } }, { new: true, upsert: true });
+        if (rawToken && fbPageId) {
+            await this.fetchAndSaveAccountProfiles(tId, fbPageId, igBusinessId, rawToken).catch(() => { });
+        }
+        return this.sanitizeConfigDoc(doc);
+    }
+    async fetchAndSaveAccountProfiles(tenantId, fbPageId, igBusinessId, accessToken) {
+        const version = this.configService.get('META_GRAPH_VERSION') || 'v27.0';
+        const update = {};
+        if (fbPageId) {
+            const fbUrl = `https://graph.facebook.com/${version}/${fbPageId}?fields=id,name,username,link,picture{url},followers_count&access_token=${encodeURIComponent(accessToken)}`;
+            const fbRes = await fetch(fbUrl);
+            if (fbRes.ok) {
+                const fb = await fbRes.json();
+                update.facebookPageName = fb.name || '';
+                update.facebookPageUsername = fb.username || '';
+                update.facebookPageUrl = fb.link || `https://facebook.com/${fbPageId}`;
+                update.facebookPageProfilePicture = fb.picture?.data?.url || '';
+                update.facebookFollowersCount = Number(fb.followers_count || 0);
+            }
+        }
+        if (igBusinessId) {
+            const igUrl = `https://graph.facebook.com/${version}/${igBusinessId}?fields=id,username,name,profile_picture_url,biography,followers_count,media_count&access_token=${encodeURIComponent(accessToken)}`;
+            const igRes = await fetch(igUrl);
+            if (igRes.ok) {
+                const ig = await igRes.json();
+                update.instagramUsername = ig.username || '';
+                update.instagramDisplayName = ig.name || ig.username || '';
+                update.instagramProfilePicture = ig.profile_picture_url || '';
+                update.instagramBiography = ig.biography || '';
+                update.instagramFollowersCount = Number(ig.followers_count || 0);
+                update.instagramMediaCount = Number(ig.media_count || 0);
+                update.instagramProfileUrl = ig.username ? `https://instagram.com/${ig.username}` : '';
+            }
+        }
+        if (Object.keys(update).length) {
+            await this.socialConfigModel.updateOne({ tenantId }, { $set: update });
+        }
+    }
+    async disconnectTenantAccounts(tenantId, platform) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const update = {};
+        if (platform === 'facebook' || platform === 'all') {
+            update.facebookPageId = '';
+            update.facebookEnabled = false;
+        }
+        if (platform === 'instagram' || platform === 'all') {
+            update.instagramBusinessId = '';
+            update.instagramEnabled = false;
+        }
+        if (platform === 'all') {
+            update.encryptedFacebookAccessToken = '';
+            update.tokenValid = false;
+            update.connectionStatus = 'disconnected';
+        }
+        const doc = await this.socialConfigModel.findOneAndUpdate({ tenantId: tId }, { $set: update }, { new: true });
+        return this.sanitizeConfigDoc(doc);
+    }
+    async updateTenantToken(tenantId, rawToken, userId) {
+        if (!rawToken || !rawToken.trim())
+            throw new common_1.BadRequestException('Access token is required');
+        return this.connectTenantAccounts(tenantId, { facebookAccessToken: rawToken.trim() }, userId);
+    }
+    async verifyTenantToken(tenantId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const cfg = await this.socialConfigModel.findOne({ tenantId: tId });
+        if (!cfg || !cfg.encryptedFacebookAccessToken) {
+            throw new common_1.BadRequestException('No access token configured for this tenant');
+        }
+        const encSecret = this.configService.get('SOCIAL_TOKEN_ENCRYPTION_KEY') ||
+            this.configService.get('JWT_SECRET') ||
+            'fallback-social-key';
+        const token = (0, social_token_crypto_2.decryptSocialToken)(cfg.encryptedFacebookAccessToken, encSecret);
+        const appId = this.configService.get('META_APP_ID') || '';
+        const appSecret = this.configService.get('META_APP_SECRET') || '';
+        const version = this.configService.get('META_GRAPH_VERSION') || 'v27.0';
+        if (!appId || !appSecret) {
+            return { valid: true, warning: 'META_APP_ID or META_APP_SECRET not set; skipped debug_token' };
+        }
+        const appToken = `${appId}|${appSecret}`;
+        const url = `https://graph.facebook.com/${version}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(appToken)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        const data = json?.data || {};
+        const isValid = Boolean(data.is_valid);
+        await this.socialConfigModel.updateOne({ tenantId: tId }, {
+            $set: {
+                tokenValid: isValid,
+                tokenType: data.type || 'PAGE',
+                tokenExpiresAt: data.expires_at ? new Date(data.expires_at * 1000) : null,
+                dataAccessExpiresAt: data.data_access_expires_at ? new Date(data.data_access_expires_at * 1000) : null,
+                grantedPermissions: Array.isArray(data.scopes) ? data.scopes : [],
+                connectionStatus: isValid ? 'connected' : 'expired',
+                lastTokenVerifiedAt: new Date(),
+                lastError: isValid ? '' : data.error?.message || 'Token invalid or expired',
+            },
+        });
+        return {
+            valid: isValid,
+            type: data.type,
+            expiresAt: data.expires_at ? new Date(data.expires_at * 1000) : null,
+            dataAccessExpiresAt: data.data_access_expires_at ? new Date(data.data_access_expires_at * 1000) : null,
+            scopes: data.scopes || [],
+        };
+    }
+    async testTenantConnection(tenantId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const cfg = await this.socialConfigModel.findOne({ tenantId: tId });
+        if (!cfg || !cfg.encryptedFacebookAccessToken) {
+            throw new common_1.BadRequestException('No access token configured');
+        }
+        const encSecret = this.configService.get('SOCIAL_TOKEN_ENCRYPTION_KEY') ||
+            this.configService.get('JWT_SECRET') ||
+            'fallback-social-key';
+        const token = (0, social_token_crypto_2.decryptSocialToken)(cfg.encryptedFacebookAccessToken, encSecret);
+        await this.fetchAndSaveAccountProfiles(tId, cfg.facebookPageId, cfg.instagramBusinessId, token);
+        return this.getSanitizedConfig(tenantId);
+    }
+    async triggerTenantSync(tenantId, platform = 'all') {
+        const tenant = await this.tenantModel.findById(tenantId);
+        if (!tenant)
+            throw new common_1.NotFoundException('Tenant not found');
+        const startedAt = new Date();
+        const log = await this.syncLogModel.create({
+            tenantId: tenant._id,
+            platform,
+            syncType: 'manual',
+            status: 'running',
+            startedAt,
+        });
+        try {
+            const result = await this.syncTenant(tenant, { trigger: 'manual', ignoreDisabled: true });
+            const completedAt = new Date();
+            await this.syncLogModel.updateOne({ _id: log._id }, {
+                $set: {
+                    status: 'success',
+                    completedAt,
+                    durationMs: completedAt.getTime() - startedAt.getTime(),
+                    fetchedCount: Number(result?.fetched || 0),
+                    insertedCount: Number(result?.inserted || 0),
+                    updatedCount: Number(result?.updated || 0),
+                },
+            });
+            return { success: true, result };
+        }
+        catch (err) {
+            const completedAt = new Date();
+            await this.syncLogModel.updateOne({ _id: log._id }, {
+                $set: {
+                    status: 'failed',
+                    completedAt,
+                    durationMs: completedAt.getTime() - startedAt.getTime(),
+                    sanitizedError: String(err?.message || 'Sync failed').slice(0, 300),
+                },
+            });
+            throw err;
+        }
+    }
+    async getSyncLogs(tenantId, limit = 30) {
+        const filter = tenantId ? { tenantId: new mongoose_2.Types.ObjectId(tenantId) } : {};
+        return this.syncLogModel.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
+    }
+    async getAdminDashboard(tenantId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const [total, facebook, instagram, videos, reels, published, hidden, config] = await Promise.all([
+            this.postModel.countDocuments({ tenantId: tId, isDeleted: { $ne: true } }),
+            this.postModel.countDocuments({ tenantId: tId, platform: social_media_post_schema_1.SocialPlatform.FACEBOOK, isDeleted: { $ne: true } }),
+            this.postModel.countDocuments({ tenantId: tId, platform: social_media_post_schema_1.SocialPlatform.INSTAGRAM, isDeleted: { $ne: true } }),
+            this.postModel.countDocuments({ tenantId: tId, mediaType: social_media_post_schema_1.SocialMediaType.VIDEO, isDeleted: { $ne: true } }),
+            this.postModel.countDocuments({ tenantId: tId, mediaType: social_media_post_schema_1.SocialMediaType.REEL, isDeleted: { $ne: true } }),
+            this.postModel.countDocuments({ tenantId: tId, isActive: true, isPublished: { $ne: false } }),
+            this.postModel.countDocuments({ tenantId: tId, $or: [{ isActive: false }, { isPublished: false }] }),
+            this.getSanitizedConfig(tenantId),
+        ]);
+        return {
+            stats: { total, facebook, instagram, videos, reels, published, hidden },
+            config,
+        };
+    }
+    async getAdminPosts(tenantId, query) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const filter = { tenantId: tId, isDeleted: { $ne: true } };
+        if (query.platform && query.platform !== 'all')
+            filter.platform = query.platform;
+        if (query.mediaType && query.mediaType !== 'all')
+            filter.mediaType = query.mediaType;
+        if (query.status === 'published')
+            filter.isPublished = true;
+        if (query.status === 'hidden')
+            filter.isPublished = false;
+        if (query.search)
+            filter.caption = { $regex: String(query.search).trim(), $options: 'i' };
+        const page = Math.max(1, Number(query.page) || 1);
+        const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+        const [items, total] = await Promise.all([
+            this.postModel
+                .find(filter)
+                .sort({ isPinned: -1, publishedAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            this.postModel.countDocuments(filter),
+        ]);
+        return { items, total, page, limit, totalPages: Math.ceil(total / limit) || 1 };
+    }
+    async setPostPublishStatus(tenantId, postId, isPublished) {
+        const updated = await this.postModel.findOneAndUpdate({ _id: new mongoose_2.Types.ObjectId(postId), tenantId: new mongoose_2.Types.ObjectId(tenantId) }, { $set: { isPublished, isActive: isPublished } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Post not found');
+        return updated;
+    }
+    async setPostPinStatus(tenantId, postId, isPinned) {
+        const updated = await this.postModel.findOneAndUpdate({ _id: new mongoose_2.Types.ObjectId(postId), tenantId: new mongoose_2.Types.ObjectId(tenantId) }, { $set: { isPinned } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Post not found');
+        return updated;
+    }
+    async sendPostNotificationManually(tenantId, postId) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const [tenant, post] = await Promise.all([
+            this.tenantModel.findById(tId),
+            this.postModel.findOne({ _id: new mongoose_2.Types.ObjectId(postId), tenantId: tId }),
+        ]);
+        if (!tenant || !post)
+            throw new common_1.NotFoundException('Post not found');
+        const eventKey = `SOCIAL_MEDIA_POST:${tenantId}:${postId}`;
+        const existing = await this.notifEventModel.findOne({ eventKey });
+        if (existing?.status === 'sent') {
+            return { alreadySent: true, sentAt: existing.sentAt };
+        }
+        await this.notificationsService.sendQuickPush(tenant, {
+            title: 'New Social Media Update',
+            body: `Your leader has shared a new update on ${post.platform === 'instagram' ? 'Instagram' : 'Facebook'}.`,
+            type: 'SOCIAL_MEDIA_POST',
+            data: {
+                type: 'SOCIAL_MEDIA_POST',
+                tenantId,
+                postId,
+                platform: post.platform,
+                route: `/social/${postId}`,
+            },
+        });
+        const now = new Date();
+        await this.notifEventModel.findOneAndUpdate({ eventKey }, {
+            $set: {
+                tenantId: tId,
+                eventKey,
+                eventType: 'SOCIAL_MEDIA_POST',
+                platform: post.platform,
+                targetId: postId,
+                status: 'sent',
+                sentAt: now,
+            },
+            $inc: { attempts: 1, successCount: 1 },
+        }, { upsert: true });
+        await this.postModel.updateOne({ _id: post._id }, { $set: { notificationSentAt: now } });
+        return { sent: true, sentAt: now };
+    }
+    async getLiveSessions(tenantId) {
+        return this.liveSessionModel
+            .find({ tenantId: new mongoose_2.Types.ObjectId(tenantId) })
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .lean();
+    }
+    async startManualInstagramLive(tenantId, body) {
+        const tId = new mongoose_2.Types.ObjectId(tenantId);
+        const tenant = await this.tenantModel.findById(tId);
+        if (!tenant)
+            throw new common_1.NotFoundException('Tenant not found');
+        if (!body.liveUrl)
+            throw new common_1.BadRequestException('liveUrl is required');
+        const session = await this.liveSessionModel.create({
+            tenantId: tId,
+            platform: 'instagram',
+            externalLiveId: `manual-ig-${Date.now()}`,
+            title: String(body.title || 'Leader is Live on Instagram').trim(),
+            description: String(body.description || '').trim(),
+            thumbnailUrl: String(body.thumbnailUrl || '').trim(),
+            liveUrl: String(body.liveUrl).trim(),
+            status: 'LIVE',
+            isManual: true,
+            startedAt: new Date(),
+            scheduledEndAt: body.scheduledEndAt ? new Date(body.scheduledEndAt) : null,
+            isPublished: true,
+        });
+        await this.notificationsService.sendQuickPush(tenant, {
+            title: 'Your Leader is Live Now',
+            body: session.title || 'Tap to watch the live broadcast.',
+            type: 'SOCIAL_MEDIA_LIVE',
+            data: {
+                type: 'SOCIAL_MEDIA_LIVE',
+                tenantId,
+                liveSessionId: session._id.toString(),
+                platform: 'instagram',
+                route: '/social',
+            },
+        });
+        return session;
+    }
+    async endLiveSession(tenantId, sessionId) {
+        const updated = await this.liveSessionModel.findOneAndUpdate({ _id: new mongoose_2.Types.ObjectId(sessionId), tenantId: new mongoose_2.Types.ObjectId(tenantId) }, { $set: { status: 'ENDED', endedAt: new Date() } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Live session not found');
+        return updated;
+    }
+    async handleMetaWebhookPageEvent(pageId, _entry) {
+        const cfg = await this.socialConfigModel.findOne({ facebookPageId: pageId }).lean();
+        if (!cfg)
+            return;
+        await this.triggerTenantSync(String(cfg.tenantId), 'facebook');
+    }
+    async getSuperAdminOverview() {
+        const [configs, totalPosts, activeLive, recentFailures] = await Promise.all([
+            this.socialConfigModel.find().lean(),
+            this.postModel.countDocuments({ isDeleted: { $ne: true } }),
+            this.liveSessionModel.countDocuments({ status: 'LIVE', isPublished: true }),
+            this.syncLogModel.countDocuments({ status: 'failed' }),
+        ]);
+        return {
+            totalTenantsConnected: configs.filter((c) => c.connectionStatus === 'connected').length,
+            connectedFacebookPages: configs.filter((c) => Boolean(c.facebookPageId)).length,
+            connectedInstagramAccounts: configs.filter((c) => Boolean(c.instagramBusinessId)).length,
+            totalPosts,
+            activeLiveSessions: activeLive,
+            failedSyncCount: recentFailures,
+            invalidTokens: configs.filter((c) => c.connectionStatus === 'expired' || !c.tokenValid).length,
+        };
+    }
+    async listAllTenantConfigs() {
+        const [tenants, configs] = await Promise.all([
+            this.tenantModel.find({}, { name: 1, slug: 1, leaderName: 1 }).lean(),
+            this.socialConfigModel.find().lean(),
+        ]);
+        const cfgMap = new Map(configs.map((c) => [String(c.tenantId), this.sanitizeConfigDoc(c)]));
+        return tenants.map((t) => ({
+            tenantId: String(t._id),
+            name: t.name,
+            slug: t.slug,
+            leaderName: t.leaderName || '',
+            config: cfgMap.get(String(t._id)) || { connectionStatus: 'disconnected', hasAccessToken: false },
+        }));
+    }
+    async getGlobalPostsForSuperAdmin(query) {
+        const filter = { isDeleted: { $ne: true } };
+        if (query.tenantId)
+            filter.tenantId = new mongoose_2.Types.ObjectId(String(query.tenantId));
+        if (query.platform && query.platform !== 'all')
+            filter.platform = query.platform;
+        const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+        return this.postModel.find(filter).sort({ publishedAt: -1 }).limit(limit).lean();
+    }
 };
 exports.SocialMediaService = SocialMediaService;
 exports.SocialMediaService = SocialMediaService = SocialMediaService_1 = __decorate([
@@ -1031,7 +1467,15 @@ exports.SocialMediaService = SocialMediaService = SocialMediaService_1 = __decor
     __param(0, (0, mongoose_1.InjectModel)(social_media_post_schema_1.SocialMediaPost.name)),
     __param(1, (0, mongoose_1.InjectModel)(social_sync_state_schema_1.SocialSyncState.name)),
     __param(2, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
+    __param(3, (0, mongoose_1.InjectModel)(social_media_config_schema_1.SocialMediaConfig.name)),
+    __param(4, (0, mongoose_1.InjectModel)(social_media_sync_log_schema_1.SocialMediaSyncLog.name)),
+    __param(5, (0, mongoose_1.InjectModel)(social_media_live_session_schema_1.SocialMediaLiveSession.name)),
+    __param(6, (0, mongoose_1.InjectModel)(social_media_notification_event_schema_1.SocialMediaNotificationEvent.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         config_1.ConfigService,

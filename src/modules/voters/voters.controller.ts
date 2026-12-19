@@ -91,6 +91,14 @@ export class AdminVotersController {
     const staffName = req.user?.name || req.user?.email || 'Office Staff';
     return this.votersService.logWork(req.tenant._id, id, dto, staffName);
   }
+
+  @Post('send-sms')
+  sendBulkSms(
+    @Req() req: TenantRequest,
+    @Body() body: { voterIds?: string[]; sendToAll?: boolean; message: string; dltTeId?: string },
+  ) {
+    return this.votersService.sendBulkSmsForTenant(String(req.tenant._id), body);
+  }
 }
 
 @Controller('voters')

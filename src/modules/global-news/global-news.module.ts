@@ -5,11 +5,12 @@ import { GlobalNews, GlobalNewsSchema, RssSource, RssSourceSchema } from './glob
 import { GlobalNewsService } from './global-news.service';
 import { GlobalNewsController, AdminLocalNewsController } from './global-news.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { VotersModule } from '../voters/voters.module';
 
 @Global()
 @Module({
   imports: [
-    AreasModule, NotificationsModule,
+    AreasModule, NotificationsModule, VotersModule,
     MongooseModule.forFeature([
       { name: GlobalNews.name, schema: GlobalNewsSchema },
       { name: RssSource.name, schema: RssSourceSchema },

@@ -18,10 +18,12 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const voter_schema_1 = require("./voter.schema");
 const user_schema_1 = require("../users/user.schema");
+const dlt_sms_service_1 = require("../../common/services/dlt-sms.service");
 let VotersService = class VotersService {
-    constructor(voterModel, userModel) {
+    constructor(voterModel, userModel, dltSmsService) {
         this.voterModel = voterModel;
         this.userModel = userModel;
+        this.dltSmsService = dltSmsService;
     }
     toObjectId(id) {
         if (!mongoose_2.Types.ObjectId.isValid(id)) {
@@ -276,6 +278,57 @@ let VotersService = class VotersService {
         });
         return { deletedCount: res.deletedCount || 0 };
     }
+    async sendBulkSmsForTenant(tenantId, dto) {
+        const tId = this.toObjectId(tenantId);
+        if (!dto.message || !dto.message.trim()) {
+            throw new common_1.BadRequestException('SMS message is required');
+        }
+        const mobiles = [];
+        if (dto.sendToAll) {
+            const [voters, users] = await Promise.all([
+                this.voterModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+                this.userModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+            ]);
+            for (const v of voters)
+                if (v.mobile)
+                    mobiles.push(v.mobile);
+            for (const u of users)
+                if (u.mobile)
+                    mobiles.push(u.mobile);
+        }
+        else if (dto.voterIds?.length) {
+            const objectIds = dto.voterIds.filter((id) => mongoose_2.Types.ObjectId.isValid(id)).map((id) => new mongoose_2.Types.ObjectId(id));
+            const voters = await this.voterModel
+                .find({ _id: { $in: objectIds }, tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 })
+                .lean();
+            for (const v of voters)
+                if (v.mobile)
+                    mobiles.push(v.mobile);
+        }
+        else {
+            throw new common_1.BadRequestException('Select at least one voter or enable sendToAll');
+        }
+        return this.dltSmsService.sendBulkSms(mobiles, dto.message, dto.dltTeId);
+    }
+    async sendLiveNewsSms(tenantId, headline, areaName) {
+        const tId = this.toObjectId(tenantId);
+        const [voters, users] = await Promise.all([
+            this.voterModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+            this.userModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+        ]);
+        const mobiles = [];
+        for (const v of voters)
+            if (v.mobile)
+                mobiles.push(v.mobile);
+        for (const u of users)
+            if (u.mobile)
+                mobiles.push(u.mobile);
+        if (!mobiles.length)
+            return null;
+        const prefix = areaName ? `[${areaName}] ` : '';
+        const msg = `${prefix}${headline}`.slice(0, 320);
+        return this.dltSmsService.sendBulkSms(mobiles, msg);
+    }
 };
 exports.VotersService = VotersService;
 exports.VotersService = VotersService = __decorate([
@@ -283,6 +336,7 @@ exports.VotersService = VotersService = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(voter_schema_1.Voter.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model])
+        mongoose_2.Model,
+        dlt_sms_service_1.DltSmsService])
 ], VotersService);
 //# sourceMappingURL=voters.service.js.map

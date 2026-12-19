@@ -2,8 +2,12 @@ import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
 import { Readable } from 'node:stream';
-import { SocialCarouselItem, SocialMediaPostDocument, SocialMediaType, SocialPlatform } from './social-media-post.schema';
+import { SocialCarouselItem, SocialMediaPost, SocialMediaPostDocument, SocialMediaType, SocialPlatform } from './social-media-post.schema';
 import { PlatformSyncMetrics, SocialSyncStateDocument } from './social-sync-state.schema';
+import { SocialMediaConfigDocument } from './schemas/social-media-config.schema';
+import { SocialMediaSyncLog, SocialMediaSyncLogDocument } from './schemas/social-media-sync-log.schema';
+import { SocialMediaLiveSession, SocialMediaLiveSessionDocument } from './schemas/social-media-live-session.schema';
+import { SocialMediaNotificationEventDocument } from './schemas/social-media-notification-event.schema';
 import { QuerySocialPostsDto } from './social-media.dto';
 import { TenantDocument } from '../tenants/tenant.schema';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -22,6 +26,10 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private readonly postModel;
     private readonly syncStateModel;
     private readonly tenantModel;
+    private readonly socialConfigModel;
+    private readonly syncLogModel;
+    private readonly liveSessionModel;
+    private readonly notifEventModel;
     private readonly configService;
     private readonly notificationsService;
     private readonly logger;
@@ -30,7 +38,7 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
     private readonly lastTickByTenant;
     private readonly rateLimitUntilByTenant;
     private readonly refreshingPosts;
-    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, configService: ConfigService, notificationsService: NotificationsService);
+    constructor(postModel: Model<SocialMediaPostDocument>, syncStateModel: Model<SocialSyncStateDocument>, tenantModel: Model<TenantDocument>, socialConfigModel: Model<SocialMediaConfigDocument>, syncLogModel: Model<SocialMediaSyncLogDocument>, liveSessionModel: Model<SocialMediaLiveSessionDocument>, notifEventModel: Model<SocialMediaNotificationEventDocument>, configService: ConfigService, notificationsService: NotificationsService);
     onModuleInit(): void;
     onModuleDestroy(): void;
     private getCryptoSeed;
@@ -207,5 +215,124 @@ export declare class SocialMediaService implements OnModuleInit, OnModuleDestroy
         facebook: PlatformSyncMetrics | null;
         instagram: PlatformSyncMetrics | null;
     }>;
+    private sanitizeConfigDoc;
+    getSanitizedConfig(tenantId: string): Promise<any>;
+    upsertTenantConfig(tenantId: string, body: any, userId?: string): Promise<any>;
+    connectTenantAccounts(tenantId: string, body: any, userId?: string): Promise<any>;
+    private fetchAndSaveAccountProfiles;
+    disconnectTenantAccounts(tenantId: string, platform: 'facebook' | 'instagram' | 'all'): Promise<any>;
+    updateTenantToken(tenantId: string, rawToken: string, userId?: string): Promise<any>;
+    verifyTenantToken(tenantId: string): Promise<{
+        valid: boolean;
+        warning: string;
+        type?: undefined;
+        expiresAt?: undefined;
+        dataAccessExpiresAt?: undefined;
+        scopes?: undefined;
+    } | {
+        valid: boolean;
+        type: any;
+        expiresAt: Date | null;
+        dataAccessExpiresAt: Date | null;
+        scopes: any;
+        warning?: undefined;
+    }>;
+    testTenantConnection(tenantId: string): Promise<any>;
+    triggerTenantSync(tenantId: string, platform?: 'facebook' | 'instagram' | 'all'): Promise<{
+        success: boolean;
+        result: any;
+    }>;
+    getSyncLogs(tenantId: string | null, limit?: number): Promise<(SocialMediaSyncLog & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
+    getAdminDashboard(tenantId: string): Promise<{
+        stats: {
+            total: number;
+            facebook: number;
+            instagram: number;
+            videos: number;
+            reels: number;
+            published: number;
+            hidden: number;
+        };
+        config: any;
+    }>;
+    getAdminPosts(tenantId: string, query: any): Promise<{
+        items: (SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+            _id: Types.ObjectId;
+        }> & {
+            __v: number;
+        })[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    }>;
+    setPostPublishStatus(tenantId: string, postId: string, isPublished: boolean): Promise<import("mongoose").Document<unknown, {}, SocialMediaPostDocument, {}, import("mongoose").DefaultSchemaOptions> & SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    setPostPinStatus(tenantId: string, postId: string, isPinned: boolean): Promise<import("mongoose").Document<unknown, {}, SocialMediaPostDocument, {}, import("mongoose").DefaultSchemaOptions> & SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    sendPostNotificationManually(tenantId: string, postId: string): Promise<{
+        alreadySent: boolean;
+        sentAt: Date | null;
+        sent?: undefined;
+    } | {
+        sent: boolean;
+        sentAt: Date;
+        alreadySent?: undefined;
+    }>;
+    getLiveSessions(tenantId: string): Promise<(SocialMediaLiveSession & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
+    startManualInstagramLive(tenantId: string, body: any): Promise<import("mongoose").Document<unknown, {}, SocialMediaLiveSessionDocument, {}, import("mongoose").DefaultSchemaOptions> & SocialMediaLiveSession & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    endLiveSession(tenantId: string, sessionId: string): Promise<import("mongoose").Document<unknown, {}, SocialMediaLiveSessionDocument, {}, import("mongoose").DefaultSchemaOptions> & SocialMediaLiveSession & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    handleMetaWebhookPageEvent(pageId: string, _entry: any): Promise<void>;
+    getSuperAdminOverview(): Promise<{
+        totalTenantsConnected: number;
+        connectedFacebookPages: number;
+        connectedInstagramAccounts: number;
+        totalPosts: number;
+        activeLiveSessions: number;
+        failedSyncCount: number;
+        invalidTokens: number;
+    }>;
+    listAllTenantConfigs(): Promise<{
+        tenantId: string;
+        name: string;
+        slug: string;
+        leaderName: any;
+        config: any;
+    }[]>;
+    getGlobalPostsForSuperAdmin(query: any): Promise<(SocialMediaPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
 }
 export {};

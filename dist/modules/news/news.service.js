@@ -77,6 +77,14 @@ let NewsService = NewsService_1 = class NewsService {
             allowSharing: dto.allowSharing !== false,
             createdBy: user?.sub ? new mongoose_2.Types.ObjectId(user.sub) : undefined,
         });
+        if (status === types_1.NewsStatus.PUBLISHED) {
+            this.notificationsService.sendQuickPush(tenant, {
+                title: created.title,
+                body: created.shortDescription || created.title,
+                type: 'news',
+                data: { newsId: created._id.toString(), route: '/news' },
+            });
+        }
         return created;
     }
     checkReview(status, reviewed, article) {

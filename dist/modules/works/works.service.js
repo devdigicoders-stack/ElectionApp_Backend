@@ -19,11 +19,13 @@ const complaint_schema_1 = require("../complaints/complaint.schema");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const work_schema_1 = require("./work.schema");
+const work_pdf_download_schema_1 = require("./work-pdf-download.schema");
 const types_1 = require("../../shared/types");
 const notifications_service_1 = require("../notifications/notifications.service");
 let WorksService = WorksService_1 = class WorksService {
-    constructor(workModel, notificationsService, complaints) {
+    constructor(workModel, pdfDownloadModel, notificationsService, complaints) {
         this.workModel = workModel;
+        this.pdfDownloadModel = pdfDownloadModel;
         this.notificationsService = notificationsService;
         this.complaints = complaints;
         this.logger = new common_1.Logger(WorksService_1.name);
@@ -85,6 +87,12 @@ let WorksService = WorksService_1 = class WorksService {
         if (received && status === types_1.WorkStatus.COMPLETED && !end)
             throw new common_1.BadRequestException('Enter the work end date');
         return data;
+    }
+    async logPdfDownload(tenant, data) {
+        return this.pdfDownloadModel.create({ tenantId: tenant._id, ...data });
+    }
+    async getPdfDownloads(tenant) {
+        return this.pdfDownloadModel.find({ tenantId: tenant._id }).sort({ createdAt: -1 }).limit(100).lean();
     }
     async create(tenant, input) {
         const data = await this.workFields(tenant, input);
@@ -186,8 +194,10 @@ exports.WorksService = WorksService;
 exports.WorksService = WorksService = WorksService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(work_schema_1.Work.name)),
-    __param(2, (0, mongoose_1.InjectModel)(complaint_schema_1.Complaint.name)),
+    __param(1, (0, mongoose_1.InjectModel)(work_pdf_download_schema_1.WorkPdfDownload.name)),
+    __param(3, (0, mongoose_1.InjectModel)(complaint_schema_1.Complaint.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
         notifications_service_1.NotificationsService,
         mongoose_2.Model])
 ], WorksService);

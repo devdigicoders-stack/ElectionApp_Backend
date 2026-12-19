@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import Parser from 'rss-parser';
 import { NotificationsService } from '../notifications/notifications.service';
+import { VotersService } from '../voters/voters.service';
 import { GlobalNews, GlobalNewsDocument } from './global-news.schema';
 
 import { Area, AreaLevel } from '../areas/area.schema';
@@ -53,7 +54,8 @@ export function matchesArea(title: string, scope: Pick<Scope, 'terms' | 'context
   }
   const matches = (term: string) => text.includes(' ' + term + ' ');
   if (scope.terms.some(matches) && (!scope.context.length || scope.context.some(matches))) return true;
-  return !!(scope.city?.some(matches) && scope.localities?.some(matches));
+  if (scope.city?.some(matches)) return true;
+  return !!(scope.localities?.some(matches));
 }
 
 const genericLeaderWords = new Set(['vidhayak', 'mla', 'mp', 'minister', 'leader', 'office', 'honourable', 'honorable', 'dr', 'doctor', 'shri', 'smt', 'mr', 'mrs']);
@@ -87,6 +89,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     @InjectModel(GlobalNews.name)
     private readonly globalNewsModel: Model<GlobalNewsDocument>,
     private readonly notificationsService: NotificationsService,
+    private readonly votersService: VotersService,
     @InjectModel(Tenant.name) private readonly tenants: Model<Tenant>,
     @InjectModel(MasterArea.name) private readonly master: Model<MasterArea>,
     @InjectModel(Area.name) private readonly areas: Model<Area>,
@@ -334,8 +337,8 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     const {tenantId, scopeKey} = scope;
     const fresh = feeds.flat().filter(item => /^https?:\/\//i.test(item.articleUrl) &&
       item.publishedAt.getTime() <= Date.now() && item.publishedAt.getTime() >= Date.now() - 604800000 &&
-      matchesArea(item.title.replace(/ - [^-]+$/, ''), scope) &&
-      isPositiveLeaderNews(item.title, item.description, scope.leaderName))
+      matchesArea(item.title.replace(/ - [^-]+$/, '') + ' ' + (item.description || ''), scope) &&
+      !negativeNewsSignal.test(`${item.title} ${item.description}`))
       .sort((a,b) => +b.publishedAt - +a.publishedAt);
     const now = new Date();
     // The same headline can have different Google RSS GUIDs in Hindi and English.
@@ -350,7 +353,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
       if (scope.localities?.length) {
         item.guid = createHash('sha256').update(headline).digest('hex');
       }
-      const pushPending = +now - +item.publishedAt < 3600000;
+      const pushPending = +now - +item.publishedAt < 86400000;
       await this.globalNewsModel.updateOne({tenantId, scopeKey, guid: item.guid},
         { $setOnInsert: {...item, tenantId, scopeKey, pushPending, nextPushAt: now, pushAttempts: 0} },
         {upsert: true, timestamps: false});
@@ -364,7 +367,7 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
       // Lease a single article so concurrent workers cannot both notify it.
       const row = await this.globalNewsModel.findOneAndUpdate({
         tenantId, scopeKey, isHidden: { $ne: true }, pushPending: true,
-        publishedAt: { $gte: new Date(Date.now() - 3600000) },
+        publishedAt: { $gte: new Date(Date.now() - 86400000) },
         nextPushAt: { $lte: new Date() }, pushAttempts: { $lt: 4 },
       }, {
         $inc: { pushAttempts: 1 },
@@ -378,6 +381,11 @@ export class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
           this.logger.warn('Local news push failed: ' + error.name);
           return null;
         });
+      if (row.pushAttempts === 1) {
+        this.votersService
+          .sendLiveNewsSms(String(tenantId), String(row.title || ''), scope.areaNames?.[0])
+          .catch((err) => this.logger.warn('Live news DLT SMS failed: ' + (err?.message || err)));
+      }
       const accepted = !!result && result.successCount > 0;
       if (!accepted || result?.failureCount) {
         this.logger.warn('News ' + row._id + ' FCM attempt ' + row.pushAttempts +

@@ -24,6 +24,18 @@ export declare class WorksController {
         page: number;
         limit: number;
     }>;
+    logPdfDownload(req: TenantRequest, body: any): Promise<import("mongoose").Document<unknown, {}, import("./work-pdf-download.schema").WorkPdfDownloadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./work-pdf-download.schema").WorkPdfDownload & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: import("mongoose").Types.ObjectId;
+    }> & {
+        __v: number;
+    } & {
+        id: string;
+    }>;
+    getPdfDownloads(req: TenantRequest): Promise<(import("./work-pdf-download.schema").WorkPdfDownload & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
+        _id: import("mongoose").Types.ObjectId;
+    }> & {
+        __v: number;
+    })[]>;
     getStats(req: TenantRequest, category?: string): Promise<any[]>;
     linkedComplaint(req: TenantRequest, id: string): Promise<(import("../complaints/complaint.schema").Complaint & {
         _id: import("mongoose").Types.ObjectId;

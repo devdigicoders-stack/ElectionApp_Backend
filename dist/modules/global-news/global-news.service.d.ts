@@ -1,6 +1,7 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { NotificationsService } from '../notifications/notifications.service';
+import { VotersService } from '../voters/voters.service';
 import { GlobalNewsDocument } from './global-news.schema';
 import { Area, AreaLevel } from '../areas/area.schema';
 import { MasterArea } from '../areas/master-area.schema';
@@ -21,6 +22,7 @@ export declare function isPositiveLeaderNews(title: string, description: string,
 export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy {
     private readonly globalNewsModel;
     private readonly notificationsService;
+    private readonly votersService;
     private readonly tenants;
     private readonly master;
     private readonly areas;
@@ -32,7 +34,7 @@ export declare class GlobalNewsService implements OnModuleInit, OnModuleDestroy 
     private readonly POLL_INTERVAL_MS;
     private syncTimer;
     private syncInProgress;
-    constructor(globalNewsModel: Model<GlobalNewsDocument>, notificationsService: NotificationsService, tenants: Model<Tenant>, master: Model<MasterArea>, areas: Model<Area>, areaLevels: Model<AreaLevel>);
+    constructor(globalNewsModel: Model<GlobalNewsDocument>, notificationsService: NotificationsService, votersService: VotersService, tenants: Model<Tenant>, master: Model<MasterArea>, areas: Model<Area>, areaLevels: Model<AreaLevel>);
     onModuleInit(): void;
     onModuleDestroy(): void;
     private buildGoogleNewsUrl;

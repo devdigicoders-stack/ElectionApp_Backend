@@ -63,7 +63,11 @@ export declare class NotificationsService {
         __v: number;
     } & {
         id: string;
-    })[]>;
+    })[] | {
+        notificationId: any;
+        isRead: boolean;
+        createdAt: any;
+    }[]>;
     markRead(userId: string, notificationId: string): Promise<(import("mongoose").Document<unknown, {}, NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & NotificationRead & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;
     }> & {

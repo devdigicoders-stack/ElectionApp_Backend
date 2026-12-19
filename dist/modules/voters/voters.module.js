@@ -14,6 +14,7 @@ const user_schema_1 = require("../users/user.schema");
 const birthday_job_1 = require("./birthday.job");
 const tenant_schema_1 = require("../tenants/tenant.schema");
 const voters_service_1 = require("./voters.service");
+const dlt_sms_service_1 = require("../../common/services/dlt-sms.service");
 const voters_controller_1 = require("./voters.controller");
 let VotersModule = class VotersModule {
 };
@@ -26,8 +27,8 @@ exports.VotersModule = VotersModule = __decorate([
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
             ])],
         controllers: [voters_controller_1.SuperAdminVotersController, voters_controller_1.AdminVotersController, voters_controller_1.CitizenVotersController],
-        providers: [voters_service_1.VotersService, birthday_job_1.BirthdayJob],
-        exports: [voters_service_1.VotersService],
+        providers: [voters_service_1.VotersService, birthday_job_1.BirthdayJob, dlt_sms_service_1.DltSmsService],
+        exports: [voters_service_1.VotersService, dlt_sms_service_1.DltSmsService],
     })
 ], VotersModule);
 //# sourceMappingURL=voters.module.js.map

@@ -19,12 +19,16 @@ var SocialPlatform;
 })(SocialPlatform || (exports.SocialPlatform = SocialPlatform = {}));
 var SocialMediaType;
 (function (SocialMediaType) {
+    SocialMediaType["TEXT"] = "TEXT";
     SocialMediaType["IMAGE"] = "IMAGE";
     SocialMediaType["VIDEO"] = "VIDEO";
-    SocialMediaType["REEL"] = "REEL";
+    SocialMediaType["CAROUSEL"] = "CAROUSEL";
     SocialMediaType["CAROUSEL_ALBUM"] = "CAROUSEL_ALBUM";
+    SocialMediaType["REEL"] = "REEL";
     SocialMediaType["LINK"] = "LINK";
-    SocialMediaType["TEXT"] = "TEXT";
+    SocialMediaType["LIVE"] = "LIVE";
+    SocialMediaType["STORY"] = "STORY";
+    SocialMediaType["UNKNOWN"] = "UNKNOWN";
 })(SocialMediaType || (exports.SocialMediaType = SocialMediaType = {}));
 let SocialMediaPost = class SocialMediaPost {
 };
@@ -47,14 +51,35 @@ __decorate([
     __metadata("design:type", String)
 ], SocialMediaPost.prototype, "originalPostId", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "externalAccountId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "accountName", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "accountUsername", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "accountProfilePicture", void 0);
+__decorate([
     (0, mongoose_1.Prop)({
         type: String,
         required: true,
         enum: Object.values(SocialMediaType),
         default: SocialMediaType.TEXT,
+        index: true,
     }),
     __metadata("design:type", String)
 ], SocialMediaPost.prototype, "mediaType", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, default: '' }),
+    __metadata("design:type", String)
+], SocialMediaPost.prototype, "mediaProductType", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, default: '' }),
     __metadata("design:type", String)
@@ -82,21 +107,81 @@ __decorate([
     __metadata("design:type", Array)
 ], SocialMediaPost.prototype, "carouselItems", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({
+        type: [
+            {
+                externalMediaId: { type: String, required: true },
+                mediaType: { type: String, enum: ['IMAGE', 'VIDEO'], required: true },
+                mediaUrl: { type: String, required: true },
+                thumbnailUrl: { type: String, default: null },
+                width: { type: Number, default: null },
+                height: { type: Number, default: null },
+                duration: { type: Number, default: null },
+                order: { type: Number, default: 0 },
+                isPlayable: { type: Boolean, default: true },
+                originalUrl: { type: String, default: null },
+            },
+        ],
+        default: [],
+    }),
+    __metadata("design:type", Array)
+], SocialMediaPost.prototype, "mediaItems", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: String, required: true }),
     __metadata("design:type", String)
 ], SocialMediaPost.prototype, "permalink", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Number, default: 0 }),
+    __metadata("design:type", Number)
+], SocialMediaPost.prototype, "likesCount", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Number, default: 0 }),
+    __metadata("design:type", Number)
+], SocialMediaPost.prototype, "commentsCount", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Number, default: 0 }),
+    __metadata("design:type", Number)
+], SocialMediaPost.prototype, "sharesCount", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Date, required: true, index: true }),
     __metadata("design:type", Date)
 ], SocialMediaPost.prototype, "publishedAt", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
+    __metadata("design:type", Object)
+], SocialMediaPost.prototype, "externalUpdatedAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: Date, required: true }),
     __metadata("design:type", Date)
 ], SocialMediaPost.prototype, "lastSyncedAt", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
+    __metadata("design:type", Object)
+], SocialMediaPost.prototype, "mediaRefreshedAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: Boolean, default: true, index: true }),
     __metadata("design:type", Boolean)
 ], SocialMediaPost.prototype, "isActive", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: true, index: true }),
+    __metadata("design:type", Boolean)
+], SocialMediaPost.prototype, "isPublished", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: false, index: true }),
+    __metadata("design:type", Boolean)
+], SocialMediaPost.prototype, "isPinned", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: false }),
+    __metadata("design:type", Boolean)
+], SocialMediaPost.prototype, "isDeleted", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: true }),
+    __metadata("design:type", Boolean)
+], SocialMediaPost.prototype, "isAvailable", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
+    __metadata("design:type", Object)
+], SocialMediaPost.prototype, "notificationSentAt", void 0);
 exports.SocialMediaPost = SocialMediaPost = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true, collection: 'social_media_posts' })
 ], SocialMediaPost);

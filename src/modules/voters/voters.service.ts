@@ -4,12 +4,14 @@ import { Model, Types } from 'mongoose';
 import { Voter, VoterDocument } from './voter.schema';
 import { User, UserDocument } from '../users/user.schema';
 import { BulkUploadVotersDto, LogVoterWorkDto } from './voters.dto';
+import { DltSmsService } from '../../common/services/dlt-sms.service';
 
 @Injectable()
 export class VotersService {
   constructor(
     @InjectModel(Voter.name) private voterModel: Model<VoterDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    private readonly dltSmsService: DltSmsService,
   ) {}
 
   private toObjectId(id: string): Types.ObjectId {
@@ -304,5 +306,51 @@ export class VotersService {
       constituency: constituency.trim(),
     });
     return { deletedCount: res.deletedCount || 0 };
+  }
+
+  async sendBulkSmsForTenant(
+    tenantId: string,
+    dto: { voterIds?: string[]; sendToAll?: boolean; message: string; dltTeId?: string },
+  ) {
+    const tId = this.toObjectId(tenantId);
+    if (!dto.message || !dto.message.trim()) {
+      throw new BadRequestException('SMS message is required');
+    }
+
+    const mobiles: string[] = [];
+    if (dto.sendToAll) {
+      const [voters, users] = await Promise.all([
+        this.voterModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+        this.userModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+      ]);
+      for (const v of voters) if (v.mobile) mobiles.push(v.mobile);
+      for (const u of users) if (u.mobile) mobiles.push(u.mobile);
+    } else if (dto.voterIds?.length) {
+      const objectIds = dto.voterIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+      const voters = await this.voterModel
+        .find({ _id: { $in: objectIds }, tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 })
+        .lean();
+      for (const v of voters) if (v.mobile) mobiles.push(v.mobile);
+    } else {
+      throw new BadRequestException('Select at least one voter or enable sendToAll');
+    }
+
+    return this.dltSmsService.sendBulkSms(mobiles, dto.message, dto.dltTeId);
+  }
+
+  async sendLiveNewsSms(tenantId: string, headline: string, areaName?: string) {
+    const tId = this.toObjectId(tenantId);
+    const [voters, users] = await Promise.all([
+      this.voterModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+      this.userModel.find({ tenantId: tId, mobile: { $exists: true, $ne: '' } }, { mobile: 1 }).lean(),
+    ]);
+    const mobiles: string[] = [];
+    for (const v of voters) if (v.mobile) mobiles.push(v.mobile);
+    for (const u of users) if (u.mobile) mobiles.push(u.mobile);
+    if (!mobiles.length) return null;
+
+    const prefix = areaName ? `[${areaName}] ` : '';
+    const msg = `${prefix}${headline}`.slice(0, 320);
+    return this.dltSmsService.sendBulkSms(mobiles, msg);
   }
 }

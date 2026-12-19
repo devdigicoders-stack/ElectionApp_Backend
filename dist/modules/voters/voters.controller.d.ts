@@ -48,6 +48,12 @@ export declare class AdminVotersController {
     }> & {
         __v: number;
     }>;
+    sendBulkSms(req: TenantRequest, body: {
+        voterIds?: string[];
+        sendToAll?: boolean;
+        message: string;
+        dltTeId?: string;
+    }): Promise<import("../../common/services/dlt-sms.service").SmsSendResult>;
 }
 export declare class CitizenVotersController {
     private readonly votersService;

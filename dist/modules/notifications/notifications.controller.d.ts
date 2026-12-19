@@ -50,7 +50,11 @@ export declare class NotificationsController {
         __v: number;
     } & {
         id: string;
-    })[]>;
+    })[] | {
+        notificationId: any;
+        isRead: boolean;
+        createdAt: any;
+    }[]>;
     getUnreadCount(req: any): Promise<number>;
     markRead(req: any, id: string): Promise<(import("mongoose").Document<unknown, {}, import("./notification.schema").NotificationReadDocument, {}, import("mongoose").DefaultSchemaOptions> & import("./notification.schema").NotificationRead & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
         _id: Types.ObjectId;

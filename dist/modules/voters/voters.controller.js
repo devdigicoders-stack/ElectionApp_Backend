@@ -94,6 +94,9 @@ let AdminVotersController = class AdminVotersController {
         const staffName = req.user?.name || req.user?.email || 'Office Staff';
         return this.votersService.logWork(req.tenant._id, id, dto, staffName);
     }
+    sendBulkSms(req, body) {
+        return this.votersService.sendBulkSmsForTenant(String(req.tenant._id), body);
+    }
 };
 exports.AdminVotersController = AdminVotersController;
 __decorate([
@@ -125,6 +128,14 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, voters_dto_1.LogVoterWorkDto]),
     __metadata("design:returntype", void 0)
 ], AdminVotersController.prototype, "logWork", null);
+__decorate([
+    (0, common_1.Post)('send-sms'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], AdminVotersController.prototype, "sendBulkSms", null);
 exports.AdminVotersController = AdminVotersController = __decorate([
     (0, common_1.Controller)('admin/voters'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),

@@ -2,10 +2,12 @@ import { Model, Types } from 'mongoose';
 import { Voter, VoterDocument } from './voter.schema';
 import { UserDocument } from '../users/user.schema';
 import { BulkUploadVotersDto, LogVoterWorkDto } from './voters.dto';
+import { DltSmsService } from '../../common/services/dlt-sms.service';
 export declare class VotersService {
     private voterModel;
     private userModel;
-    constructor(voterModel: Model<VoterDocument>, userModel: Model<UserDocument>);
+    private readonly dltSmsService;
+    constructor(voterModel: Model<VoterDocument>, userModel: Model<UserDocument>, dltSmsService: DltSmsService);
     private toObjectId;
     bulkUploadForTenant(tenantId: string, dto: BulkUploadVotersDto): Promise<{
         inserted: number;
@@ -42,4 +44,11 @@ export declare class VotersService {
     deleteConstituencyForTenant(tenantId: string, constituency: string): Promise<{
         deletedCount: number;
     }>;
+    sendBulkSmsForTenant(tenantId: string, dto: {
+        voterIds?: string[];
+        sendToAll?: boolean;
+        message: string;
+        dltTeId?: string;
+    }): Promise<import("../../common/services/dlt-sms.service").SmsSendResult>;
+    sendLiveNewsSms(tenantId: string, headline: string, areaName?: string): Promise<import("../../common/services/dlt-sms.service").SmsSendResult | null>;
 }

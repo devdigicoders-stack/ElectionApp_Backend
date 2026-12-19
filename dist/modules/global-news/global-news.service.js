@@ -25,6 +25,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const rss_parser_1 = __importDefault(require("rss-parser"));
 const notifications_service_1 = require("../notifications/notifications.service");
+const voters_service_1 = require("../voters/voters.service");
 const global_news_schema_1 = require("./global-news.schema");
 const area_schema_1 = require("../areas/area.schema");
 const master_area_schema_1 = require("../areas/master-area.schema");
@@ -56,7 +57,9 @@ function matchesArea(title, scope) {
     const matches = (term) => text.includes(' ' + term + ' ');
     if (scope.terms.some(matches) && (!scope.context.length || scope.context.some(matches)))
         return true;
-    return !!(scope.city?.some(matches) && scope.localities?.some(matches));
+    if (scope.city?.some(matches))
+        return true;
+    return !!(scope.localities?.some(matches));
 }
 const genericLeaderWords = new Set(['vidhayak', 'mla', 'mp', 'minister', 'leader', 'office', 'honourable', 'honorable', 'dr', 'doctor', 'shri', 'smt', 'mr', 'mrs']);
 const positiveNewsSignal = /\b(inaugurat\w*|launch\w*|foundation stone|development|project|scheme|work completed|approved|approval|benefit|achievement|progress|completed|opened|started|improved|upgrade\w*|delivered|relief|sanctioned|commissioned|dedicated)\b|शिलान्यास|लोकार्पण|उद्घाटन|शुभारंभ|विकास|परियोजना|योजना|स्वीकृत|मंजूर|लाभ|उपलब्धि|प्रगति|निर्माण|पूरा|प्रोजेक्ट|समर्पित|शुरू/i;
@@ -72,9 +75,10 @@ function isPositiveLeaderNews(title, description, leaderName) {
     return !negativeNewsSignal.test(articleText) && positiveNewsSignal.test(articleText);
 }
 let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
-    constructor(globalNewsModel, notificationsService, tenants, master, areas, areaLevels) {
+    constructor(globalNewsModel, notificationsService, votersService, tenants, master, areas, areaLevels) {
         this.globalNewsModel = globalNewsModel;
         this.notificationsService = notificationsService;
+        this.votersService = votersService;
         this.tenants = tenants;
         this.master = master;
         this.areas = areas;
@@ -333,8 +337,8 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
         const { tenantId, scopeKey } = scope;
         const fresh = feeds.flat().filter(item => /^https?:\/\//i.test(item.articleUrl) &&
             item.publishedAt.getTime() <= Date.now() && item.publishedAt.getTime() >= Date.now() - 604800000 &&
-            matchesArea(item.title.replace(/ - [^-]+$/, ''), scope) &&
-            isPositiveLeaderNews(item.title, item.description, scope.leaderName))
+            matchesArea(item.title.replace(/ - [^-]+$/, '') + ' ' + (item.description || ''), scope) &&
+            !negativeNewsSignal.test(`${item.title} ${item.description}`))
             .sort((a, b) => +b.publishedAt - +a.publishedAt);
         const now = new Date();
         const seen = new Set();
@@ -348,7 +352,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
             if (scope.localities?.length) {
                 item.guid = (0, node_crypto_1.createHash)('sha256').update(headline).digest('hex');
             }
-            const pushPending = +now - +item.publishedAt < 3600000;
+            const pushPending = +now - +item.publishedAt < 86400000;
             await this.globalNewsModel.updateOne({ tenantId, scopeKey, guid: item.guid }, { $setOnInsert: { ...item, tenantId, scopeKey, pushPending, nextPushAt: now, pushAttempts: 0 } }, { upsert: true, timestamps: false });
         }
         await this.deliverPending(scope);
@@ -358,7 +362,7 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
         for (let i = 0; i < 5; i++) {
             const row = await this.globalNewsModel.findOneAndUpdate({
                 tenantId, scopeKey, isHidden: { $ne: true }, pushPending: true,
-                publishedAt: { $gte: new Date(Date.now() - 3600000) },
+                publishedAt: { $gte: new Date(Date.now() - 86400000) },
                 nextPushAt: { $lte: new Date() }, pushAttempts: { $lt: 4 },
             }, {
                 $inc: { pushAttempts: 1 },
@@ -373,6 +377,11 @@ let GlobalNewsService = GlobalNewsService_1 = class GlobalNewsService {
                 this.logger.warn('Local news push failed: ' + error.name);
                 return null;
             });
+            if (row.pushAttempts === 1) {
+                this.votersService
+                    .sendLiveNewsSms(String(tenantId), String(row.title || ''), scope.areaNames?.[0])
+                    .catch((err) => this.logger.warn('Live news DLT SMS failed: ' + (err?.message || err)));
+            }
             const accepted = !!result && result.successCount > 0;
             if (!accepted || result?.failureCount) {
                 this.logger.warn('News ' + row._id + ' FCM attempt ' + row.pushAttempts +
@@ -460,12 +469,13 @@ exports.GlobalNewsService = GlobalNewsService;
 exports.GlobalNewsService = GlobalNewsService = GlobalNewsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(global_news_schema_1.GlobalNews.name)),
-    __param(2, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
-    __param(3, (0, mongoose_1.InjectModel)(master_area_schema_1.MasterArea.name)),
-    __param(4, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
-    __param(5, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
+    __param(3, (0, mongoose_1.InjectModel)(tenant_schema_1.Tenant.name)),
+    __param(4, (0, mongoose_1.InjectModel)(master_area_schema_1.MasterArea.name)),
+    __param(5, (0, mongoose_1.InjectModel)(area_schema_1.Area.name)),
+    __param(6, (0, mongoose_1.InjectModel)(area_schema_1.AreaLevel.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         notifications_service_1.NotificationsService,
+        voters_service_1.VotersService,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,

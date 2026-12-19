@@ -92,6 +92,15 @@ export class NewsService {
       createdBy: user?.sub ? new Types.ObjectId(user.sub) : undefined,
     });
 
+    if (status === NewsStatus.PUBLISHED) {
+      this.notificationsService.sendQuickPush(tenant, {
+        title: created.title,
+        body: created.shortDescription || created.title,
+        type: 'news',
+        data: { newsId: created._id.toString(), route: '/news' },
+      });
+    }
+
     return created;
   }
 

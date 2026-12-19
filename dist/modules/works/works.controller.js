@@ -37,6 +37,12 @@ let WorksController = class WorksController {
     findAll(req, status, areaId, category, page, limit) {
         return this.worksService.findAll(req.tenant, { status, areaId, category, page, limit });
     }
+    logPdfDownload(req, body) {
+        return this.worksService.logPdfDownload(req.tenant, body);
+    }
+    getPdfDownloads(req) {
+        return this.worksService.getPdfDownloads(req.tenant);
+    }
     getStats(req, category) {
         return this.worksService.getStatsByStatus(req.tenant, category);
     }
@@ -77,6 +83,22 @@ __decorate([
     __metadata("design:paramtypes", [Object, String, String, String, Number, Number]),
     __metadata("design:returntype", void 0)
 ], WorksController.prototype, "findAll", null);
+__decorate([
+    (0, common_1.Post)('pdf-downloads'),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], WorksController.prototype, "logPdfDownload", null);
+__decorate([
+    (0, common_1.Get)('pdf-downloads'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], WorksController.prototype, "getPdfDownloads", null);
 __decorate([
     (0, common_1.Get)('stats'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
